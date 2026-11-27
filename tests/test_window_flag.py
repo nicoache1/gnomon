@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import gnomon.cli.insights as _insights
+from tests._retention import isolate_retention_preflight as setUpModule  # noqa: F401
 from gnomon.cli import upload_pipeline as _upload_pipeline
 _RELEASE_CURRENT = {"status": "current", "current": "0.4.0", "latest": "0.4.0"}
 

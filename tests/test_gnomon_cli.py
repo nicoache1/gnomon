@@ -2,6 +2,7 @@ import contextlib
 import io
 import unittest
 from unittest.mock import patch
+from tests._retention import isolate_retention_preflight as setUpModule  # noqa: F401
 
 
 class TestGnomonCli(unittest.TestCase):

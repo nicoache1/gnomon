@@ -10,6 +10,7 @@ import os
 import sys
 import unittest
 from unittest.mock import MagicMock, call, patch
+from tests._retention import isolate_retention_preflight as setUpModule  # noqa: F401
 
 import gnomon.cli.insights as _insights
 from gnomon.cli import upload_pipeline as _upload_pipeline
