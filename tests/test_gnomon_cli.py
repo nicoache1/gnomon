@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import unittest
 from unittest.mock import patch
 from tests._retention import isolate_retention_preflight as setUpModule  # noqa: F401
@@ -29,7 +30,13 @@ class TestGnomonCli(unittest.TestCase):
     def test_missing_url_analyzes_locally_before_upload_error(self):
         from gnomon.cli import gnomon_cli
 
-        with patch("gnomon.cli.gnomon_cli.local.main") as local_main, contextlib.redirect_stderr(
+        # No URL from the developer's env or config may leak in: with one set, this
+        # run would start the real auth and upload flow instead of erroring out.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("GNOMON_DASHBOARD_URL", "GNOMON_MIRDASH_BASE")}
+        with patch.dict(os.environ, env, clear=True), patch(
+            "gnomon.upload.mirdash._gnomon_config", return_value={}
+        ), patch("gnomon.cli.gnomon_cli.local.main") as local_main, contextlib.redirect_stderr(
             io.StringIO()
         ) as stderr:
             with self.assertRaisesRegex(SystemExit, "1"):
@@ -82,6 +89,19 @@ class TestGnomonCli(unittest.TestCase):
         kwargs, _ = self._upload_kwargs(["--dashboard-url", "https://dashboard.example", "claude"])
         self.assertEqual(kwargs["dashboard_url"], "https://dashboard.example")
         self.assertEqual(kwargs["paxel_forward"], ["claude"])
+
+    def test_allow_stale_cli_is_not_forwarded(self):
+        # gnomon has no release check; the xl-ai-insights flag is accepted and dropped.
+        from gnomon.cli import gnomon_cli
+
+        kwargs, _ = self._upload_kwargs(
+            ["--dashboard-url=https://dashboard.example", "claude", "--allow-stale-cli"]
+        )
+        self.assertEqual(kwargs["paxel_forward"], ["claude"])
+
+        with patch("gnomon.cli.gnomon_cli.local.main") as local_main:
+            gnomon_cli.main(["--local", "--allow-stale-cli", "claude"])
+        self.assertEqual(local_main.call_args.kwargs["argv"], ["claude", "--summary"])
 
     def test_bare_url_option_does_not_swallow_a_following_flag(self):
         kwargs, _ = self._upload_kwargs(

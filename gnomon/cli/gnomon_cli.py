@@ -45,6 +45,9 @@ _URL_OPTIONS = ("--dashboard-url", "--mirdash-base")
 # Wrapper options whose bare form is valid on its own (parse_backfill, parse_window,
 # _resolve_output_dir), so only the flag itself is removed, never the next token.
 _WRAPPER_VALUE_OPTIONS = ("--window", "--output-dir", "--backfill")
+# xl-ai-insights' release-check override. gnomon has no release check, so a run
+# copied from the xl-ai-insights docs drops it instead of forwarding it to paxel.
+_XL_ONLY_FLAG = "--allow-stale-cli"
 
 
 def _without_options(argv, *, remove_flags=(), remove_options=()):
@@ -81,7 +84,7 @@ def _without_url_options(argv):
 def _local_argv(argv):
     local_argv = _without_options(
         argv,
-        remove_flags={"--local", "--console", "--force", "--dry-run"},
+        remove_flags={"--local", "--console", "--force", "--dry-run", _XL_ONLY_FLAG},
         remove_options=_URL_OPTIONS + _WRAPPER_VALUE_OPTIONS,
     )
     if "--summary" not in local_argv:
@@ -92,7 +95,7 @@ def _local_argv(argv):
 def _pipeline_argv(argv):
     wrapper_flags = {
         "--local", "--no-open", "--quiet", "--verbose", "--console",
-        "--force", "--dry-run", "--summary",
+        "--force", "--dry-run", "--summary", _XL_ONLY_FLAG,
     }
     forwarded = _without_options(
         argv,
