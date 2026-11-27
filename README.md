@@ -131,6 +131,7 @@ Flags accepted by the `xl-ai-insights` wrapper (the non-`--local` upload flow):
 | `--dry-run` | show what would be uploaded (and why) without uploading anything |
 | `--allow-stale-cli` | continue network/upload flows after a confirmed stale-CLI warning |
 | `--mirdash-base=URL` | override the report-server URL (see [Self-hosted dashboard](#self-hosted-team-dashboard)) |
+| `--dashboard-url=URL` | same as `--mirdash-base`, and wins over it when both are given |
 | `--window=N` | trailing window size in months for each scored point (default 1) |
 | `--no-open` | skip opening the report in the browser at the end |
 | `--quiet` | only print errors and the final report URL |
@@ -584,36 +585,69 @@ docker compose up -d          # dashboard at http://localhost:3000
 The container refuses to start without `TEAM_TOKEN`, so a misconfigured deploy
 fails loudly instead of serving an open endpoint.
 
-Then point the CLI at it:
+Then point the CLI at it. The `gnomon` command is the generic client: it has no
+default server, no mirdash branding and no release check, so it is the natural
+fit for a self-hosted dashboard:
+
+```bash
+uvx --from git+https://github.com/xmartlabs/gnomon@latest \
+  gnomon --dashboard-url=http://localhost:3000
+```
+
+`xl-ai-insights` works too and keeps its mirdash default when no URL is set:
 
 ```bash
 uvx --from git+https://github.com/xmartlabs/gnomon@latest \
   xl-ai-insights --mirdash-base=http://localhost:3000
 ```
 
-Or persist it: `echo '{"mirdash_base": "http://localhost:3000"}' > ~/.config/gnomon/config.json`.
+Or persist it: `echo '{"dashboard_url": "http://localhost:3000"}' > ~/.config/gnomon/config.json`.
+
+Without a dashboard URL, `gnomon` still runs the local analysis and then exits
+with `dashboard URL required to upload; use --local or --dashboard-url=URL`.
+`gnomon --local` behaves like `xl-ai-insights --local`.
+
+For scripts, the same pipeline is available as a Python API:
+
+```python
+from gnomon.gnomon import Gnomon, GnomonRunError
+
+summary = Gnomon(sources=["claude"]).analyze()  # local only, returns summary.json
+Gnomon(dashboard_url="http://localhost:3000").run(mode="backfill", months=3)
+```
+
+`run()` returns `None` when the pipeline exits 0 (that includes runs that
+shared nothing, such as a cancelled login) and raises `GnomonRunError` otherwise.
 
 Each teammate signs in with the shared `TEAM_TOKEN` plus their name and email;
 the dashboard shows the team ranking, per-person AQ profiles, and usage over
 time. Only `summary.json` statistics are uploaded — prompts and file contents
 never leave each machine.
 
-Without `--mirdash-base`, the CLI keeps pointing at its default server, so
-this is entirely opt-in. Everything the dashboard shows is derived at read
+Without a configured URL, `xl-ai-insights` keeps pointing at its default
+server, so this is entirely opt-in. Everything the dashboard shows is derived at read
 time from the raw uploaded summaries, so a newer CLI never needs a server
 migration.
 
 <details>
 <summary>Overriding the report-server URL</summary>
 
-For `xl-ai-insights`, precedence (first match wins):
+`gnomon` and `xl-ai-insights` share one resolver. Precedence (first match
+wins); every CLI flag beats every environment variable:
 
 | Method | How |
 |--------|-----|
-| CLI flag | `--mirdash-base=https://your-server.example.com` |
-| Env var | `GNOMON_MIRDASH_BASE=https://your-server.example.com` |
-| Config file | `~/.config/gnomon/config.json` with `{"mirdash_base": "https://your-server.example.com"}` |
-| Default | `https://mirdash.xmartlabs.com` |
+| CLI flag | `--dashboard-url=https://your-server.example.com` |
+| CLI flag (legacy) | `--mirdash-base=https://your-server.example.com` |
+| Env var | `GNOMON_DASHBOARD_URL=https://your-server.example.com` |
+| Env var (legacy) | `GNOMON_MIRDASH_BASE=https://your-server.example.com` |
+| Config file | `~/.config/gnomon/config.json` with `{"dashboard_url": "https://your-server.example.com"}` |
+| Config file (legacy) | `~/.config/gnomon/config.json` with `{"mirdash_base": "https://your-server.example.com"}` |
+| Default | `https://mirdash.xmartlabs.com` for `xl-ai-insights`; none for `gnomon` |
+
+Because the resolver is shared, an exported `GNOMON_DASHBOARD_URL` or a
+`dashboard_url` config entry also redirects `xl-ai-insights` uploads. Pass
+`--mirdash-base` explicitly to send one run elsewhere.
 
 The config file is optional and only needed to override the default. It lives
 outside the repo (`~/.config/gnomon/`) so it won't be committed.
