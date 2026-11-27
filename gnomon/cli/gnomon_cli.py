@@ -27,9 +27,18 @@ _HELP_TEXT = """Usage:
     gnomon --help
 
     source        e.g. claude, codex, gemini -- same as paxel.py (default: all)
-    --local       run local analysis only (no login, no upload)
+    --local       run local analysis only (no login, no upload; default: current calendar month)
+    --since=DATE  local profile start (use without --until for full history from DATE)
+    --until=DATE  local profile end day (inclusive)
+    --last=SPAN   local profile rolling window (for example: 30d, 2w, 1m)
+    --include-low-volume
+                  include sources with fewer than 10 in-window sessions
     --dashboard-url=URL
                   dashboard URL used for authentication and upload
+    --backfill[=N]
+                  upload the last N months (default 6, max 12)
+    --force       re-upload all months (ignores what has already been uploaded)
+    --dry-run     show what would be uploaded (and why) without uploading anything
     --window=N    trailing window size in months for each uploaded point (default 1;
                   upload only, ignored with --local)
     --no-open     skip redirecting to the dashboard report at the end
