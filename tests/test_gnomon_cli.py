@@ -82,6 +82,12 @@ class TestGnomonCli(unittest.TestCase):
         self.assertEqual(kwargs["dashboard_url"], "https://dashboard.example")
         self.assertEqual(kwargs["paxel_forward"], ["claude"])
 
+    def test_bare_url_option_does_not_swallow_a_following_flag(self):
+        kwargs, _ = self._upload_kwargs(
+            ["--dashboard-url=https://dashboard.example", "claude", "--mirdash-base", "--include-low-volume"]
+        )
+        self.assertEqual(kwargs["paxel_forward"], ["claude", "--include-low-volume"])
+
     def test_local_mode_strips_bare_backfill_without_dropping_sources(self):
         from gnomon.cli import gnomon_cli
 

@@ -21,6 +21,7 @@ from gnomon.cli.upload_pipeline import (
     _main_web,
     _main_console,
 )
+from gnomon.cli.gnomon_cli import _without_url_options
 from gnomon.cli.period import resolve_period
 from gnomon.upload.mirdash import (
     _resolve_mirdash_base, _resolve_output_dir, _absolutize_dir_flags,
@@ -49,6 +50,7 @@ _HELP_TEXT = """Usage:
     --force       re-upload all months (ignores what has already been uploaded)
     --dry-run     show what would be uploaded (and why) without uploading anything
     --mirdash-base=URL  override the mirdash server URL
+    --dashboard-url=URL same as --mirdash-base; wins when both are given
     --window=N    trailing window size in months for each scored point (default 1)
     --no-open     skip redirecting to the mirdash report at the end
     --quiet       only print errors and the final report URL
@@ -168,7 +170,7 @@ def main(argv=None):
     if "--local" in argv:
         from gnomon.cli.local import main as local_main
         # Strip --local and wrapper-only flags, pass the rest to local_main
-        local_argv = [a for a in argv if a != "--local" and not re.match(r"--mirdash-base=", a)
+        local_argv = [a for a in _without_url_options(argv) if a != "--local"
                       and not re.match(r"--window(=.*)?$", a) and a != "--console"
                       and not re.match(r"--backfill(=.*)?$", a) and a != "--force"]
         # Ensure --summary is passed for summary.json generation
@@ -200,10 +202,9 @@ def main(argv=None):
     # Build paxel args: strip wrapper-only flags, literal flags, backfill/force/dry-run flags,
     # mirdash overrides, and window override; keep source names and dir overrides
     paxel_forward = [
-        a for a in argv
+        a for a in _without_url_options(argv)
         if a not in wrapper_flags
         and a not in paxel_literal_flags
-        and not re.match(r"--mirdash-base=", a)
         and not re.match(r"--backfill(=.*)?$", a)
         and not re.match(r"--window(=.*)?$", a)
         and not re.match(r"--output-dir=(.+)$", a)

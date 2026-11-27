@@ -51,12 +51,12 @@ def _without_options(argv, *, remove_flags=(), remove_options=()):
     """Remove wrapper flags and options from argv.
 
     ``--option=value`` and a bare ``--option`` are dropped for every option in
-    ``remove_options``; only URL options also drop a separate value, matching how
-    ``resolve_dashboard_url`` reads them.
+    ``remove_options``. Only URL options also drop a separate value, and only when
+    it does not start with ``--``, matching how ``_cli_option_value`` reads them.
     """
     result = []
     skip_value = False
-    for arg in argv:
+    for index, arg in enumerate(argv):
         if skip_value:
             skip_value = False
             continue
@@ -65,10 +65,17 @@ def _without_options(argv, *, remove_flags=(), remove_options=()):
         if any(arg.startswith(option + "=") for option in remove_options):
             continue
         if arg in remove_options:
-            skip_value = arg in _URL_OPTIONS
+            following = argv[index + 1] if index + 1 < len(argv) else None
+            skip_value = (arg in _URL_OPTIONS and following is not None
+                          and not str(following).startswith("--"))
             continue
         result.append(arg)
     return result
+
+
+def _without_url_options(argv):
+    """Drop every URL option form resolve_dashboard_url reads, value included."""
+    return _without_options(argv, remove_options=_URL_OPTIONS)
 
 
 def _local_argv(argv):

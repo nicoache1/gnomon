@@ -265,6 +265,45 @@ class TestOutputDirArgParsing(unittest.TestCase):
         self.assertEqual(output_dir, ".")
 
 
+class TestDashboardUrlArgParsing(unittest.TestCase):
+    """Every URL form the shared resolver reads is consumed, never forwarded."""
+
+    def _upload_call(self, argv):
+        with (
+            patch.object(_insights, "_check_latest_cli_release", return_value={"status": "current"}),
+            patch.object(_upload_pipeline, "offer_retention_config"),
+            patch.object(_insights, "_main_web") as mock_main_web,
+        ):
+            _insights.main(argv)
+        args = mock_main_web.call_args[0]
+        return args[1], args[4]
+
+    def test_url_options_are_consumed_by_wrapper_not_forwarded_to_paxel(self):
+        cases = (
+            ["--dashboard-url=https://x.example", "claude"],
+            ["--dashboard-url", "https://x.example", "claude"],
+            ["--mirdash-base=https://x.example", "claude"],
+            ["--mirdash-base", "https://x.example", "claude"],
+        )
+        for argv in cases:
+            with self.subTest(argv=argv):
+                base, paxel_forward = self._upload_call(argv)
+                self.assertEqual(base, "https://x.example")
+                self.assertEqual(paxel_forward, ["claude"])
+
+    def test_bare_url_option_does_not_swallow_a_following_flag(self):
+        _, paxel_forward = self._upload_call(["claude", "--mirdash-base", "--include-low-volume"])
+        self.assertEqual(paxel_forward, ["claude", "--include-low-volume"])
+
+    def test_local_mode_drops_url_options(self):
+        with (
+            patch.object(_upload_pipeline, "offer_retention_config"),
+            patch("gnomon.cli.local.main") as local_main,
+        ):
+            _insights.main(["--local", "--dashboard-url", "https://x.example", "claude"])
+        self.assertEqual(local_main.call_args.kwargs["argv"], ["claude", "--summary"])
+
+
 class TestOutputDirPropagation(unittest.TestCase):
     def _summary(self, sessions=1):
         return {
