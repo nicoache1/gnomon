@@ -116,7 +116,11 @@ to review the diff and post the result as a comment review from
 - `.claude/review-profile.json` lists `riskPaths` (scoring, upload, CI and
   release). A PR that touches them gets a "Needs a person" note under the
   verdict; it does not change what the reviewers find. The profile is read
-  from `main`, so a PR cannot change the profile it is reviewed under.
+  from the PR's base branch, so a PR cannot change the profile it is
+  reviewed under.
+- gnomon is public, so the action uploads no artifacts and keeps the report
+  out of the job summary and the job log. The PR's comment review is the only
+  place to read it.
 - The action is pinned to a commit SHA with its release tag as a comment.
   To update, take the commit of a newer `tribunal-action-v1.x.y` tag from
   the action's
