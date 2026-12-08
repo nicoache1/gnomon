@@ -89,10 +89,38 @@ config exists) — match the surrounding style rather than assume one:
 - PRs target `main`; CI must be green before merge.
 - Describe what you tested. For scoring changes, say which contract ID they
   land under.
-- For an AI review, add the `review:tribunal` label to the PR. The
-  [tribunal](https://github.com/xmartlabs/agent-skills/tree/main/actions/tribunal)
-  action posts a comment review and removes the label; add it again to
-  re-review a newer push. It never blocks merge, and it skips fork and bot PRs.
+- For an AI review, add the `review:tribunal` label (see below).
+
+### AI review (tribunal)
+
+Adding the `review:tribunal` label to a PR runs `.github/workflows/tribunal.yml`,
+which uses the
+[tribunal action](https://github.com/xmartlabs/agent-skills/tree/main/actions/tribunal)
+to review the diff and post the result as a comment review from
+`github-actions[bot]`.
+
+- The label is the only trigger. The action removes it when it ends, so adding
+  it again starts a new review; a later review re-checks what the earlier one
+  found and says which findings are fixed.
+- A push while a review runs makes its post refuse (the head moved): add the
+  label again after pushing. Adding the label during a run cancels it and
+  starts a new one.
+- GitHub does not run `pull_request` workflows on a PR with merge conflicts;
+  resolve them first.
+- It never blocks merge and is not a required check. A run that does not post
+  leaves a "Tribunal pending" comment with the reason and a link to the run.
+- Fork and bot PRs are skipped. The review's model calls run shell commands
+  with the job token, so adding the label means trusting the PR's content.
+- Every model call is billed to the account behind the
+  `CLAUDE_CODE_OAUTH_TOKEN` secret; the review's footer shows the cost.
+- `.claude/review-profile.json` lists `riskPaths` (scoring, upload, CI and
+  release). A PR that touches them gets a "Needs a person" note under the
+  verdict; it does not change what the reviewers find. The profile is read
+  from `main`, so a PR cannot change the profile it is reviewed under.
+- The action is pinned to a commit SHA with its release tag as a comment.
+  To update, take the commit of a newer `tribunal-action-v1.x.y` tag from
+  the action's
+  [release notes](https://github.com/xmartlabs/agent-skills/blob/main/actions/tribunal/RELEASES.md).
 
 ## Releases (maintainers)
 
