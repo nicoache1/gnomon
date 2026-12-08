@@ -11,7 +11,7 @@ from gnomon.scoring.versioning import SCORE_CONTRACT_ID
 # be fingerprinted with the contract.
 DEFAULT_SCORING_WINDOW_MONTHS = 1
 
-PLANNING_TARGET = 0.50
+PLANNING_TARGET = 0.25
 # Planning-practice is the share of eligible top-level sessions with plan-mode
 # or planning-skill evidence. It lives here because both AQ and GStack use it.
 PLANNING_PRACTICE_TARGET = 0.30
