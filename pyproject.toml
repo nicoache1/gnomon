@@ -13,6 +13,12 @@ authors = [{ name = "Xmartlabs", email = "mirland@xmartlabs.com" }]
 requires-python = ">=3.8"
 dependencies = []
 
+[project.urls]
+Homepage = "https://xmartlabs.github.io/gnomon/"
+Documentation = "https://xmartlabs.github.io/gnomon/get-started/install/"
+Source = "https://github.com/xmartlabs/gnomon"
+Issues = "https://github.com/xmartlabs/gnomon/issues"
+
 [project.scripts]
 xl-ai-insights = "gnomon.cli.insights:main"
 gnomon = "gnomon.cli.gnomon_cli:main"
