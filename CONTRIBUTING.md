@@ -89,6 +89,10 @@ config exists) — match the surrounding style rather than assume one:
 - PRs target `main`; CI must be green before merge.
 - Describe what you tested. For scoring changes, say which contract ID they
   land under.
+- For an AI review, add the `review:tribunal` label to the PR. The
+  [tribunal](https://github.com/xmartlabs/agent-skills/tree/main/actions/tribunal)
+  action posts a comment review and removes the label; add it again to
+  re-review a newer push. It never blocks merge, and it skips fork and bot PRs.
 
 ## Releases (maintainers)
 
