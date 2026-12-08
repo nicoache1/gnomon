@@ -66,7 +66,7 @@ _HELP_TEXT = """Usage:
 """
 
 _LATEST_CLI_RELEASE_URL = "https://api.github.com/repos/xmartlabs/gnomon/releases/latest"
-_CLI_REFRESH_COMMAND = "uvx --refresh --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights"
+_CLI_REFRESH_COMMAND = "uvx --refresh --from gnomon-cli xl-ai-insights"
 _ALLOW_STALE_CLI_FLAG = "--allow-stale-cli"
 
 # Retention offer (honest-aq-series step 1, design decision F): the suggested

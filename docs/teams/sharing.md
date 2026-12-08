@@ -7,16 +7,16 @@
 ## Share your profile
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights
+uvx --from gnomon-cli xl-ai-insights
 ```
 
 It accepts the same source names and directory flags as a local run, plus the [sharing flags](../get-started/usage.md#sharing-runs):
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights claude
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights --no-open
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights --window=3
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights --dry-run
+uvx --from gnomon-cli xl-ai-insights claude
+uvx --from gnomon-cli xl-ai-insights --no-open
+uvx --from gnomon-cli xl-ai-insights --window=3
+uvx --from gnomon-cli xl-ai-insights --dry-run
 ```
 
 To send your profile to your own team's server instead of the default one, see [Point the CLI at your dashboard](dashboard.md#point-the-cli-at-your-dashboard).
@@ -47,7 +47,7 @@ Uploads larger than 900 KiB are refused before they are sent, because the server
 Uploading to the default server requires the installed CLI to match the latest published release exactly. Before signing in, gnomon makes one request to GitHub Releases to check. If your version differs, including a newer build from `main`, it stops and prints the refresh command:
 
 ```bash
-uvx --refresh --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights
+uvx --refresh --from gnomon-cli xl-ai-insights
 ```
 
 Pass `--allow-stale-cli` to continue anyway. The check is skipped for `--local`, for `--help`, and when you upload to another server.

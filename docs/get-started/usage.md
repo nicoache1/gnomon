@@ -4,7 +4,7 @@
 
 <p class="gn-thesis">By default gnomon scores the current calendar month across every tool it finds. Flags choose which tools, which dates and where the files go; this page lists them and explains each output file.</p>
 
-The examples use `xl-ai-insights`, the command installed by the [quick start](install.md). With `uvx`, prefix each one with `uvx --from git+https://github.com/xmartlabs/gnomon@latest`.
+The examples use `xl-ai-insights`, the command installed by the [quick start](install.md). With `uvx`, prefix each one with `uvx --from gnomon-cli`.
 
 ## Choose sources
 

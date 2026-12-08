@@ -13,20 +13,26 @@
 ## Quick start
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights --local
+uvx gnomon-cli --local
 ```
 
 gnomon finds every supported tool's transcripts, scores the current calendar month, writes its [outputs](usage.md#outputs) to the current directory and opens `profile.html` in your browser.
+
+gnomon is published on PyPI as [`gnomon-cli`](https://pypi.org/project/gnomon-cli/). The package installs three commands: `gnomon-cli` and `gnomon`, which are the same generic client, and `xl-ai-insights`, which shares to the default server. For `--local` runs they behave the same.
 
 With `--local`, nothing leaves your machine: there is no login, no upload and no release check. To share your profile or send it to a team dashboard, see [Sharing a profile](../teams/sharing.md).
 
 ## Pin a release
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@v0.4.0 xl-ai-insights --local
+uvx gnomon-cli@0.5.0 --local
 ```
 
-Releases are tagged `vX.Y.Z`. The `latest` tag always points at the most recent stable release.
+Releases are tagged `vX.Y.Z` on GitHub and published to PyPI with the same version. Versions before 0.5.0 are not on PyPI; run them from git instead:
+
+```bash
+uvx --from git+https://github.com/xmartlabs/gnomon@v0.4.0 xl-ai-insights --local
+```
 
 ## Run from a checkout
 
@@ -43,8 +49,10 @@ python3 paxel.py
 `uvx` caches packages. After a new release, refresh the cache:
 
 ```bash
-uvx --refresh --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights
+uvx --refresh gnomon-cli --local
 ```
+
+To keep the commands installed instead, run `uv tool install gnomon-cli` once and `uv tool upgrade gnomon-cli` after each release. Then `gnomon`, `gnomon-cli` and `xl-ai-insights` are on your `PATH`.
 
 `--local` runs work with any version. Sharing to the default server requires the latest release; see [Sharing a profile](../teams/sharing.md#release-check).
 
