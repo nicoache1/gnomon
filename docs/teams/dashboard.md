@@ -21,15 +21,13 @@ To deploy to your own Linux VM with a GitHub Actions workflow, follow [Deploying
 Each teammate runs a [sharing run](sharing.md) against your server. The `gnomon` command is the generic client: it has no default server, no mirdash branding and no release check, so it fits a self-hosted dashboard best:
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest \
-  gnomon --dashboard-url=http://localhost:3000
+uvx gnomon-cli --dashboard-url=http://localhost:3000
 ```
 
 `xl-ai-insights` works too, and keeps its mirdash default when no URL is set:
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest \
-  xl-ai-insights --mirdash-base=http://localhost:3000
+uvx --from gnomon-cli xl-ai-insights --mirdash-base=http://localhost:3000
 ```
 
 They sign in with the shared `TEAM_TOKEN` plus their name and email. Both commands choose the server with the same rules, in this order; the first match wins, and every flag beats every environment variable:

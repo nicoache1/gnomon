@@ -240,9 +240,9 @@ npx skills add xmartlabs/gnomon -a claude-code -s miraudit -y
 
 **No `#branch` suffix, and no version ref.** This used to live on a branch of a fork and the
 suffix was mandatory; it is on `xmartlabs/gnomon`'s default branch now, so the bare
-`owner/repo` form is the right one. Do not reach for the `@latest` that this repo's root
-README uses for `xl-ai-insights`: that tag predates the skill and does not contain
-`skills/`, so pinning to it fails to resolve rather than installing an older copy.
+`owner/repo` form is the right one. Do not pin to the repo's `latest` git tag: it predates
+the skill and does not contain `skills/`, so pinning to it fails to resolve rather
+than installing an older copy.
 
 That installs into `.claude/skills/` for the current project. `-g` puts it in
 `~/.claude/skills/` for every project instead. **If you are the one editing this skill, do
