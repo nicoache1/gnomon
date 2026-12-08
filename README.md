@@ -37,7 +37,7 @@ a signal is never scored as zero for it.
 You need Python 3.8+ and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from git+https://github.com/xmartlabs/gnomon@latest xl-ai-insights --local
+uvx gnomon-cli --local
 ```
 
 gnomon finds every supported tool's transcripts, scores the current calendar
@@ -55,8 +55,9 @@ These files hold data derived from your transcripts; don't commit them.
 
 ## Share with your team (opt-in)
 
-Run the same command without `--local` to upload `summary.json` and follow your
-profile over time, or point it at a [self-hosted team dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/)
+Run `uvx --from gnomon-cli xl-ai-insights` to upload `summary.json` to the
+default server and follow your profile over time, or point
+`uvx gnomon-cli --dashboard-url=URL` at a [self-hosted team dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/)
 (one container, one volume). See [Sharing a profile](https://xmartlabs.github.io/gnomon/teams/sharing/) and
 [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/) for exactly what is sent.
 

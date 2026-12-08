@@ -4,14 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gnomon-cli"
-version = "0.4.0"
+version = "0.5.0"
 description = "Score how you work with AI coding agents, locally or on a team dashboard"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Xmartlabs", email = "mirland@xmartlabs.com" }]
+authors = [{ name = "Xmartlabs", email = "opensource@xmartlabs.com" }]
 requires-python = ">=3.8"
 dependencies = []
+
+[project.urls]
+Homepage = "https://xmartlabs.github.io/gnomon/"
+Documentation = "https://xmartlabs.github.io/gnomon/get-started/install/"
+Source = "https://github.com/xmartlabs/gnomon"
+Issues = "https://github.com/xmartlabs/gnomon/issues"
 
 [project.scripts]
 xl-ai-insights = "gnomon.cli.insights:main"
