@@ -9,7 +9,7 @@ description = "Score how you work with AI coding agents, locally or on a team da
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Xmartlabs", email = "mirland@xmartlabs.com" }]
+authors = [{ name = "Xmartlabs", email = "opensource@xmartlabs.com" }]
 requires-python = ">=3.8"
 dependencies = []
 
