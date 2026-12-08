@@ -4,15 +4,15 @@
 
 <p class="gn-thesis">By default gnomon scores the current calendar month across every tool it finds. Flags choose which tools, which dates and where the files go; this page lists them and explains each output file.</p>
 
-The examples use `xl-ai-insights`, one of the three commands the `gnomon-cli` package installs (see the [quick start](install.md)). With `uvx`, prefix each one with `uvx --from gnomon-cli`. For `--local` runs, `uvx gnomon-cli --local` takes the same flags.
+The examples use `gnomon`, the generic command of the `gnomon-cli` package (see the [quick start](install.md)). With `uvx`, run them as `uvx gnomon-cli …` instead. `xl-ai-insights`, the command that shares to the default Xmartlabs server, takes the same flags.
 
 ## Choose sources
 
 Name one or more sources to score only those. With no names, gnomon reads every source it finds.
 
 ```bash
-xl-ai-insights --local claude            # Claude Code only
-xl-ai-insights --local claude codex      # Claude Code and Codex
+gnomon --local claude            # Claude Code only
+gnomon --local claude codex      # Claude Code and Codex
 ```
 
 Source names: `claude`, `codex`, `gemini`, `cursor`, `antigravity`, `antigravity-ide`, `pi`, `opencode`. See [Supported tools](../sources/supported-tools.md) for where each one is read from.
@@ -26,10 +26,10 @@ A source counts only when it has at least 10 sessions in the scored window, so a
 With `--local` and no window flags, gnomon scores the current calendar month.
 
 ```bash
-xl-ai-insights --local --last=30d                               # the last 30 days
-xl-ai-insights --local --last=90d                               # the last 90 days (also Nw, Nm)
-xl-ai-insights --local --since=2026-03-01 --until=2026-05-31    # explicit dates, end day included
-xl-ai-insights --local --since=2026-01-01                       # from a date to now
+gnomon --local --last=30d                               # the last 30 days
+gnomon --local --last=90d                               # the last 90 days (also Nw, Nm)
+gnomon --local --since=2026-03-01 --until=2026-05-31    # explicit dates, end day included
+gnomon --local --since=2026-01-01                       # from a date to now
 ```
 
 - `--last=N` takes days (`30` or `30d`), weeks (`2w`) or 30-day months (`1m`), ends now, and overrides `--since` and `--until`.
@@ -44,8 +44,8 @@ The AQ's targets are calibrated for one calendar month of work, so a score over 
 gnomon honours the same environment variables as the tools themselves: `CLAUDE_CONFIG_DIR` for Claude Code and `CODEX_HOME` for Codex. To read history copied from a sandbox, a devcontainer or another machine, point gnomon at it with a `--<source>-dir` flag:
 
 ```bash
-xl-ai-insights --local --claude-dir=/mnt/sandbox-home/.claude   # the root or its projects/ folder both work
-xl-ai-insights --local --codex-dir=~/backups/codex              # the root or its sessions/ folder both work
+gnomon --local --claude-dir=/mnt/sandbox-home/.claude   # the root or its projects/ folder both work
+gnomon --local --codex-dir=~/backups/codex              # the root or its sessions/ folder both work
 ```
 
 The flags are `--claude-dir`, `--codex-dir`, `--gemini-dir`, `--cursor-dir`, `--antigravity-dir`, `--antigravity-ide-dir`, `--pi-dir` and `--opencode-dir`. A flag wins over the environment variable. Passing `--antigravity-dir` alone also skips the live Antigravity IDE read, so a copied history is not mixed with the running app's.
@@ -55,7 +55,7 @@ The flags are `--claude-dir`, `--codex-dir`, `--gemini-dir`, `--cursor-dir`, `--
 gnomon recognises common planning skills by name. If your team uses its own, add their names to the detector with a comma-separated environment variable. No code change is needed.
 
 ```bash
-GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner" xl-ai-insights --local
+GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner" gnomon --local
 ```
 
 ## Flag reference
@@ -77,7 +77,7 @@ GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner" xl-ai-insights --local
 
 ### Sharing runs
 
-These apply when you run `xl-ai-insights` without `--local`, which uploads your profile. See [Sharing a profile](../teams/sharing.md).
+These apply when a run uploads your profile: `gnomon --dashboard-url=URL` sends it to your own [team dashboard](../teams/dashboard.md), and `xl-ai-insights` without `--local` sends it to the default Xmartlabs server (see [Sharing a profile](../teams/sharing.md)).
 
 | Flag | What it does |
 |------|--------------|
@@ -87,14 +87,14 @@ These apply when you run `xl-ai-insights` without `--local`, which uploads your 
 | `--dry-run` | Show what would be uploaded, and why, without uploading |
 | `--mirdash-base=URL` | Upload to another server, such as your [self-hosted dashboard](../teams/dashboard.md#point-the-cli-at-your-dashboard) |
 | `--dashboard-url=URL` | Same as `--mirdash-base`, and wins when both are given |
-| `--allow-stale-cli` | Continue after a confirmed out-of-date CLI warning |
+| `--allow-stale-cli` | `xl-ai-insights` only: continue after a confirmed out-of-date CLI warning |
 | `--console` | Show progress in the terminal instead of the browser |
 | `--quiet` | Print only errors and the final report URL |
 | `--verbose` | Also print the analysis engine's full output |
 | `--no-open` | Don't open the report page at the end |
 | `--output-dir=PATH` | Copy the final files into `PATH` |
 
-`xl-ai-insights --help` prints the same list.
+`gnomon --help` and `xl-ai-insights --help` list the flags each command accepts.
 
 ## Outputs
 
@@ -108,7 +108,7 @@ A local run writes these files to the current directory, or to `--output-dir`:
 | `summary.json` | The shareable subset: counts and scores with no prompts, quotes or file paths. This is exactly what a sharing run uploads; see [Privacy](../project/privacy.md#what-is-uploaded) for every field |
 | `narrative_input.md` | Short excerpts from your transcripts, prepared for an optional narrative written by a language model. Never uploaded |
 
-`xl-ai-insights --local` always writes `summary.json`. `python3 paxel.py` writes it only with `--summary`.
+`gnomon --local` always writes `summary.json`. `python3 paxel.py` writes it only with `--summary`.
 
 These files hold data derived from your own transcripts. gnomon's repository ignores them in git; if you run gnomon inside another repository, don't commit them. `narrative_input.md` contains verbatim excerpts, so don't share it.
 

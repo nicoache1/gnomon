@@ -4,6 +4,8 @@
 
 <p class="gn-thesis">Sharing is opt-in. Running `xl-ai-insights` without `--local` uploads your `summary.json`, the counts and scores with no prompts or file contents, so you can follow your profile over time and your team can see it on a dashboard.</p>
 
+This page covers `xl-ai-insights`, which uploads to the default Xmartlabs server. To share with your own team instead, run the generic `gnomon` command against [your team dashboard](dashboard.md#point-the-cli-at-your-dashboard): `uvx gnomon-cli --dashboard-url=URL`. Signing in, the month plan and the flags below work the same way.
+
 ## Share your profile
 
 ```bash
