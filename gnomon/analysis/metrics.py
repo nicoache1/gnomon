@@ -191,6 +191,23 @@ def _review_skill_uses(skills):
     return sum(n for k, n in skills if _is_review_skill_name(k))
 
 
+def _is_code_gated_review_skill_name(name):
+    """S11: a `review-*` skill counts as verification only in a session that changed code.
+
+    HR evaluations (`review-performance`) edit markdown while code reviews
+    (`review-readability`) run beside code, so the session tells them apart without a list."""
+    tail = str(name or "").lower().split(":")[-1].split("/")[-1]
+    return tail.startswith("review-") and _is_review_skill_name(name)
+
+
+def verification_review_uses(skills, behavior):
+    """Review-skill uses that count as verification: every review skill minus the
+    `review-*` uses in sessions that changed no code. A payload without the field
+    (before S11) keeps the name-only count."""
+    gated_out = (behavior or {}).get("review_skills_without_code_change") or 0
+    return max(0, _review_skill_uses(skills) - gated_out)
+
+
 _TASK_SKILL_NAMES = frozenset({"sdd-tasks", "sdd-ff"})
 
 

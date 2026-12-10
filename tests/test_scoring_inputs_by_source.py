@@ -110,6 +110,8 @@ class TestScoringInputsBySource(unittest.TestCase):
                  "planning_skill_session_scope_state",
                  "planning_skill_session_share", "planning_skill_session_coverage",
                  "eligible_change_sessions", "test_covered_change_sessions",
+                 # S11: review-* skill uses in sessions that changed no code.
+                 "review_skills_without_code_change",
                  "planned_eligible_sessions",
                  "evidence_eligible_sessions", "orchestratable_sessions",
                  "delegated_orchestratable_sessions", "ordered_facts_state",

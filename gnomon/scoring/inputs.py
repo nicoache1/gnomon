@@ -99,6 +99,10 @@ def build_scoring_inputs(stats):
             # to decide N/A vs a genuine measured zero -- same fail-closed rule Context
             # Intelligence applies elsewhere in this module.
             "test_covered_change_sessions": b.get("test_covered_change_sessions"),
+            # S11 — `review-*` skill uses in sessions that changed no code; aq.py subtracts
+            # them from the review count. Absent on older payloads, which keep the
+            # name-only count.
+            "review_skills_without_code_change": b.get("review_skills_without_code_change", 0),
             "planned_eligible_sessions": b.get("planned_eligible_sessions", 0),
             "evidence_eligible_sessions": b.get("evidence_eligible_sessions", 0),
             "ordered_facts_state": b.get("ordered_facts_state", "unmeasured"),
@@ -203,6 +207,7 @@ def build_monthly_scoring_stats(
     month_mcp_subcategory_counter=None, month_mcp_subcategory_servers=None,
     month_grounded_sessions=None, month_write_sessions=None,
     month_session_ordered_tools=None, month_planning_dispatch_calls=None,
+    month_session_gated_review_skills=None,
     month_sidechain_tools=None, month_command_only=None,
     month_cat_counter=None,
     tool_result_is_error=None,
@@ -280,7 +285,7 @@ def build_monthly_scoring_stats(
         # genuinely successful post-write test. `None` on a caller with no live map
         # (e.g. a hypothetical pure-replay path) is a safe fail-closed default —
         # `aggregate_ordered`/`derive_session_ordered_facts` treat it as an empty map.
-        from gnomon.cli.accumulator import aggregate_ordered
+        from gnomon.cli.accumulator import aggregate_ordered, review_skills_without_code_change
         _month_agg = aggregate_ordered(
             (month_session_ordered_tools or {}).get(mk, {}).values(),
             tool_result_is_error)
@@ -357,6 +362,9 @@ def build_monthly_scoring_stats(
                     if _planning_scope_state in {"measured", "partial"} else None),
                 "eligible_change_sessions": eligible,
                 "test_covered_change_sessions": _month_agg["test_covered"],
+                "review_skills_without_code_change": review_skills_without_code_change(
+                    (month_session_gated_review_skills or {}).get(mk, {}),
+                    (month_session_ordered_tools or {}).get(mk, {})),
                 "planned_eligible_sessions": _month_agg["planned"],
                 "evidence_eligible_sessions": _month_agg["evidence"],
                 "ordered_facts_state": "measured" if m_tool_total else "unmeasured",

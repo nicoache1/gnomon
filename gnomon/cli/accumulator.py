@@ -46,7 +46,7 @@ from gnomon.analysis.churn import git_churn
 from gnomon.analysis.metrics import (
     _error_rate_per_100, _error_recovery_ratio, _iteration_depth_stats,
     _fanout_median, _peak_hours, _preferred_days, _active_hours_and_longest_run,
-    _token_usage_block, _usage_int,
+    _token_usage_block, _usage_int, _is_code_gated_review_skill_name,
 )
 from gnomon.scoring.aq import (
     compute_aq, CHURN_MIN, WINDOW, PLAN_MIN_LINES, PLAN_MIN_STEPS,
@@ -206,6 +206,10 @@ class Accumulator:
         self._skill_span_claimed = set()
         self._skill_span_pending = {}
         self._skill_flush_done = False
+        # S11: `review-*` skill uses per ordered-facts session key (and per month), so a
+        # session that changed no code stops crediting them as verification.
+        self.session_gated_review_skills = Counter()
+        self.month_session_gated_review_skills = defaultdict(Counter)
         self.subagent_counter = Counter()
         self.agents_per_session = defaultdict(int)
         self.session_subagent_types = defaultdict(set)  # sessionId -> distinct subagent roles
@@ -443,12 +447,11 @@ class Accumulator:
         if not name:
             return
         key = (sid or self._cur_fp, name)
+        fact_key = self._ordered_session_key(sid) if sid else None
         if per_turn:
-            self._skill_span_pending.setdefault(key, mkey)
+            self._skill_span_pending.setdefault(key, (mkey, fact_key))
         else:
-            self.skill_counter[name] += 1
-            if mkey:
-                self.month_skill_counter[mkey][name] += 1
+            self._count_skill(name, mkey, fact_key)
             self._skill_span_claimed.add(key)
         if self._is_plan_skill(name):
             self._mark_plan_session(sid, mkey)
@@ -467,13 +470,32 @@ class Accumulator:
         if self._skill_flush_done:
             return
         self._skill_flush_done = True
-        for key, mkey in self._skill_span_pending.items():
+        for key, (mkey, fact_key) in self._skill_span_pending.items():
             if key in self._skill_span_claimed:
                 continue
-            name = key[1]
-            self.skill_counter[name] += 1
+            self._count_skill(key[1], mkey, fact_key)
+
+    def _count_skill(self, name, mkey, fact_key):
+        """The one place a skill use is counted. Without a session (fact_key None) a
+        `review-*` use cannot be gated, so it keeps its name-only credit."""
+        self.skill_counter[name] += 1
+        if mkey:
+            self.month_skill_counter[mkey][name] += 1
+        if fact_key and _is_code_gated_review_skill_name(name):
+            self.session_gated_review_skills[fact_key] += 1
             if mkey:
-                self.month_skill_counter[mkey][name] += 1
+                self.month_session_gated_review_skills[mkey][fact_key] += 1
+
+    def _linked_exec_parent(self, sid):
+        """(parent session, tool_use id) when `sid` is a linked codex exec child, else None."""
+        if self.codex_exec_links is None:
+            return None
+        return self.codex_exec_links.children.get(sid)
+
+    def _ordered_session_key(self, sid):
+        """The session key ordered facts use: a linked child folds into its Claude parent."""
+        parent = self._linked_exec_parent(sid)
+        return ("claude", parent[0]) if parent else (self._cur_src, sid)
 
     # ---- plan-ceremony (per-session) helpers -------------------------------
     @staticmethod
@@ -1211,9 +1233,8 @@ class Accumulator:
                                     (x.get("content") or x.get("step") or "")
                                     if isinstance(x, dict) else x for x in _items
                                 ]
-                            _parent = (self.codex_exec_links.children.get(sid)
-                                       if self.codex_exec_links is not None else None)
-                            _fact_sid = (("claude", _parent[0]) if _parent else (self._cur_src, sid))
+                            _parent = self._linked_exec_parent(sid)
+                            _fact_sid = self._ordered_session_key(sid)
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
@@ -1866,6 +1887,8 @@ class Accumulator:
                     self._counted_planning_skill_unmeasured_sessions()),
                 "eligible_change_sessions": _eligible,
                 "test_covered_change_sessions": _test_covered,
+                "review_skills_without_code_change": review_skills_without_code_change(
+                    self.session_gated_review_skills, self.session_ordered_tools),
                 "planned_eligible_sessions": _planned,
                 "evidence_eligible_sessions": _evidence,
                 "orchestratable_sessions": _orchestratable,
@@ -2014,6 +2037,7 @@ class Accumulator:
             month_grounded_sessions=self.month_grounded_sessions,
             month_write_sessions=self.month_write_sessions,
             month_session_ordered_tools=self.month_session_ordered_tools,
+            month_session_gated_review_skills=self.month_session_gated_review_skills,
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
@@ -2160,6 +2184,10 @@ class Accumulator:
                     self._counted_planning_skill_unmeasured_sessions()),
                 "eligible_change_sessions": _s_eligible,
                 "test_covered_change_sessions": _s_test_covered,
+                # All of this accumulator's facts, not _source_ordered: a linked child's
+                # skills stay in this source's counter, so its code writes must gate them.
+                "review_skills_without_code_change": review_skills_without_code_change(
+                    self.session_gated_review_skills, self.session_ordered_tools),
                 "planned_eligible_sessions": _s_agg["planned"],
                 "evidence_eligible_sessions": _s_agg["evidence"],
                 "orchestratable_sessions": _s_orchestratable,
@@ -2402,6 +2430,7 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         "planned_intra": planned_intra,
         "evidence": eligible and evidence_before,
         "ran_test": ran_test,
+        "changed_code": first_code_write is not None,
         "first_write_order": first_write_order,
         "cwd": first_write_cwd,
         "plan_artifacts": plan_artifacts,
@@ -2431,6 +2460,15 @@ def derive_ordered_behavior(events):
         "planned": facts["eligible"] and facts["planned_intra"],
         "evidence": facts["evidence"],
     }
+
+
+def review_skills_without_code_change(session_uses, session_facts):
+    """S11: `review-*` skill uses in sessions whose ordered facts show no code write.
+
+    Both maps share the ordered-facts session key; a session with skill uses but no
+    facts at all changed no code either."""
+    return sum(n for key, n in session_uses.items()
+               if not derive_session_ordered_facts(session_facts.get(key, []))["changed_code"])
 
 
 def aggregate_ordered(sessions, tool_result_is_error=None):
