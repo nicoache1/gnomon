@@ -19,7 +19,7 @@ Out of scope (class B, Phase 2): ODD/spec-doc plan detection, unlinked codex_exe
 
 ## Tasks
 
-- T1 S5 Codex test outcome resolution. Route: delegated (Luna) + parent fix. Status: done (branch dhaka/e39h6-01-codex-test-outcomes).
+- T1 S5 Codex test outcome resolution. Route: delegated (Luna) + parent fix. Status: done (branch dhaka/e39h6-01-codex-test-outcomes; commits cdeb5c7 reviewed+acked, 1414ed1 advisories assessed medium/under_budget, pending boundary).
 - T2 S6 codex_exec worker attribution. Route: delegated. Status: pending. Depends T1 (same file).
 - T3 S7 Codex adapter misreads (send_message, fork replay, template literals). Route: delegated. Status: pending. Depends T2.
 - T4 S8 read-only shell -> explore. Route: delegated. Status: pending. Independent of T1-T3.
@@ -33,3 +33,5 @@ Out of scope (class B, Phase 2): ODD/spec-doc plan detection, unlinked codex_exe
 - L3 Blind validation result: Q1 codex_exec = A (unlinked part B); Q2 Codex tests = A (516 test runs, 0 resolved; CommandExecution carries exit_code); Q3 read-only Bash = A for pure reads, B mixed; Q4 ODD plan detection = B (moved to Phase 2); Q5 Fable = A; new A: send_message, fork replay double count, template-literal exec parsing. Versioning: zero-calibration-delta bump per v18 precedent.
 - L4 (user): "Quiero que la fase 4, sea hacer una skill para que haga el research de las ultimas tendencias, y me sugiera cambios (lo que hicimos en esta session)... en .context anda dejando una especie de retro / anotaciones" -> .context/retro-metrics-research.md.
 - L5 T1 evidence: Luna's first version matched CommandExecution.command by string equality; real rollouts record argv (['/bin/zsh','-lc',cmd]) so 0/2555 nested calls paired. Parent added argv unwrapping, prefix match for 'Script failed', and one aggregated result per wrapper (nested calls share the wrapper call_id). RED: 2/7 failing on argv-unaware copy; GREEN 7/7; full suite 1870 OK. Real Dec 2026 Codex: test_covered 0/81 -> 70/81 (524 shell test runs). Risk: item 3 (score semantics consumed by the dashboard; bump in T6).
+- L6 T1 follow-up 1414ed1: review advisories fixed (null payload in output scan, result anchored after wrapper tool_use, non-integer exit_code never pairs). RED 3/3 new tests on HEAD copy; GREEN 10/10; suite 1873 OK. RDD assess: medium, review_due false (under_budget).
+- L7 (user, 2026-12-10): "Y usemos subagentes no nativo, vamos a cuidar mas el contxto (para la suguiente vez)" -> T2+ writers/explorers via Luna (/lunax); Opus reviews stay native.
