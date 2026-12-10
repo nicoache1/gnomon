@@ -405,8 +405,22 @@ def bash_writes_file(cmd):
 
 _READ_ONLY_SHELL_HEADS = frozenset({
     "cat", "sed", "head", "tail", "grep", "rg", "ls", "find", "wc", "git",
-    "pwd", "echo", "printf", "cd", "xargs",
+    "pwd", "echo", "printf", "xargs",
 })
+# A path-qualified head is trusted only from a system binary directory: `./tools/cat`
+# could be anything.
+_SYSTEM_BIN_DIRS = frozenset({"/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"})
+# Options of a read-only git subcommand that still write a file or run a program.
+_GIT_WRITING_OPTION_RX = re.compile(r'^(?:--output(?:=|$)|--ext-diff$|-O|--open-files-in-pager)')
+# sed explores only with print-only mode and a script made of `[addr[,addr]]p` commands;
+# any other script (s///w, /re/w, e, ...) fails closed.
+_SED_PRINT_ONLY_OPTIONS = frozenset({
+    "-n", "-nE", "-En", "-nr", "-rn", "-E", "-r",
+    "--quiet", "--silent", "--regexp-extended",
+})
+_SED_ADDR = r'(?:\d+|\$|/(?:[^/\\]|\\.)*/)'
+_SED_PRINT_ONLY_SCRIPT_RX = re.compile(
+    rf'^\s*(?:(?:{_SED_ADDR}(?:\s*,\s*{_SED_ADDR})?)?\s*p\s*;?\s*)+$')
 _NEUTRAL_REDIRECT_RX = re.compile(r'(?<![\w&|])\d?>{1,2}\s*(?:&\d\b|/dev/null\b)')
 _READ_ONLY_GIT_COMMANDS = frozenset({
     "log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "grep",
@@ -443,7 +457,9 @@ def classify_bash_tool(name: str, command: str) -> str:
     for segment in segments:
         if not segment:
             continue
-        head = segment[0].rsplit("/", 1)[-1]
+        directory, _, head = segment[0].rpartition("/")
+        if directory and directory not in _SYSTEM_BIN_DIRS:
+            return "execute"
         if head == "cd":
             continue
         if head not in _READ_ONLY_SHELL_HEADS:
@@ -462,20 +478,18 @@ def classify_bash_tool(name: str, command: str) -> str:
                     args.pop(0)
             if not args or args[0] not in _READ_ONLY_GIT_COMMANDS:
                 return "execute"
+            if any(_GIT_WRITING_OPTION_RX.match(arg) for arg in args[1:]):
+                return "execute"
         if head == "sed":
             options = [token for token in segment[1:] if token.startswith("-")]
-            if not any("n" in option[1:] for option in options) or any(
-                    "i" in option[1:] or "w" in option[1:] for option in options):
-                return "execute"
-            # sed's script can write (`w`/`W`) or execute (`e`) even with -n. Be
-            # conservative: these commands can be attached to an address or filename.
-            script_tokens = [token.strip("'\" ") for token in segment[1:]
-                             if not token.startswith("-")]
-            if any(re.search(r"(?:^|[;{}])\s*(?:\d+(?:,\d+)?|[,$])?\s*[wWeE](?=\s|[^A-Za-z]|$)", token)
-                   for token in script_tokens):
+            scripts = [token for token in segment[1:] if not token.startswith("-")]
+            if (not options or any(option not in _SED_PRINT_ONLY_OPTIONS for option in options)
+                    or not any(option in {"--quiet", "--silent"} or "n" in option
+                               for option in options)
+                    or not scripts or not _SED_PRINT_ONLY_SCRIPT_RX.match(scripts[0])):
                 return "execute"
         if head == "find" and any(token in {"-exec", "-execdir", "-delete", "-fprint",
-                                               "-fprintf", "-ok", "-okdir", "-fls"}
+                                               "-fprintf", "-fprint0", "-ok", "-okdir", "-fls"}
                                    for token in segment[1:]):
             return "execute"
         if head == "rg" and any(token == "--pre" or token.startswith("--pre=")

@@ -104,6 +104,31 @@ def _js_skip_ws(text, index):
 _JS_MAX_DEPTH = 64
 
 
+_JS_TEMPLATE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "`": "`",
+                        "$": "$", "'": "'", '"': '"', "\n": ""}
+
+
+def _js_template_text(body):
+    """Decode a template literal body to the string the script passed.
+
+    Only the simple escapes are decoded; any other (\\u, \\x, octal, ...) leaves the
+    call unparsed, so a command never pairs on text that differs from what ran.
+    """
+    out = []
+    index = 0
+    while index < len(body):
+        current = body[index]
+        if current == "\\":
+            index += 1
+            if index >= len(body) or body[index] not in _JS_TEMPLATE_ESCAPES:
+                raise _UnsupportedJsPayload()
+            out.append(_JS_TEMPLATE_ESCAPES[body[index]])
+        else:
+            out.append(current)
+        index += 1
+    return "".join(out)
+
+
 def _js_literal(text, index, variables=None, _depth=0):
     """Parse the small, data-only JS subset used by Codex compositor calls.
 
@@ -150,7 +175,7 @@ def _js_literal(text, index, variables=None, _depth=0):
             elif current == "\\":
                 escaped = True
             elif current == "`":
-                return text[index + 1:end], end + 1
+                return _js_template_text(text[index + 1:end]), end + 1
             end += 1
         raise _UnsupportedJsPayload()
     if ch == "{":

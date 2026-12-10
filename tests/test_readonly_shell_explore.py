@@ -26,6 +26,31 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(classify_bash_tool("Bash", command), "explore")
 
+    def test_sed_explores_only_with_a_print_only_script(self):
+        for command in ("sed -n 1,40p a.py", "sed -n '1072,1090p;1200,1215p' notes.md",
+                        "sed -n '/^def /,/^$/p' a.py", "sed -n '$p' a.py"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "explore")
+        for command in ("sed -n '/foo/w out.txt' f", "sed -n 's/a/b/w out.txt' f",
+                        "sed -n 's/a/b/e' f", "sed -n --null-data 1p f"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+
+    def test_find_fprint0_stays_execute(self):
+        self.assertEqual(classify_bash_tool("Bash", "find . -fprint0 out.bin"), "execute")
+
+    def test_git_read_subcommand_options_that_write_or_run_stay_execute(self):
+        for command in ("git diff --output=patch.txt", "git log -p --output x",
+                        "git diff --ext-diff", "git grep -O foo", "git grep --open-files-in-pager foo"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+
+    def test_only_bare_or_system_binaries_count_as_read_only(self):
+        self.assertEqual(classify_bash_tool("Bash", "/usr/bin/grep -n foo a.py"), "explore")
+        for command in ("./tools/cat a.py", "/tmp/x/grep foo"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+
     def test_mixed_pipeline_stays_execute(self):
         self.assertEqual(classify_bash_tool("Bash", "cat file.txt | tee copy.txt"), "execute")
 

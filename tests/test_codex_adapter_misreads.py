@@ -71,6 +71,21 @@ class TestCodexAdapterMisreads(unittest.TestCase):
         self.assertTrue(any(b.get("name") == "Bash" for e in events
                             for b in (e.get("message") or {}).get("content", [])))
 
+    def test_exec_template_escapes_decode_to_the_command_codex_ran(self):
+        # JS source `printf 'a\nb' \`x\`` is the command printf 'a<newline>b' `x`; the raw
+        # source text would never equal the CommandExecution completion's command.
+        events, _ = _run([_meta("sid"), _row("turn_context", {"turn_id": "t", "model": "gpt-5"}),
+                          _exec("await tools.exec_command({cmd: `printf 'a\\nb' \\`x\\``});")])
+        commands = [b["input"]["command"] for e in events
+                    for b in (e.get("message") or {}).get("content", [])
+                    if b.get("name") == "Bash"]
+        self.assertEqual(commands, ["printf 'a\nb' `x`"])
+
+    def test_exec_template_with_unknown_escape_stays_unparsed(self):
+        _, acc = _run([_meta("sid"), _row("turn_context", {"turn_id": "t", "model": "gpt-5"}),
+                       _exec("await tools.exec_command({cmd: `echo \\u00e9`});")])
+        self.assertEqual(acc.tool_counter["Bash"], 0)
+
     def test_exec_interpolated_template_stays_unparsed(self):
         _, acc = _run([_meta("sid"), _row("turn_context", {"turn_id": "t", "model": "gpt-5"}),
                        _exec("await tools.exec_command({cmd: `pytest ${suite}`});")])
