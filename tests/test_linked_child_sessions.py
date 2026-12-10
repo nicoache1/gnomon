@@ -24,21 +24,6 @@ class TestLinkedChildSessions(unittest.TestCase):
         source = acc.to_source_stats("codex", None, None)
         self.assertEqual(source["behavior"]["eligible_change_sessions"], 0)
 
-    def test_linked_child_review_skill_beside_code_is_not_gated_out(self):
-        links = CodexExecLinkIndex(MappingProxyType({"child": ("parent", "call")}), frozenset())
-        acc = Accumulator(codex_exec_links=links)
-        acc.begin_file("codex", "/tmp/child.jsonl")
-        for i, (name, inp) in enumerate((
-                ("Edit", {"file_path": "/r/a.py", "new_string": "x", "old_string": ""}),
-                ("Skill", {"skill": "review-readability"}))):
-            acc.observe({"type": "assistant", "sessionId": "child", "cwd": "/r",
-                         "timestamp": f"2026-12-03T12:00:0{i}Z",
-                         "message": {"role": "assistant", "model": "gpt-5", "content": [
-                             {"type": "tool_use", "id": f"e{i}", "name": name, "input": inp}]}},
-                        None, None)
-        source = acc.to_source_stats("codex", None, None)
-        self.assertEqual(source["behavior"]["review_skills_without_code_change"], 0)
-
     def test_source_sessions_excludes_linked_child(self):
         links = CodexExecLinkIndex(MappingProxyType({"child": ("parent", "call")}), frozenset())
         acc = Accumulator(codex_exec_links=links)

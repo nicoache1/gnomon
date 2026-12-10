@@ -147,6 +147,16 @@ _PLANNING_REVIEW_TAILS = frozenset((
 ))
 
 
+# S11 — the performance-reviews HR skills share the `review-*` prefix with code review
+# skills but evaluate people, not code. A session gate (count `review-*` only beside a code
+# write) was measured and rejected: it dropped ~90% of these AND ~90% of real code reviews,
+# because reviewing a PR or triaging findings rarely edits code in the same session.
+_NON_CODE_REVIEW_TAILS = frozenset((
+    "review-comments", "review-finalization", "review-ingest", "review-plan",
+    "review-reading", "review-retro", "review-walkthrough",
+))
+
+
 def _is_review_skill_name(name):
     """True for actual review/verification skills, false for planning-review ceremonies.
 
@@ -157,12 +167,13 @@ def _is_review_skill_name(name):
 
     Also matches `review-*` prefixed skills (e.g. `review-readability`, `review-risk`,
     `review-reliability`, `review-resilience`) and adversarial review protocols
-    (`judgment-day`, `jd-judge-*`)."""
+    (`judgment-day`, `jd-judge-*`), except the HR performance-review skills in
+    `_NON_CODE_REVIEW_TAILS`."""
     s = str(name or "").lower()
     if any(k in s for k in ("code-review", "requesting-code-review", "cerberus")):
         return True
     tail = s.split(":")[-1].split("/")[-1]
-    if tail in _PLANNING_REVIEW_TAILS or tail.startswith("plan"):
+    if tail in _PLANNING_REVIEW_TAILS or tail.startswith("plan") or tail in _NON_CODE_REVIEW_TAILS:
         return False
     if tail.startswith("review-") or tail.startswith("judgment") or tail.startswith("jd-judge"):
         return True
@@ -189,23 +200,6 @@ def _is_review_skill_name(name):
 def _review_skill_uses(skills):
     """Count only true review/verification skill invocations from a skills list."""
     return sum(n for k, n in skills if _is_review_skill_name(k))
-
-
-def _is_code_gated_review_skill_name(name):
-    """S11: a `review-*` skill counts as verification only in a session that changed code.
-
-    HR evaluations (`review-performance`) edit markdown while code reviews
-    (`review-readability`) run beside code, so the session tells them apart without a list."""
-    tail = str(name or "").lower().split(":")[-1].split("/")[-1]
-    return tail.startswith("review-") and _is_review_skill_name(name)
-
-
-def verification_review_uses(skills, behavior):
-    """Review-skill uses that count as verification: every review skill minus the
-    `review-*` uses in sessions that changed no code. A payload without the field
-    (before S11) keeps the name-only count."""
-    gated_out = (behavior or {}).get("review_skills_without_code_change") or 0
-    return max(0, _review_skill_uses(skills) - gated_out)
 
 
 _TASK_SKILL_NAMES = frozenset({"sdd-tasks", "sdd-ff"})

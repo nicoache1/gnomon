@@ -1,7 +1,7 @@
 import html
 import re
 
-from gnomon.analysis.metrics import verification_review_uses
+from gnomon.analysis.metrics import _review_skill_uses
 from gnomon.scoring.gstack import _clamp
 
 
@@ -70,7 +70,7 @@ def _signature_moves_pool(stats):
     deleg = b["delegate_actions"] + b["background_tasks"]
     raw = []   # (strength 0..1, tag, title, evidence_html)
 
-    rev = verification_review_uses(st.get("skills_all") or st.get("top_skills", []), b)
+    rev = _review_skill_uses(st.get("skills_all") or st.get("top_skills", []))
     if rev >= 50 and rev >= sess * 0.5:
         raw.append((_clamp(rev / (sess * 2)), "Review",
             "You review more than you write",
@@ -169,7 +169,7 @@ def _growth_edges_pool(stats, scores):
         skills = st.get("skills_all") or st.get("top_skills", [])
         return sum(n for k, n in skills if any(nd in str(k).lower() for nd in needles))
 
-    rev = verification_review_uses(st.get("skills_all") or st.get("top_skills", []), b)
+    rev = _review_skill_uses(st.get("skills_all") or st.get("top_skills", []))
     tdd = sk("test", "tdd", "qa") + b.get("shell_test_runs", 0)   # named test skills + CLI test runs
     err = b.get("error_rate_per_100_tools") or 0  # None (unmeasured) treated as 0 for edge thresholds
     raw = []   # (priority, eyebrow, title, advice_html, axis, dimension)
@@ -210,7 +210,7 @@ def _growth_edges_pool(stats, scores):
             f'(gstack front-loads this with <code>/office-hours</code> + <code>/autoplan</code>.)',
             None, "Planning"))
 
-    eng_skills = verification_review_uses(st.get("skills_all") or st.get("top_skills", []), b) + sk("qa", "investigate", "retro")
+    eng_skills = _review_skill_uses(st.get("skills_all") or st.get("top_skills", [])) + sk("qa", "investigate", "retro")
     if scores.get("Engineering", 10) < 6 and eng_skills < sess * 0.3:
         raw.append((scores.get("Engineering", 10) + 0.1, "Boil the lake",
             "Run a quality pass before you ship",

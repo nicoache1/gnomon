@@ -1,4 +1,4 @@
-from gnomon.analysis.metrics import verification_review_uses
+from gnomon.analysis.metrics import _review_skill_uses
 from gnomon.config import available_caps
 # The planning-evidence helper lives in its own module precisely so BOTH scoring systems
 # can share it: gstack imports from this module, so a gstack import here would cycle.
@@ -440,7 +440,7 @@ def compute_aq(stats):
     ]
 
     # ---- Pillar 2: Craft ----
-    review_n = verification_review_uses(skills, b)
+    review_n = _review_skill_uses(skills)
     # review-skill term needs observable skill data (first-class Skill tool OR SKILL.md reads /
     # injected skills on Cursor). Skill fluency / Discipline still require `skills` only.
     #
