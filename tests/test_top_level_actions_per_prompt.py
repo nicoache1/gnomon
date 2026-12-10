@@ -35,7 +35,7 @@ from gnomon.scoring.inputs import build_scoring_inputs
 from gnomon.scoring.versioning import (
     AQ_VERSION, GSTACK_VERSION, IncompatibleScoreContract, SCORE_CONTRACT_ID,
     SCORING_INPUTS_VERSION, SKILL_DEDUP_INPUTS_VERSION,
-    TOP_LEVEL_ACTIONS_INPUTS_VERSION,
+    TOP_LEVEL_ACTIONS_INPUTS_VERSION, MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
 )
 
 _CWD = "/Users/demo/proj"
@@ -722,7 +722,7 @@ class TestScoreContractMovesWithTheNumeratorChange(unittest.TestCase):
                     replay(_payload(version))
                 self.assertNotIsInstance(
                     caught.exception, IncompatibleActionsPerPromptBasis)
-                if version < SCORING_INPUTS_VERSION:
+                if version < MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION:
                     self.assertIn("monthly", str(caught.exception).lower())
                 else:
                     self.assertIn("scoring_inputs_by_source", str(caught.exception))

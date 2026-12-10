@@ -151,6 +151,19 @@ def _has_genuine_codex_prompt(events):
     )
 
 
+def _scan_since_with_trends(since_dt, trend_windows):
+    """The file-scan horizon, widened to reach the trend months.
+
+    An unbounded scan (None) already reads every file and stays unbounded. Shared by the
+    link index and `_accumulate` so both read the same file set.
+    """
+    scan_since = _file_scan_since(since_dt)
+    if trend_windows and scan_since is not None:
+        scan_since = min(scan_since,
+                         min(window_since for _, window_since, _ in trend_windows))
+    return scan_since
+
+
 def _source_session_ids(sources, since_dt, until_dt, cursor_twins, codex_exec_links=None):
     """Count unique admitted session IDs per source from the canonical event stream.
 
@@ -403,11 +416,8 @@ def main(argv=None, output_dir=None):
 
     # Source admission is decided before the final corpus accumulator is built so every
     # published aggregate, AQ signal, per-source slice, and payload share one source set.
-    link_scan_since = _file_scan_since(since_dt)
-    if trend_windows and link_scan_since is not None:
-        link_scan_since = min(link_scan_since,
-                              min(window_since for _, window_since, _ in trend_windows))
-    codex_exec_links = build_codex_exec_link_index(sources, link_scan_since)
+    codex_exec_links = build_codex_exec_link_index(
+        sources, _scan_since_with_trends(since_dt, trend_windows))
     sources = _filter_low_volume_sources(
         sources, since_dt, until_dt, cursor_twins,
         include_low_volume=include_low_volume, codex_exec_links=codex_exec_links)
@@ -702,12 +712,7 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     if total_file_count is None:
         total_file_count = len(sources)
 
-    file_scan_since = _file_scan_since(since_dt)
-    # Widen a bounded scan to reach the trend months; an unbounded scan (None) already
-    # reads every file and must stay unbounded.
-    if trend_windows and file_scan_since is not None:
-        trend_scan_since = min(window_since for _, window_since, _ in trend_windows)
-        file_scan_since = min(file_scan_since, trend_scan_since)
+    file_scan_since = _scan_since_with_trends(since_dt, trend_windows)
     # Codex exec links are decided once, over the same file set the main loop reads, so
     # every partition below sees the same parent/child decision.
     if codex_exec_links is None:

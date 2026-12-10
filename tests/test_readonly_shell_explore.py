@@ -51,6 +51,21 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(classify_bash_tool("Bash", command), "execute")
 
+    def test_comments_follow_shell_word_rules(self):
+        # A word starting with `#` comments out the rest of its line only; the next
+        # line is still a command, and `#` inside a word is not a comment.
+        for command in ("cat f # note\nrm f", "cat a#b; rm f"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a # note\nhead b"), "explore")
+        # A comment on the last line still ends that line's command.
+        self.assertEqual(classify_bash_tool("Bash", "cat a # note"), "explore")
+        self.assertEqual(classify_bash_tool("Bash", "rm a # cleanup"), "execute")
+
+    def test_sed_needs_quiet_mode_not_a_letter_n(self):
+        self.assertEqual(classify_bash_tool("Bash", "sed --regexp-extended 1p f"), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "sed -En 1p f"), "explore")
+
     def test_mixed_pipeline_stays_execute(self):
         self.assertEqual(classify_bash_tool("Bash", "cat file.txt | tee copy.txt"), "execute")
 

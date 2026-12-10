@@ -486,7 +486,7 @@ def classify_bash_tool(name: str, command: str) -> str:
             options = [token for token in segment[1:] if token.startswith("-")]
             scripts = [token for token in segment[1:] if not token.startswith("-")]
             if (not options or any(option not in _SED_PRINT_ONLY_OPTIONS for option in options)
-                    or not any(option in {"--quiet", "--silent"} or "n" in option
+                    or not any(option in {"--quiet", "--silent"} or (not option.startswith("--") and "n" in option)
                                for option in options)
                     or not scripts or not _SED_PRINT_ONLY_SCRIPT_RX.match(scripts[0])):
                 return "execute"
