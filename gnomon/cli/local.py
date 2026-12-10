@@ -868,6 +868,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     # `len(_per_source_stats) == 1` decision — keying off the *active* count would let
     # main() take the multi-source path while every entry is None (→ build_scoring_inputs(None)).
     # Each source is shaped fully from its own accumulator (mirrors a per-slice _accumulate).
+    if "claude" in src_accums and "codex" in src_accums and codex_exec_links is not None:
+        src_accums["claude"].adopt_linked_worker_facts(src_accums["codex"])
     _per_source_stats = {}
     _single_source = len(src_accums) == 1
     for _src_name, _sa in src_accums.items():

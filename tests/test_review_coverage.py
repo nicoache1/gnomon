@@ -96,6 +96,13 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertFalse(_is_review_call(
             "Bash", {}, "cat ~/.codex/skills/plan-eng-review/SKILL.md"))
 
+    def test_read_tool_load_of_review_skill_is_a_review(self):
+        self.assertTrue(_is_review_call(
+            "Read", {"file_path": "/home/u/.claude/skills/security-review/SKILL.md"}))
+        self.assertFalse(_is_review_call(
+            "Read", {"file_path": "/home/u/.claude/skills/plan-eng-review/SKILL.md"}))
+        self.assertFalse(_is_review_call("Read", {"file_path": "/repo/docs/review.md"}))
+
     def test_review_coverage_is_not_scored_where_skills_are_unobservable(self):
         stats = _sample_stats()
         stats["corpus"] = {"sources": {"gemini": {"files": 1, "sessions": 10, "prompts": 10}}}

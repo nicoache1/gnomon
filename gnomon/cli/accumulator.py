@@ -89,8 +89,9 @@ def _shell_skill_reads(command):
 def _drop_linked_child_buckets(ordered, src_name):
     """Drop buckets that hold only linked codex exec worker work from the Codex slice.
 
-    Linked workers fold into their Claude parent's bucket, so the Claude slice keeps
-    that work and the Codex slice must not count it a second time."""
+    Linked workers fold into their Claude parent's bucket. The Claude partition adopts
+    that work (`Accumulator.adopt_linked_worker_facts`), so the Codex slice must not
+    count it a second time."""
     if src_name != "codex":
         return ordered
     return {
@@ -274,7 +275,6 @@ class Accumulator:
         # by the same event-level predicate.
         self.planning_skill_sessions = set()
         self.planning_skill_eligible_sessions = set()
-        self.planning_skill_unmeasured_sessions = set()
         self.session_ordered_tools = defaultdict(list)
         self.month_session_ordered_tools = defaultdict(lambda: defaultdict(list))
         self.ordered_facts_complete = True
@@ -334,7 +334,6 @@ class Accumulator:
         self.month_plan_sessions = defaultdict(set)   # "YYYY-MM" -> {sessionId with planning}
         self.month_planning_skill_sessions = defaultdict(set)
         self.month_planning_skill_eligible_sessions = defaultdict(set)
-        self.month_planning_skill_unmeasured_sessions = defaultdict(set)
         self.month_api_errors = Counter()
 
         self.model_tokens = defaultdict(_zero_tok)
@@ -609,9 +608,6 @@ class Accumulator:
         self._plan_sessions_degraded = True
         return min(len(self.plan_sessions), len(self.session_files))
 
-    def _counted_planning_skill_sessions(self):
-        return len(self.planning_skill_sessions & self.planning_skill_eligible_sessions)
-
     @staticmethod
     def _planning_skill_fields(numerator, denominator, unmeasured):
         assert 0 <= numerator <= denominator
@@ -631,13 +627,6 @@ class Accumulator:
                 round(denominator / (denominator + unmeasured), 6)
                 if state in {"measured", "partial"} else None),
         }
-
-    def _counted_planning_skill_unmeasured_sessions(self, month=None):
-        unresolved = (self.month_planning_skill_unmeasured_sessions.get(month, set())
-                      if month else self.planning_skill_unmeasured_sessions)
-        eligible = (self.month_planning_skill_eligible_sessions.get(month, set())
-                    if month else self.planning_skill_eligible_sessions)
-        return len(unresolved - eligible)
 
     # ---- Context Intelligence (behavioral grounding) helper ----------------
     def _consume_knowledge_grounding(self, sid, mkey):
@@ -749,6 +738,36 @@ class Accumulator:
             attempt["ambiguous"] = True
         attempt["agent_id"] = attempt["agent_id"] or agent_id
         attempt["status"] = status or attempt["status"]
+
+    def adopt_linked_worker_facts(self, worker_partition):
+        """Give this Claude source partition the work its linked codex exec workers did.
+
+        A linked worker's ordered facts fold into its parent's ("claude", parent) bucket,
+        but in a per-source run they are observed by the Codex partition, whose slice
+        drops those buckets. Without this hand-over neither slice would see the work.
+        The worker's tool results and planning signals come along so the parent bucket
+        resolves test outcomes and planning credit exactly as the corpus does."""
+        children = set(getattr(self.codex_exec_links, "children", ()) or ())
+        for key, facts in worker_partition.session_ordered_tools.items():
+            if key[0] == "claude":
+                self.session_ordered_tools[key].extend(facts)
+        for month, ordered in worker_partition.month_session_ordered_tools.items():
+            for key, facts in ordered.items():
+                if key[0] == "claude":
+                    self.month_session_ordered_tools[month][key].extend(facts)
+        if not worker_partition.ordered_facts_complete:
+            self.ordered_facts_complete = False
+        for result_key, is_error in worker_partition._tool_result_is_error.items():
+            if result_key[0] == "codex" and result_key[1] in children:
+                if self._tool_result_is_error.get(result_key) is not True:
+                    self._tool_result_is_error[result_key] = is_error
+        for key in worker_partition.planning_skill_sessions:
+            if key[0] == "codex" and key[1] in children:
+                self.planning_skill_sessions.add(key)
+        for month, keys in worker_partition.month_planning_skill_sessions.items():
+            for key in keys:
+                if key[0] == "codex" and key[1] in children:
+                    self.month_planning_skill_sessions[month].add(key)
 
     def record_routing_link(self, ev, dt):
         """Store one delegated-child routing link for the snapshot join."""
@@ -966,11 +985,6 @@ class Accumulator:
             self.planning_skill_eligible_sessions.add(_planning_key)
             if mkey:
                 self.month_planning_skill_eligible_sessions[mkey].add(_planning_key)
-        elif _planning_candidate and (
-                not _scope_measured or not _identity_valid):
-            self.planning_skill_unmeasured_sessions.add(_planning_key)
-            if mkey:
-                self.month_planning_skill_unmeasured_sessions[mkey].add(_planning_key)
         # ``__synth_ts__`` marks timestamp provenance, not a fabricated event.
         # Cursor may therefore credit a root admitted by an earlier real event,
         # but it can never create denominator eligibility by itself.
@@ -1292,6 +1306,13 @@ class Accumulator:
                                 # are not corpus-global (Codex call_ids may be
                                 # reused across sessions).
                                 "tool_use_id": b.get("id"),
+                                # `_session_key` is the session that made the
+                                # call; tool-result lookups need it. The group
+                                # key is the bucket the fact is scored in: a
+                                # linked codex exec worker's facts fold into
+                                # ("claude", parent), so planning and review
+                                # credit match the parent change session. Both
+                                # keys are equal for every other session.
                                 "_session_key": (self._cur_src, sid),
                                 "_session_group_key": _fact_sid,
                                 "_linked_codex_exec_child": bool(_parent),
@@ -1563,7 +1584,7 @@ class Accumulator:
                             if self._cur_src != "claude":
                                 # Claude invokes skills via the Skill tool (counted
                                 # above); other CLIs read SKILL.md through the shell
-                                for _skill_name in set(_shell_skill_reads(cmd)):
+                                for _skill_name in dict.fromkeys(_shell_skill_reads(cmd)):
                                     _skill_key = (sid or self._cur_fp, _skill_name)
                                     self._record_skill(
                                         _skill_name, sid, mkey, planning_event_eligible,
@@ -1901,7 +1922,8 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    _agg["planning_practice"], _eligible, 0),
+                    _agg["planning_practice"], _agg["planning_eligible"],
+                    _agg["planning_unmeasured"]),
                 "eligible_change_sessions": _eligible,
                 "test_covered_change_sessions": _test_covered,
                 "review_covered_change_sessions": _agg["review_covered"],
@@ -2064,10 +2086,6 @@ class Accumulator:
                 for mk, keys in self.month_planning_skill_sessions.items()},
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
-            month_planning_skill_sessions=self.month_planning_skill_sessions,
-            month_planning_skill_eligible_sessions=self.month_planning_skill_eligible_sessions,
-            month_planning_skill_unmeasured_sessions=(
-                self.month_planning_skill_unmeasured_sessions),
             month_api_errors=self.month_api_errors,
             cwds=self._git_cwds(),
             gap_cap_s=GAP_CAP_S, burst_gap_s=BURST_GAP_S,
@@ -2203,7 +2221,8 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    _s_agg["planning_practice"], _s_eligible, 0),
+                    _s_agg["planning_practice"], _s_agg["planning_eligible"],
+                    _s_agg["planning_unmeasured"]),
                 "eligible_change_sessions": _s_eligible,
                 "test_covered_change_sessions": _s_test_covered,
                 "review_covered_change_sessions": _s_agg["review_covered"],
@@ -2329,6 +2348,10 @@ def _is_review_call(name, inp, command=""):
         return _is_review_skill_name(inp.get("skill"))
     if name in {"Agent", "Task"}:
         return _is_review_agent(inp.get("subagent_type"))
+    if name == "Read":
+        # Loading a review skill's SKILL.md is a skill use, exactly as skill counting
+        # credits it.
+        return _is_review_skill_name(extract_skill_name_from_path(inp.get("file_path")))
     if name != "Bash":
         return False
     command = command or str(inp.get("command") or "")
@@ -2602,12 +2625,30 @@ def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys
     # same eligibility population (no duplicated eligibility logic downstream).
     test_covered = sum(1 for d in derived if d["eligible"] and d.get("ran_test"))
     review_covered = sum(1 for d in derived if d["eligible"] and d.get("reviewed"))
-    planning_practice = sum(
-        1 for d, facts in zip(derived, sessions) if d["eligible"] and
-        (d.get("odd_doc_before_first_write") or
-         any(f.get("_session_group_key", f.get("_session_key")) in planning_session_keys
-             for f in facts)))
+    # Planning practice is scored only for sources that can tell a human root session
+    # from a delegated child (PLANNING_SESSION_SCOPE_BY_SOURCE). Eligible change
+    # sessions from other sources are disclosed as unmeasured, never counted.
+    # Sessions without a key (hand-built facts) are treated as measured.
+    def _planning_measured(facts):
+        key = next((f.get("_session_group_key", f.get("_session_key")) for f in facts
+                    if f.get("_session_group_key", f.get("_session_key"))), None)
+        return key is None or planning_session_scope(key[0]) == "measured"
+
+    planning_eligible = planning_unmeasured = planning_practice = 0
+    for d, facts in zip(derived, sessions):
+        if not d["eligible"]:
+            continue
+        if not _planning_measured(facts):
+            planning_unmeasured += 1
+            continue
+        planning_eligible += 1
+        if d.get("odd_doc_before_first_write") or any(
+                f.get("_session_group_key", f.get("_session_key")) in planning_session_keys
+                for f in facts):
+            planning_practice += 1
     return {"eligible": eligible, "planned": planned, "evidence": evidence,
             "orchestratable": orchestratable, "test_covered": test_covered,
             "planning_practice": planning_practice,
+            "planning_eligible": planning_eligible,
+            "planning_unmeasured": planning_unmeasured,
             "review_covered": review_covered}
