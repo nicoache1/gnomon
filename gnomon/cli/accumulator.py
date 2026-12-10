@@ -82,6 +82,19 @@ def _shell_skill_reads(command):
             match = _SKILL_MD_RX.search(word.replace("\\", "/"))
             if match:
                 yield match.group(1)
+def _drop_linked_child_buckets(ordered, src_name):
+    """Drop buckets that hold only linked codex exec worker work from the Codex slice.
+
+    Linked workers fold into their Claude parent's bucket, so the Claude slice keeps
+    that work and the Codex slice must not count it a second time."""
+    if src_name != "codex":
+        return ordered
+    return {
+        key: facts for key, facts in ordered.items()
+        if not (facts and all(fact.get("_linked_codex_exec_child") for fact in facts))
+    }
+
+
 # Keep native web tools out of Context Intelligence while recalibrating the metric.
 # They remain counted as explore/native tool activity; this only controls whether
 # they can arm a later write session as context-grounded.
@@ -425,7 +438,8 @@ class Accumulator:
         gc_until = _gc_until_dt.strftime("%Y-%m-%d")
         return (git_churn(self._git_cwds(), gc_since, gc_until), gc_since, gc_until)
 
-    def _record_skill(self, name, sid, mkey, planning_event_eligible=False, per_turn=False):
+    def _record_skill(self, name, sid, mkey, planning_event_eligible=False, per_turn=False,
+                      count=True):
         """Record one skill signal.
 
         `per_turn=True` (the `attributionSkill` per-turn site ONLY) defers the
@@ -439,13 +453,14 @@ class Accumulator:
         Dedup gates ONLY the two counter increments below. _mark_plan_session,
         _record_planning_skill_signal and _pending_knowledge_grounding stay
         unconditional and immediate so Planning/Context-Intelligence are not
-        perturbed by this change (design decision C)."""
+        perturbed by this change (design decision C). `count=False` (a repeat read of a
+        skill already claimed in this session) keeps those signals and skips the counters."""
         if not name:
             return
         key = (sid or self._cur_fp, name)
         if per_turn:
             self._skill_span_pending.setdefault(key, mkey)
-        else:
+        elif count:
             self.skill_counter[name] += 1
             if mkey:
                 self.month_skill_counter[mkey][name] += 1
@@ -535,10 +550,10 @@ class Accumulator:
         if ev.get("attributionSkill") and cls._is_plan_skill(ev["attributionSkill"]):
             return True
         if name == "Bash":
+            # Same visible-read filter as skill counting: git diff, grep, or a redirect
+            # that only touches a SKILL.md path is not a planning skill being read.
             cmd = _normalize_bash_command(inp.get("command"))
-            for m in _SKILL_MD_RX.finditer(cmd):
-                if cls._is_plan_skill(m.group(1)):
-                    return True
+            return any(cls._is_plan_skill(skill) for skill in _shell_skill_reads(cmd))
         return False
 
     def _is_knowledge_skill(self, name):
@@ -1527,10 +1542,9 @@ class Accumulator:
                                 # above); other CLIs read SKILL.md through the shell
                                 for _skill_name in set(_shell_skill_reads(cmd)):
                                     _skill_key = (sid or self._cur_fp, _skill_name)
-                                    if _skill_key not in self._skill_span_claimed:
-                                        self._record_skill(
-                                            _skill_name, sid, mkey,
-                                            planning_event_eligible)
+                                    self._record_skill(
+                                        _skill_name, sid, mkey, planning_event_eligible,
+                                        count=_skill_key not in self._skill_span_claimed)
                             if bash_writes_file(cmd):
                                 self.bash_write_calls += 1
                                 _bash_nl = cmd.count("\n")
@@ -1985,9 +1999,14 @@ class Accumulator:
             dow=DOW,
         )
 
-    def to_monthly(self, planning_ratio, no_tool_activity, all_sources_no_agent):
+    def to_monthly(self, planning_ratio, no_tool_activity, all_sources_no_agent, src_name=None):
         """Per-month full stats slices, shaped by the same builder for corpus and
-        per-source so window AND month share one code path."""
+        per-source so window AND month share one code path. ``src_name`` scopes the
+        ordered facts like ``to_source_stats`` does for the window."""
+        month_ordered = {
+            month: _drop_linked_child_buckets(ordered, src_name)
+            for month, ordered in self.month_session_ordered_tools.items()
+        }
         return build_monthly_scoring_stats(
             months=sorted(set(self.month_dates) | set(self.month_prompts) | set(self.month_tools)
                           | set(self.month_tokens) | set(self.month_sessions)
@@ -2013,7 +2032,7 @@ class Accumulator:
             month_mcp_subcategory_servers=self.month_mcp_subcategory_servers,
             month_grounded_sessions=self.month_grounded_sessions,
             month_write_sessions=self.month_write_sessions,
-            month_session_ordered_tools=self.month_session_ordered_tools,
+            month_session_ordered_tools=month_ordered,
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
@@ -2042,11 +2061,7 @@ class Accumulator:
         self._flush_pending_skills()
         _s_tool_total = self.tool_use_total
         # C4: cross-session consume-once credit, scoped to this source's sessions.
-        _source_ordered = {
-            key: facts for key, facts in self.session_ordered_tools.items()
-            if not (src_name == "codex" and facts
-                    and all(fact.get("_linked_codex_exec_child") for fact in facts))
-        }
+        _source_ordered = _drop_linked_child_buckets(self.session_ordered_tools, src_name)
         _s_agg = aggregate_ordered(
             _source_ordered.values(), self._tool_result_is_error)
         _s_eligible = _s_agg["eligible"]
@@ -2227,7 +2242,7 @@ class Accumulator:
             "agentic": {},
         }
         s_stats["_scoring_monthly_full"] = self.to_monthly(
-            _s_planning_ratio, _s_no_tool, _s_all_no_agent)
+            _s_planning_ratio, _s_no_tool, _s_all_no_agent, src_name=src_name)
         return s_stats
 _WRITE_TOOLS_V5 = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 _EVIDENCE_TOOLS_V5 = {"Read", "Grep", "Glob", "NotebookRead"}

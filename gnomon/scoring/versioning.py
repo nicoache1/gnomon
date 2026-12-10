@@ -4,7 +4,9 @@
 # now resolve Verification; linked codex_exec rollouts count as delegated child work and
 # their launching Bash as one dispatch; send_message is a dispatch; non-interpolated and
 # escaped template literals are parsed; read-only Bash is explore, with monthly planning
-# ratios using per-month categories; and Anthropic fable is tiered above opus. These are
+# ratios using per-month categories; Anthropic fable is tiered above opus; performance-review
+# HR skills are not review skills; and Codex shell skill reads count once per session and
+# skill, only for visible read commands, which moves skill counts and planning. These are
 # measurement corrections, not score optimization: corpora containing these shapes have
 # real score deltas (Verification, Grounding/planning ratio, Orchestration, routing and AQ).
 # Historical v19 payloads lack monthly category counts and linked codex_exec attribution, so

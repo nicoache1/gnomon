@@ -230,6 +230,11 @@ def _claimed_source_ids(block):
 def _require_comparable_scoring_inputs(payload):
     """Refuse payloads whose persisted COUNTERS cannot be scored by this code.
 
+    This gate checks the outer bounds [SKILL_DEDUP_INPUTS_VERSION, SCORING_INPUTS_VERSION].
+    `_require_comparable_actions_per_prompt` narrows the readable range further (v12 and
+    MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION), so the payloads replay actually
+    accepts start at v20.
+
     Replay exists so a METRIC change can be re-applied to old raw inputs -- that
     is the whole point of persisting them (commit be07bf5), and it is why this
     function does NOT compare `score_contract_id`, `aq_version` or
