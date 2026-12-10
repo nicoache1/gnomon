@@ -15,7 +15,7 @@ Evidence: .context/metrics-proposal-v1.md (research, simulation), odd/tasks/metr
 
 - T1 S1-S4 Evidence run: per-session measures on real data (Nov 1-Dec 10) for every candidate alternative (Grounding without thinking, explored-before-first-write coverage, review after last write, ODD feature docs as plan artifacts, unlinked codex_exec rollouts, delegation share). Route: inline (instrumented scratch copy). Status: done (L4).
 - T2 S1-S4 Proposal v2 in .context/metrics-proposal-v2.md, grounded on T1. Route: inline. Status: done (P1-P5).
-- T3 S2 Blind validation of the proposal (native Opus, code + data only, no conclusions handed over). Route: delegated (native Opus). Status: in progress.
+- T3 S2 Blind validation of the proposal (native Opus, code + data only, no conclusions handed over). Route: delegated (native Opus). Status: done (L5).
 - T4 S2 User decision per item. Status: pending.
 
 ## Log
@@ -24,3 +24,4 @@ Evidence: .context/metrics-proposal-v1.md (research, simulation), odd/tasks/metr
 - L2 (2026-12-10, user): "Si" — start Phase 2.
 - L3 Final Phase 1 axis breakdown (Nov 1-Dec 10, 02a464c): AQ 87. Headroom (axis gap x pillar weight): Verification 19.2/35 (~5.5 AQ; review_skills per call 0.00086 vs target 0.004, test coverage 0.882), Discipline 7.9/17 (~2.7; planning practice share 0.105 vs 0.30), Orchestration 24.2/33 (~2.6; frequency 0.382 vs 0.78), Model mix 41.8/50 (~1.2). Saturated: Grounding (ratio 1.36, but its numerator includes 47,212 thinking blocks; without them the ratio is estimated near 0.4), Context Intelligence (0.907 vs 0.6), Compounding (4x target), Recovery 93.7.
 - L4 T1 evidence (corpus accumulator, 546 session keys, 162 eligible): unlinked codex_exec workers = 115 of 135 Codex keys and 72 of 162 eligible (55 Paseo, 17 other); human Codex eligible 1. Per eligible session: ran_test 143 (88%), review after last code write 52 (32%; Claude 52/89 = 58%, Codex 0/73), planning skill 41, ODD feature doc 41 (Claude 41/89), either 61 (38%), delegated 59 (Claude 58/89). Grounding without thinking 21,042/50,529 = 0.42 (per-session median 0.39); explored before first write 161/162. First probe run read a trend-window accumulator (195 keys) and was discarded.
+- L5 T3 blind Opus validation: P1 PARTIAL (workers have human Claude parents in Paseo worktrees; launched through a parent-written wrapper script `dispatch.sh` that the linker misses; parent spot check confirmed, bee6af02 references it 46 times), P2 CONFIRMED (gentle-ai review lifecycle 77 sessions uncounted; regex fixes needed), P3 CONFIRMED (thinking 69% of numerator), P4 CONFIRMED (ODD doc before first code write 35/44). Details in .context/metrics-proposal-v2.md.
