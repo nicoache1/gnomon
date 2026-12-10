@@ -110,6 +110,32 @@ class TestCodexTestOutcomes(unittest.TestCase):
         self.assertEqual(covered, 0)
         self.assertEqual(self._wrapper_results(events), [])
 
+    def test_null_payload_row_does_not_crash_the_scan(self):
+        rows = _rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
+                        [_completion(["/bin/zsh", "-lc", "pytest"], 0)])
+        # Between the wrapper and its output, where the output lookup scans.
+        rows.insert(4, {"type": "response_item", "timestamp": TS, "payload": None})
+        _, covered = self._run(rows)
+        self.assertEqual(covered, 1)
+
+    def test_failed_wrapper_result_is_emitted_after_its_tool_use(self):
+        # Without a paired completion the error result anchors at the wrapper's output row,
+        # strictly after the wrapper's own tool_use, so the accumulator can attribute it.
+        events, _ = self._run(_rollout(self.PYTEST, "Script failed\nWall time 0.1 seconds"))
+        kinds = [block.get("type")
+                 for ev in events for block in (ev.get("message") or {}).get("content") or []
+                 if isinstance(block, dict) and block.get("type") in ("tool_use", "tool_result")
+                 and (block.get("id") or block.get("tool_use_id")) == "exec-wrapper"]
+        self.assertIn("tool_use", kinds)
+        self.assertEqual(kinds[-1], "tool_result")
+        self.assertLess(kinds.index("tool_use"), kinds.index("tool_result"))
+
+    def test_completion_without_integer_exit_code_stays_unresolved(self):
+        events, covered = self._run(_rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
+                                             [_completion(["/bin/zsh", "-lc", "pytest"], None)]))
+        self.assertEqual(covered, 0)
+        self.assertEqual(self._wrapper_results(events), [])
+
     def test_function_call_output_success_still_covers_change_session(self):
         _, covered = self._run(_rollout(None, None, function_output=True))
         self.assertEqual(covered, 1)

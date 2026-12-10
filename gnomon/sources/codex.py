@@ -441,21 +441,29 @@ def _codex_events(fp):
         unmatched_calls = 0
         for name, inp in shell_calls:
             command = inp.get("command")
+            # Greedy, in rollout order: the first unused completion of the same command in
+            # the same turn after this wrapper. A completion without an integer exit code
+            # (killed, timed out, still running) carries no outcome, so it never pairs and
+            # the call stays unresolved rather than being read as a failure.
             match = next((completion for completion in command_completions
                           if not completion["used"]
                           and completion["index"] > index
                           and completion["turn_id"] == exec_turns.get(index)
-                          and completion["command"] == command), None)
+                          and completion["command"] == command
+                          and isinstance(completion["exit_code"], int)
+                          and not isinstance(completion["exit_code"], bool)), None)
             if match is not None:
                 match["used"] = True
                 matched_indices.append((match["index"], match["exit_code"] != 0))
             else:
                 unmatched_calls += 1
         wrapper_id = payload.get("call_id")
-        output = next((row.get("payload", {}).get("output") for row in rows[index + 1:]
-                       if row.get("type") == "response_item"
-                       and row.get("payload", {}).get("type") == "custom_tool_call_output"
-                       and row.get("payload", {}).get("call_id") == wrapper_id), None)
+        output_index, output = next(
+            ((offset, (row.get("payload") or {}).get("output"))
+             for offset, row in enumerate(rows[index + 1:], start=index + 1)
+             if row.get("type") == "response_item"
+             and (row.get("payload") or {}).get("type") == "custom_tool_call_output"
+             and (row.get("payload") or {}).get("call_id") == wrapper_id), (None, None))
         # The wrapper's first output line is "Script completed" / "Script failed", followed
         # by timing and the script's output, so match the prefix rather than the whole text.
         failed_wrapper = (isinstance(output, str) and output.startswith("Script failed") or
@@ -468,7 +476,12 @@ def _codex_events(fp):
         # nested shell call failed (or the wrapper failed), success only when every nested
         # shell call was paired and exited 0. A wrapper with an unpaired call and no failure
         # stays unresolved -- the fail-closed behaviour from before this change.
-        result_index = max((i for i, _ in matched_indices), default=index)
+        # The main loop yields a row's results BEFORE processing that row, so the result is
+        # anchored strictly after the wrapper's own tool_use: at the last paired completion,
+        # else at the wrapper's output row, else right after the wrapper (index + 1, which is
+        # len(rows) when the wrapper is the last row -- the trailing emission covers that).
+        result_index = max((i for i, _ in matched_indices),
+                           default=output_index if output_index is not None else index + 1)
         if failed_wrapper or any(is_error for _, is_error in matched_indices):
             exec_results.setdefault(result_index, []).append((wrapper_id, True))
         elif matched_indices and not unmatched_calls:
