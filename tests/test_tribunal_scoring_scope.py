@@ -7,7 +7,7 @@ from types import MappingProxyType
 from gnomon.cli.accumulator import Accumulator
 from gnomon.cli.local import _accumulate, _source_session_ids
 from gnomon.sources.codex_exec_links import CodexExecLinkIndex
-from tests.test_codex_exec_workers import _codex_rows
+from tests.test_codex_exec_workers import _claude_events, _codex_rows
 
 
 def _write_native_children(root, count):
@@ -119,6 +119,40 @@ class TestRepeatShellSkillReadKeepsPlanningSignal(unittest.TestCase):
         _codex_skill_read(acc, "s", "2026-12-03T12:00:05Z", sidechain=False)
         self.assertIn(("codex", "s"), acc.planning_skill_sessions)
         self.assertEqual(acc.skill_counter["writing-plans"], 1)
+
+
+
+class TestLinkedWorkerRoutingPerSource(unittest.TestCase):
+    def test_source_partitions_keep_routing_measured(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, _claude_events()), (xpath, _codex_rows())):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            stats, narrative = _accumulate(
+                [("codex", xpath, "codex"), ("claude", cpath, "claude")],
+                None, None, None, False, verbose=False)
+        by_source = narrative["_per_source_stats"]
+        self.assertEqual(stats["behavior"]["linked_model_routing_state"], "measured")
+        self.assertEqual(by_source["claude"]["behavior"]["linked_model_routing_state"],
+                         "measured")
+        self.assertNotEqual(by_source["codex"]["behavior"]["linked_model_routing_state"],
+                            "unmeasured")
+
+
+
+class TestCodexParsingEdges(unittest.TestCase):
+    def test_only_shell_argv_is_unwrapped(self):
+        from gnomon.sources.codex import _codex_completion_command
+        self.assertEqual(_codex_completion_command(["/bin/zsh", "-lc", "pytest"]), "pytest")
+        self.assertEqual(_codex_completion_command(["python3", "-c", "pytest"]),
+                         "python3 -c pytest")
+
+    def test_link_timestamps_are_comparable_or_absent(self):
+        from gnomon.sources.codex_exec_links import _timestamp
+        self.assertIsNone(_timestamp(4))
+        naive, aware = _timestamp("2026-06-01T12:00:00"), _timestamp("2026-06-01T12:00:00Z")
+        self.assertEqual(naive, aware)
 
 
 if __name__ == "__main__":

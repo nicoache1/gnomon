@@ -724,7 +724,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
 
     corpus = Accumulator(codex_exec_links=codex_exec_links)
     _srcs_present = sorted({s for s, _, _ in sources})
-    src_accums = {s: Accumulator(codex_exec_links=codex_exec_links) for s in _srcs_present}
+    src_accums = {s: Accumulator(codex_exec_links=codex_exec_links, partition_source=s)
+                  for s in _srcs_present}
 
     # ---- self-heal accumulator (corpus-only, trailing multi-month) --------------
     # Same events, wider window, shaped ONLY into the per-calendar-month evidence block
@@ -791,6 +792,14 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
             for ev in _ev_list:
                 info = corpus.observe(ev, since_dt, until_dt)
                 sa.observe(ev, since_dt, until_dt)
+                if (cur_src == "codex" and ev.get("type") == "routing_link"
+                        and "claude" in src_accums and codex_exec_links is not None
+                        and (ev.get("routing") or {}).get("child_session")
+                        in codex_exec_links.children):
+                    # The linked worker's parent spawn is in the Claude partition.
+                    _admitted, _link_dt = event_in_window(ev, since_dt, until_dt)
+                    if _admitted:
+                        src_accums["claude"].record_routing_link(ev, _link_dt)
                 if self_heal_corpus is not None:
                     self_heal_corpus.observe(ev, self_heal_since, until_dt)
                 for month, window_since, window_until in trend_windows or []:

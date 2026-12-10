@@ -5,7 +5,7 @@ import os
 import re
 import shlex
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from types import MappingProxyType
 
 from gnomon.sources.codex import _codex_is_injected
@@ -17,12 +17,14 @@ def _notification_tag(text, tag):
 
 
 def _timestamp(value):
-    if not value:
+    """Parse an ISO timestamp as UTC-aware, so naive and aware rows stay comparable."""
+    if not value or not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except (TypeError, ValueError):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
         return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def _rows(fp):

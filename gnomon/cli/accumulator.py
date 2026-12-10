@@ -156,7 +156,10 @@ class Accumulator:
     then one of to_corpus_stats() / to_source_stats() to shape the result.
     """
 
-    def __init__(self, codex_exec_links=None):
+    def __init__(self, codex_exec_links=None, partition_source=None):
+        # A per-source partition hands a linked codex exec worker's routing link to the
+        # Claude partition, where its parent's spawn lives (see record_routing_link).
+        self.partition_source = partition_source
         self.codex_exec_links = codex_exec_links
         self._linked_codex_exec_children = set(
             codex_exec_links.children if codex_exec_links is not None else ())
@@ -741,6 +744,12 @@ class Accumulator:
         attempt["agent_id"] = attempt["agent_id"] or agent_id
         attempt["status"] = status or attempt["status"]
 
+    def record_routing_link(self, ev, dt):
+        """Store one delegated-child routing link for the snapshot join."""
+        link = dict(ev.get("routing") or {})
+        link["_order"] = (dt.timestamp(), ev.get("__ordinal__", 0)) if dt else None
+        self.routing_links.append(link)
+
     def _routing_snapshot(self, src_name=None):
         supported = ({src_name} if src_name else set(self.source_sessions)) & {"claude", "codex"}
         if not supported:
@@ -1013,9 +1022,10 @@ class Accumulator:
                 child["models"].add(child_model)
 
         if etype == "routing_link":
-            link = dict(ev.get("routing") or {})
-            link["_order"] = (dt.timestamp(), ev.get("__ordinal__", 0)) if dt else None
-            self.routing_links.append(link)
+            child = (ev.get("routing") or {}).get("child_session")
+            if not (self.partition_source == "codex"
+                    and child in self._linked_codex_exec_children):
+                self.record_routing_link(ev, dt)
             return None
 
         # A linked parent Bash call is a dispatch at observation time. The
