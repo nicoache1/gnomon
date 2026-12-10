@@ -691,11 +691,15 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     if total_file_count is None:
         total_file_count = len(sources)
 
-    codex_link_scan_since = _file_scan_since(since_dt)
-    if trend_windows and codex_link_scan_since is not None:
-        codex_link_scan_since = min(
-            codex_link_scan_since, min(window_since for _, window_since, _ in trend_windows))
-    codex_exec_links = build_codex_exec_link_index(sources, codex_link_scan_since)
+    file_scan_since = _file_scan_since(since_dt)
+    # Widen a bounded scan to reach the trend months; an unbounded scan (None) already
+    # reads every file and must stay unbounded.
+    if trend_windows and file_scan_since is not None:
+        trend_scan_since = min(window_since for _, window_since, _ in trend_windows)
+        file_scan_since = min(file_scan_since, trend_scan_since)
+    # Codex exec links are decided once, over the same file set the main loop reads, so
+    # every partition below sees the same parent/child decision.
+    codex_exec_links = build_codex_exec_link_index(sources, file_scan_since)
 
     corpus = Accumulator(codex_exec_links=codex_exec_links)
     _srcs_present = sorted({s for s, _, _ in sources})
@@ -707,18 +711,12 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     # is nearly free -- the event stream is already materialized below and `observe` is
     # reentrant, taking its window as a parameter and never writing to the event -- so this
     # is one more target alongside the 2 + 2·N_sources that already run. The real cost is
-    # the widened `file_scan_since` just below. None when the scoring window is already
+    # the widened `file_scan_since` above. None when the scoring window is already
     # open-ended, in which case the corpus accumulator IS the self-heal corpus.
     self_heal_since = _self_heal_since(since_dt)
     self_heal_corpus = (Accumulator(codex_exec_links=codex_exec_links)
                         if self_heal_since is not None else None)
 
-    file_scan_since = _file_scan_since(since_dt)
-    # Widen a bounded scan to reach the trend months; an unbounded scan (None) already
-    # reads every file and must stay unbounded.
-    if trend_windows and file_scan_since is not None:
-        trend_scan_since = min(window_since for _, window_since, _ in trend_windows)
-        file_scan_since = min(file_scan_since, trend_scan_since)
     trend_accums = {month: Accumulator(codex_exec_links=codex_exec_links)
                     for month, _, _ in (trend_windows or [])}
 

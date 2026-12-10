@@ -58,42 +58,49 @@ def _commands(command):
             segment.append(token)
 
 
-def _codex_cwd(command, session_cwd):
-    """Return a resolved target, None for no constraint, or False if unresolved."""
-    tokens = _shell_tokens(command)
-    for index, token in enumerate(tokens):
-        if token == "codex" and index + 1 < len(tokens) and tokens[index + 1] == "exec":
-            args = tokens[index + 2:]
-            break
-        if os.path.basename(token).endswith("lunax"):
-            args = tokens[index + 1:]
-            break
-    else:
-        return None
-    target = None
-    i = 0
-    while i < len(args):
-        arg = args[i]
-        if arg in ("-C", "--cd") and i + 1 < len(args):
-            target = args[i + 1]
-            break
-        if arg.startswith("--cd="):
-            target = arg.split("=", 1)[1]
-            break
-        if arg.startswith("-C") and len(arg) > 2:
-            target = arg[2:]
-            break
-        i += 1
-    if target is None or target in ("$PWD", "${PWD}"):
-        return os.path.normpath(os.path.abspath(session_cwd)) if session_cwd else None
-    if "$" in target or "${" in target or not os.path.isabs(target):
-        # Relative literal paths are resolved against the Claude session cwd.
-        if "$" in target:
+def _resolve_dir(target, base):
+    """A literal directory resolved against `base`; False when it cannot be resolved."""
+    if target in ("$PWD", "${PWD}"):
+        target = base
+    if not target or "$" in target or "`" in target:
+        return False
+    target = os.path.expanduser(target)
+    if not os.path.isabs(target):
+        if not base:
             return False
-        if not session_cwd:
-            return False
-        target = os.path.join(session_cwd, target)
+        target = os.path.join(base, target)
     return os.path.normpath(os.path.abspath(target))
+
+
+def _codex_cwd(command, session_cwd):
+    """The directory `codex exec` runs in: a resolved path, or None when unknown.
+
+    Follows `cd DIR` segments that run before the launching segment, then applies that
+    segment's own `-C/--cd` argument. Any unresolvable step (a shell variable other than
+    $PWD, a command shlex cannot split) makes the target unknown, so linking falls back
+    to the time window alone."""
+    base = (os.path.normpath(os.path.abspath(session_cwd)) if session_cwd else None)
+    segments = list(_commands(command))
+    if not segments:
+        return None
+    for segment in segments:
+        if segment[0] == "cd":
+            base = _resolve_dir(segment[1] if len(segment) > 1 else os.path.expanduser("~"),
+                                base) or None
+            if base is None:
+                return None
+            continue
+        if not _codex_invocation(segment):
+            continue
+        for i, arg in enumerate(segment):
+            if arg in ("-C", "--cd") and i + 1 < len(segment):
+                return _resolve_dir(segment[i + 1], base) or None
+            if arg.startswith("--cd="):
+                return _resolve_dir(arg.split("=", 1)[1], base) or None
+            if arg.startswith("-C") and len(arg) > 2:
+                return _resolve_dir(arg[2:], base) or None
+        return base
+    return None
 
 
 @dataclass(frozen=True)
@@ -106,8 +113,73 @@ class CodexExecLinkIndex:
         return cls(MappingProxyType({}), frozenset())
 
 
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _scan_claude(fp, calls):
+    """Collect this transcript's Bash calls that launch `codex exec`, with their window."""
+    per_tool = {}
+    rows = list(_rows(fp))
+    session_cwds = {row.get("sessionId"): row.get("cwd") for row in rows
+                    if isinstance(row.get("sessionId"), str) and isinstance(row.get("cwd"), str)}
+    for row in rows:
+        sid = row.get("sessionId")
+        ts = _timestamp(row.get("timestamp"))
+        content = _dict(row.get("message")).get("content")
+        if row.get("type") == "assistant" and isinstance(content, list):
+            for block in content:
+                if not isinstance(block, dict) or block.get("type") != "tool_use":
+                    continue
+                if block.get("name") != "Bash":
+                    continue
+                command = _dict(block.get("input")).get("command", "")
+                if not isinstance(command, str) or not _runs_codex_exec(command):
+                    continue
+                session_cwd = row.get("cwd") if isinstance(row.get("cwd"), str) else None
+                target = _codex_cwd(command, session_cwd or session_cwds.get(sid))
+                tuid = block.get("id")
+                if tuid and sid and ts:
+                    call = {"sid": sid, "tuid": tuid, "start": ts, "end": ts,
+                            "cwd": target, "known": target is not None}
+                    calls.append(call)
+                    per_tool[(sid, tuid)] = call
+        if row.get("type") == "user":
+            if isinstance(content, list):
+                for block in content:
+                    if isinstance(block, dict) and block.get("type") == "tool_result":
+                        call = per_tool.get((sid, block.get("tool_use_id")))
+                        if call and ts:
+                            call["end"] = max(call["end"], ts)
+            if _dict(row.get("origin")).get("kind") == "task-notification":
+                text = content if isinstance(content, str) else "\n".join(
+                    str(b.get("text") or "") for b in content or []
+                    if isinstance(b, dict) and b.get("type") == "text")
+                call = per_tool.get((sid, _notification_tag(text, "tool-use-id")))
+                if call and ts:
+                    call["end"] = max(call["end"], ts)
+
+
+def _scan_codex(fp):
+    """The launch facts of a codex_exec rollout from its FIRST session_meta, else None."""
+    for row in _rows(fp):
+        if row.get("type") != "session_meta":
+            return None
+        p = _dict(row.get("payload"))
+        start = _timestamp(row.get("timestamp"))
+        if p.get("originator") != "codex_exec" or not start:
+            return None
+        cwd = p.get("cwd") if isinstance(p.get("cwd"), str) else None
+        return {"id": p.get("id") or os.path.basename(fp).split(".")[0],
+                "cwd": cwd, "start": start}
+    return None
+
+
 def build_codex_exec_link_index(sources, file_scan_since=None):
-    """Link codex_exec rollouts to Claude Bash calls before any partition is observed."""
+    """Link codex_exec rollouts to Claude Bash calls before any partition is observed.
+
+    Each file is scanned in isolation: one that fails to scan contributes no link and
+    never aborts the run (its events still flow through the main pass unchanged)."""
     calls = []
     rollouts = []
     for src, fp, fmt in sources:
@@ -117,60 +189,17 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
                     continue
             except OSError:
                 pass
-        if fmt == "claude":
-            per_tool = {}
-            rows = list(_rows(fp))
-            session_cwds = {row.get("sessionId"): row.get("cwd") for row in rows
-                            if row.get("sessionId") and row.get("cwd")}
-            for row in rows:
-                sid = row.get("sessionId")
-                ts = _timestamp(row.get("timestamp"))
-                msg = row.get("message") or {}
-                content = msg.get("content")
-                if row.get("type") == "assistant" and isinstance(content, list):
-                    for block in content:
-                        if not isinstance(block, dict) or block.get("type") != "tool_use":
-                            continue
-                        if block.get("name") != "Bash":
-                            continue
-                        command = (block.get("input") or {}).get("command", "")
-                        if not isinstance(command, str) or not _runs_codex_exec(command):
-                            continue
-                        target = _codex_cwd(command, row.get("cwd") or
-                                            session_cwds.get(sid))
-                        tuid = block.get("id")
-                        if tuid and sid and ts:
-                            call = {"sid": sid, "tuid": tuid, "start": ts, "end": ts,
-                                    "cwd": target, "known": target is not None and target is not False}
-                            calls.append(call)
-                            per_tool[(sid, tuid)] = call
-                if row.get("type") == "user":
-                    if isinstance(content, list):
-                        for block in content:
-                            if isinstance(block, dict) and block.get("type") == "tool_result":
-                                call = per_tool.get((sid, block.get("tool_use_id")))
-                                if call and ts:
-                                    call["end"] = max(call["end"], ts)
-                    if (row.get("origin") or {}).get("kind") == "task-notification":
-                        text = content if isinstance(content, str) else "\n".join(
-                            b.get("text", "") for b in content or []
-                            if isinstance(b, dict) and b.get("type") == "text")
-                        tuid = _notification_tag(text, "tool-use-id")
-                        call = per_tool.get((sid, tuid))
-                        if call and ts:
-                            call["end"] = max(call["end"], ts)
-        elif fmt == "codex":
-            meta = None
-            for row in _rows(fp):
-                if row.get("type") != "session_meta":
-                    break
-                p = row.get("payload") or {}
-                if meta is None:
-                    meta = {"id": p.get("id") or os.path.basename(fp).split(".")[0],
-                            "originator": p.get("originator"), "cwd": p.get("cwd"),
-                            "start": _timestamp(row.get("timestamp"))}
-            if meta and meta["originator"] == "codex_exec" and meta["start"]:
-                rollouts.append(meta)
+        try:
+            if fmt == "claude":
+                file_calls = []
+                _scan_claude(fp, file_calls)
+                calls.extend(file_calls)
+            elif fmt == "codex":
+                meta = _scan_codex(fp)
+                if meta:
+                    rollouts.append(meta)
+        except Exception:
+            continue
 
     linked = {}
     linked_calls = set()
@@ -220,15 +249,27 @@ def _runs_codex_exec(command):
     return False
 
 
+_ASSIGNMENT_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*")
+
+
+def _strip_launch_prefix(tokens):
+    """Drop leading assignments and launch prefixes (nohup, exec, time, command, env,
+    timeout DURATION) so the launched program is first."""
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        if _ASSIGNMENT_RX.fullmatch(token) or token in ("nohup", "exec", "time", "command",
+                                                         "env"):
+            i += 1
+        elif token == "timeout" and i + 1 < len(tokens):
+            i += 2
+        else:
+            break
+    return tokens[i:]
+
+
 def _codex_invocation(tokens):
-    if len(tokens) >= 2 and tokens[0] == "codex" and tokens[1] == "exec":
+    tokens = _strip_launch_prefix(tokens)
+    if len(tokens) >= 2 and os.path.basename(tokens[0]) == "codex" and tokens[1] == "exec":
         return True
-    head = tokens[0] if tokens else ""
-    if os.path.basename(head).endswith("lunax"):
-        return True
-    if head == "env":
-        for token in tokens[1:]:
-            if "=" in token and not token.startswith("/"):
-                continue
-            return os.path.basename(token).endswith("lunax")
-    return False
+    return bool(tokens) and os.path.basename(tokens[0]).endswith("lunax")

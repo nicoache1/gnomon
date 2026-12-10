@@ -508,8 +508,8 @@ def _codex_events(fp, codex_exec_links=None):
     child_identity_invalid = False
     agent_path = None            # stable collaboration identity for reused child threads
     child_ts = None              # representative timestamp of THIS (child) session
-    originator = None
-    first_meta = True
+    originator = None            # from the FIRST session_meta: who launched this rollout
+    first_meta_id = None
     for ev in rows:                       # first pass: session id + working dir + subagent parent
         p = ev.get("payload") or {}
         # Remember a usable child timestamp so the synthetic fan-out Agent event can be
@@ -518,13 +518,10 @@ def _codex_events(fp, codex_exec_links=None):
         if _ets and child_ts is None:
             child_ts = _ets
         if ev.get("type") == "session_meta":
-            if first_meta:
+            if first_meta_id is None:
                 originator = p.get("originator")
-                if originator == "codex_exec":
-                    sid = p.get("id") or sid
-                first_meta = False
-            if originator != "codex_exec":
-                sid = p.get("id") or sid
+                first_meta_id = p.get("id") or sid
+            sid = p.get("id") or sid
             cwd = p.get("cwd") or cwd
             # thread_spawn means this session was launched as a delegate.
             src = p.get("source")
@@ -545,9 +542,14 @@ def _codex_events(fp, codex_exec_links=None):
                 cwd = cwd or (a.get("workdir") if isinstance(a, dict) else None)
             except Exception:
                 pass
+    # A codex_exec rollout linked to the Claude Bash call that launched it is that call's
+    # child. The pre-scan keys it by its FIRST session_meta id (a forked rollout replays
+    # later metas), so a linked child keeps that id; every other rollout, linked or not,
+    # keeps the last-meta id it always had.
     if originator == "codex_exec" and codex_exec_links is not None:
-        linked_parent = codex_exec_links.children.get(sid)
+        linked_parent = codex_exec_links.children.get(first_meta_id)
         if linked_parent:
+            sid = first_meta_id
             parent_tid = linked_parent[0]
     base = {"sessionId": sid, "cwd": cwd,
             "isSidechain": (

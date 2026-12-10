@@ -57,6 +57,14 @@ def _codex_rows(originator="codex_exec", cwd=ROOT_CWD,
     ]
 
 
+def _codex_events_from_rows(rows, links):
+    with tempfile.TemporaryDirectory() as root:
+        path = os.path.join(root, "codex.jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(row) + "\n" for row in rows)
+        return list(_codex_events(path, links))
+
+
 class TestCodexExecWorkers(unittest.TestCase):
     def _run(self, order="claude-first", *, claude=None, codex=None):
         claude = _claude_events() if claude is None else claude
@@ -165,6 +173,56 @@ class TestCodexExecWorkers(unittest.TestCase):
             with self.subTest(command=command[:40]):
                 acc = self._run(claude=_claude_events(command=command))
                 self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_preceding_cd_sets_the_launch_directory(self):
+        command = "cd /work/wt && nohup codex exec -m gpt-6-luna 'task' &"
+        acc = self._run(claude=_claude_events(command=command),
+                        codex=_codex_rows(cwd="/work/wt"))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+        acc = self._run(claude=_claude_events(command=command),
+                        codex=_codex_rows(cwd=ROOT_CWD))
+        self.assertNotIn(CHILD, acc._linked_codex_exec_children)
+        # A relative -C after the cd resolves against the cd target.
+        acc = self._run(claude=_claude_events(command="cd /work && codex exec -C wt 'x'"),
+                        codex=_codex_rows(cwd="/work/wt"))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_unlinked_codex_exec_rollout_keeps_its_last_session_meta_id(self):
+        rows = _codex_rows(started="2026-06-02T12:00:05Z")
+        rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-02T12:00:05Z",
+                        "payload": {"id": "replayed-later-id", "cwd": ROOT_CWD,
+                                    "originator": "codex_exec"}})
+        events = list(_codex_events_from_rows(rows, links=None))
+        self.assertEqual({ev.get("sessionId") for ev in events}, {"replayed-later-id"})
+        acc = self._run(codex=rows)  # outside the call window: unlinked
+        self.assertNotIn(CHILD, acc._linked_codex_exec_children)
+        self.assertIn("replayed-later-id", acc.session_ts)
+
+    def test_malformed_rows_do_not_abort_the_pre_scan(self):
+        claude = _claude_events() + [
+            {"type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:01Z",
+             "message": "not-a-dict"},
+            {"type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:01Z",
+             "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "b2",
+                                      "input": ["not", "a", "dict"]}]}},
+            {"type": "user", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:02Z",
+             "origin": "not-a-dict", "message": {"content": "x"}},
+        ]
+        bad_codex = _codex_rows()
+        bad_codex[0] = dict(bad_codex[0], payload=dict(bad_codex[0]["payload"], cwd=["bad"]))
+        with tempfile.TemporaryDirectory() as root:
+            paths = {}
+            for name, rows in (("claude", claude), ("codex", _codex_rows()),
+                               ("bad", bad_codex), ("broken", None)):
+                paths[name] = os.path.join(root, name + ".jsonl")
+                with open(paths[name], "w", encoding="utf-8") as fh:
+                    fh.write("{not json\n" if rows is None else
+                             "".join(json.dumps(row) + "\n" for row in rows))
+            links = build_codex_exec_link_index([
+                ("claude", paths["claude"], "claude"), ("codex", paths["bad"], "codex"),
+                ("codex", paths["broken"], "codex"), ("codex", paths["codex"], "codex")])
+        # The well-formed pair still links; the malformed files contribute nothing.
+        self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
 
     def test_codex_exec_mentioned_as_an_argument_is_not_a_launch(self):
         for command in ('pgrep -fl "codex exec"', "grep -n 'codex exec' notes.md"):
