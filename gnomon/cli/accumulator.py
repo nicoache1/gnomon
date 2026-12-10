@@ -82,6 +82,8 @@ def _shell_skill_reads(command):
             match = _SKILL_MD_RX.search(word.replace("\\", "/"))
             if match:
                 yield match.group(1)
+
+
 def _drop_linked_child_buckets(ordered, src_name):
     """Drop buckets that hold only linked codex exec worker work from the Codex slice.
 

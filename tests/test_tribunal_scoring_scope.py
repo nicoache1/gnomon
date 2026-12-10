@@ -64,7 +64,7 @@ class TestPerSourceMonthlyExcludesLinkedChildren(unittest.TestCase):
         monthly = acc.to_source_stats("codex", None, None)["_scoring_monthly_full"]
         self.assertEqual(_month_eligible(monthly), {"2026-12": 0})
 
-    def test_claude_month_slice_keeps_folded_child_work(self):
+    def test_non_codex_month_slice_keeps_linked_child_buckets(self):
         links = CodexExecLinkIndex(MappingProxyType({"child": ("parent", "call")}),
                                    frozenset({("parent", "call")}))
         acc = Accumulator(codex_exec_links=links)
@@ -93,9 +93,6 @@ class TestPlanSkillShellReads(unittest.TestCase):
         self.assertFalse(self._plan(f"grep -n Steps {self.PATH}"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 def _codex_skill_read(acc, sid, ts, *, sidechain):
     acc.observe({"type": "assistant", "sessionId": sid, "isSidechain": sidechain,
@@ -114,3 +111,15 @@ class TestRepeatShellSkillReadKeepsPlanningSignal(unittest.TestCase):
         _codex_skill_read(acc, "s", "2026-12-03T12:00:05Z", sidechain=False)
         self.assertIn(("codex", "s"), acc.planning_skill_sessions)
         self.assertEqual(acc.skill_counter["writing-plans"], 1)
+
+    def test_two_eligible_reads_count_once(self):
+        acc = Accumulator()
+        acc.begin_file("codex", "/tmp/s.jsonl")
+        _codex_skill_read(acc, "s", "2026-12-03T12:00:00Z", sidechain=False)
+        _codex_skill_read(acc, "s", "2026-12-03T12:00:05Z", sidechain=False)
+        self.assertIn(("codex", "s"), acc.planning_skill_sessions)
+        self.assertEqual(acc.skill_counter["writing-plans"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
