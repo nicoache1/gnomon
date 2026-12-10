@@ -2320,7 +2320,9 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
                     seen_reads.add(key)
             else:
                 substantive += 1
-                if classify_tool(name) != "delegate":
+                category = (event["category"] if "category" in event
+                            else classify_tool(name))
+                if category != "delegate":
                     orchestration_substantive += 1
         if first_code_write is None:
             items = event.get("items") or []

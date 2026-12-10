@@ -54,6 +54,10 @@ class TestPublicDocumentationContract(unittest.TestCase):
         self.assertNotIn("17:17:17", document)
         self.assertNotIn("96.8%", document)
 
+    def test_contributing_publishes_current_score_contract_id(self):
+        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertIn(SCORE_CONTRACT_ID, contributing)
+
     def test_public_docs_explain_actions_per_prompt_inputs(self):
         document = self.reference
         normalized = " ".join(document.split())

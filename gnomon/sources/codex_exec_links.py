@@ -39,8 +39,12 @@ def _rows(fp):
 
 def _shell_tokens(command):
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|\n")
         lexer.whitespace_split = True
+        # Newlines delimit shell commands unless quoted; shlex otherwise treats them
+        # like spaces. Comment-only lines naturally produce empty segments.
+        lexer.whitespace = " \t\r"
+        lexer.commenters = "#"
         return list(lexer)
     except (TypeError, ValueError):
         return []
@@ -50,7 +54,7 @@ def _commands(command):
     tokens = _shell_tokens(command)
     segment = []
     for token in tokens + [";"]:
-        if token and set(token) <= {";", "&", "|"}:
+        if token and set(token) <= {";", "&", "|", "\n"}:
             if segment:
                 yield segment
             segment = []

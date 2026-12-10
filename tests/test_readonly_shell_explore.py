@@ -117,6 +117,18 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
         self.assertEqual(classify_bash_tool("Bash", "git -C gnomon status"), "explore")
         self.assertEqual(classify_bash_tool("Bash", "cd gnomon && git reset --hard"), "execute")
 
+    def test_unquoted_newlines_separate_commands_fail_closed(self):
+        for command in ("cat f\nrm f", "ls\nnpm run build", "cat f\n# now delete\nrm f"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a\nhead b"), "explore")
+
+    def test_neutral_only_shell_commands_are_execute_but_reads_remain_explore(self):
+        for command in ("echo done", "printf done", "pwd", "cd x && echo ok"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a; echo ---; cat b"), "explore")
+
     def test_process_substitution_and_malformed_chains_fail_closed(self):
         for command in ("cat <(git status)", "cat file.txt | | head", "| cat file.txt", "cat file.txt &&"):
             with self.subTest(command=command):

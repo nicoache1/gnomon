@@ -151,7 +151,7 @@ def _has_genuine_codex_prompt(events):
     )
 
 
-def _source_session_ids(sources, since_dt, until_dt, cursor_twins):
+def _source_session_ids(sources, since_dt, until_dt, cursor_twins, codex_exec_links=None):
     """Count unique admitted session IDs per source from the canonical event stream.
 
     This is deliberately a lightweight preflight: it uses the same event adapter,
@@ -161,6 +161,8 @@ def _source_session_ids(sources, since_dt, until_dt, cursor_twins):
     """
     ids_by_source = defaultdict(set)
     scan_since = _file_scan_since(since_dt)
+    if codex_exec_links is None:
+        codex_exec_links = build_codex_exec_link_index(sources, scan_since)
     for cur_src, fp, fmt in sources:
         if scan_since is not None:
             try:
@@ -169,13 +171,14 @@ def _source_session_ids(sources, since_dt, until_dt, cursor_twins):
             except OSError:
                 pass
         try:
-            events = list(iter_events(fp, fmt, cursor_twins=cursor_twins))
+            events = list(iter_events(fp, fmt, cursor_twins=cursor_twins,
+                                      codex_exec_links=codex_exec_links))
         except Exception:
             continue
         if fmt == "codex" and not _has_genuine_codex_prompt(events):
             continue
         for ev in events:
-            if ev.get("__bad__"):
+            if ev.get("__bad__") or ev.get("isSidechain"):
                 continue
             admitted, _dt = event_in_window(ev, since_dt, until_dt)
             if admitted and ev.get("sessionId"):
@@ -184,9 +187,10 @@ def _source_session_ids(sources, since_dt, until_dt, cursor_twins):
 
 
 def _filter_low_volume_sources(sources, since_dt, until_dt, cursor_twins,
-                               include_low_volume=False):
+                               include_low_volume=False, codex_exec_links=None):
     """Drop sources without in-window activity or below the session threshold."""
-    ids_by_source = _source_session_ids(sources, since_dt, until_dt, cursor_twins)
+    ids_by_source = _source_session_ids(sources, since_dt, until_dt, cursor_twins,
+                                        codex_exec_links)
     if include_low_volume:
         eligible = set(ids_by_source)
     else:
@@ -399,9 +403,14 @@ def main(argv=None, output_dir=None):
 
     # Source admission is decided before the final corpus accumulator is built so every
     # published aggregate, AQ signal, per-source slice, and payload share one source set.
+    link_scan_since = _file_scan_since(since_dt)
+    if trend_windows and link_scan_since is not None:
+        link_scan_since = min(link_scan_since,
+                              min(window_since for _, window_since, _ in trend_windows))
+    codex_exec_links = build_codex_exec_link_index(sources, link_scan_since)
     sources = _filter_low_volume_sources(
         sources, since_dt, until_dt, cursor_twins,
-        include_low_volume=include_low_volume)
+        include_low_volume=include_low_volume, codex_exec_links=codex_exec_links)
     # The read-only IDE summary is shareable metadata only when the corresponding
     # source survived admission; otherwise it would leak omitted Antigravity activity
     # into an otherwise empty or CLI-only payload.
@@ -414,7 +423,8 @@ def main(argv=None, output_dir=None):
     _t0_acc = time.monotonic()
     stats, narrative = _accumulate(
         sources, since_dt, until_dt, cursor_twins, admitted_antigravity,
-        total_file_count=len(sources), verbose=True, trend_windows=trend_windows)
+        total_file_count=len(sources), verbose=True, trend_windows=trend_windows,
+        codex_exec_links=codex_exec_links)
     _t_accumulate_corpus = time.monotonic() - _t0_acc
     opening_prompts = narrative["opening_prompts"]
     longest_prompts = narrative["longest_prompts"]
@@ -675,7 +685,8 @@ def _score_trend_month(m_stats):
 
 
 def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
-                total_file_count=None, verbose=True, trend_windows=None):
+                total_file_count=None, verbose=True, trend_windows=None,
+                codex_exec_links=None):
     """Accumulate every per-event signal over `sources` and return (stats, narrative).
 
     Feeds each event to the corpus Accumulator AND to its source's Accumulator, so
@@ -699,7 +710,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
         file_scan_since = min(file_scan_since, trend_scan_since)
     # Codex exec links are decided once, over the same file set the main loop reads, so
     # every partition below sees the same parent/child decision.
-    codex_exec_links = build_codex_exec_link_index(sources, file_scan_since)
+    if codex_exec_links is None:
+        codex_exec_links = build_codex_exec_link_index(sources, file_scan_since)
 
     corpus = Accumulator(codex_exec_links=codex_exec_links)
     _srcs_present = sorted({s for s, _, _ in sources})

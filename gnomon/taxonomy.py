@@ -454,16 +454,18 @@ def classify_bash_tool(name: str, command: str) -> str:
     segments = list(_commands(_NEUTRAL_REDIRECT_RX.sub(" ", command)))
     if not segments:
         return "execute"
+    saw_read = False
     for segment in segments:
         if not segment:
             continue
         directory, _, head = segment[0].rpartition("/")
         if directory and directory not in _SYSTEM_BIN_DIRS:
             return "execute"
-        if head == "cd":
+        if head in {"cd", "echo", "printf", "pwd"}:
             continue
         if head not in _READ_ONLY_SHELL_HEADS:
             return "execute"
+        saw_read = True
         if head == "git":
             args = segment[1:]
             if any(re.match(r"^(?:-c(?:$|.)|--config-env(?:=|$)|--exec-path(?:=|$))", arg)
@@ -501,7 +503,7 @@ def classify_bash_tool(name: str, command: str) -> str:
                 args = args[1:]
             if not args or classify_bash_tool("Bash", " ".join(args)) != "explore":
                 return "execute"
-    return "explore"
+    return "explore" if saw_read else "execute"
 
 
 _SHELL_TEST_RE = re.compile(

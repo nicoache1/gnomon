@@ -6,7 +6,9 @@ import unittest
 from gnomon.cli.accumulator import Accumulator
 from gnomon.sources.codex import _codex_events
 from gnomon.sources.codex_exec_links import build_codex_exec_link_index
-from gnomon.cli.local import _accumulate
+from gnomon.sources.codex_exec_links import _codex_cwd, _commands
+from gnomon.cli.local import _accumulate, _source_session_ids
+from gnomon.cli.accumulator import derive_session_ordered_facts
 
 
 ROOT_CWD = "/repo"
@@ -66,6 +68,37 @@ def _codex_events_from_rows(rows, links):
 
 
 class TestCodexExecWorkers(unittest.TestCase):
+    def test_newline_cd_affects_codex_exec_launch_directory(self):
+        self.assertEqual(_codex_cwd("cd /other\ncodex exec -m x", "/repo"), "/other")
+        self.assertEqual(list(_commands('printf "a\nb"\ncodex exec -m x')),
+                         [["printf", "a\nb"], ["codex", "exec", "-m", "x"]])
+
+    def test_ordered_fact_category_controls_orchestration_substantive(self):
+        def facts(name, category):
+            return ([{"name": "Edit", "category": "produce", "target": "/r/a.py",
+                      "file_class": "code", "loc": 5, "order": 1.0, "ordinal": 0}]
+                    + [{"name": name, "category": category, "target": "",
+                        "order": 2.0 + i, "ordinal": i + 1} for i in range(20)])
+        self.assertFalse(derive_session_ordered_facts(facts("Bash", "delegate"))["orchestratable"])
+        self.assertEqual(derive_session_ordered_facts(facts("Bash", "delegate"))["orchestratable"],
+                         derive_session_ordered_facts(facts("Agent", "delegate"))["orchestratable"])
+
+    def test_low_volume_preflight_excludes_linked_codex_exec_children(self):
+        claude = _claude_events(end="2026-06-01T12:05:00Z")
+        codex = []
+        for i in range(10):
+            rows = _codex_rows(started="2026-06-01T12:01:00Z")
+            rows[0]["payload"]["id"] = f"child-{i}"
+            codex.extend(rows)
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, claude), (xpath, codex)):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            sources = [("claude", cpath, "claude"), ("codex", xpath, "codex")]
+            ids = _source_session_ids(sources, None, None, {})
+        self.assertEqual(len(ids.get("codex", ())), 0)
+
     def _run(self, order="claude-first", *, claude=None, codex=None):
         claude = _claude_events() if claude is None else claude
         codex = _codex_rows() if codex is None else codex

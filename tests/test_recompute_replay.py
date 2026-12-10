@@ -905,6 +905,9 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         with self.assertRaises(IncompatibleScoringInputs) as caught:
             replay(payload)
         self.assertIn("monthly", str(caught.exception).lower())
+        self.assertIn("category", str(caught.exception).lower())
+        self.assertIn("window block", str(caught.exception).lower())
+        self.assertIn("delegate", str(caught.exception).lower())
 
 
 class WiderWindowPayloadIsNotLaunderedIntoTheLiveContract(unittest.TestCase):

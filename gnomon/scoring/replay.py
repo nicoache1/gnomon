@@ -343,8 +343,9 @@ def _require_comparable_actions_per_prompt(payload):
             f"payload scoring_inputs_version {version} predates the monthly category and "
             f"linked Codex worker inputs "
             f"(v{MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION}), so replay "
-            f"cannot reconstruct the v20 per-month planning ratio or linked-worker "
-            f"delegation counters. Re-scoring it would stamp the live "
+            f"refuses because the window block's category breakdown (read-only Bash "
+            f"as explore) and delegate/linked-worker counts have a different meaning "
+            f"before v20. Re-scoring it would stamp the live "
             f"{SCORE_CONTRACT_ID!r} contract on v19-era inputs; the missing input breakdown "
             f"cannot be inferred downstream")
 
