@@ -595,7 +595,9 @@ class TestPlanningCeremonyCallsLeaveTheDoingDenominator(unittest.TestCase):
         stats = self._stats([self._edit(), self._tool(
             "Bash", {"command": "cat /Users/me/.codex/skills/writing-plans/SKILL.md"})])
         self.assertEqual(stats["behavior"]["planning_dispatch_actions"], 0)
-        self.assertEqual(self._ratio(stats), 1.0)
+        # A read-only `cat` is exploration (S8), so it joins the numerator rather than
+        # leaving the denominator as a ceremony would: 3 explore / 1 Edit.
+        self.assertEqual(self._ratio(stats), 3.0)
 
     def test_monthly_slice_subtracts_ceremony_like_the_corpus(self):
         """The monthly ratio is a second implementation in scoring/inputs.py that rebuilds

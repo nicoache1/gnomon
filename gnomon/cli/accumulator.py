@@ -35,7 +35,7 @@ from gnomon.taxonomy import (
     FANOUT_BY_TRANSCRIPT_TOOLS, parse_workflow_agent_dispatch,
     classify_tool, classify_mcp_subcategory, CI_CONTEXT_SUBCATS,
     is_substantive_tool, classify_change_target, is_plan_file_target, SHELL_TOOLS,
-    bash_writes_file, bash_runs_tests, bash_runs_knowledge, _extract_clis,
+    bash_writes_file, bash_runs_tests, bash_runs_knowledge, classify_bash_tool, _extract_clis,
     _is_compounding_path, _norm_path_seps, _SKILL_MD_RX,
     extract_skill_name_from_path, _canon_mcp_server, is_mcp_knowledge_write,
 )
@@ -275,6 +275,7 @@ class Accumulator:
         self.month_hour_hist = defaultdict(Counter)
         self.month_weekday_hist = defaultdict(Counter)
         self.month_tool_counter = defaultdict(Counter)
+        self.month_cat_counter = defaultdict(Counter)
         self.month_session_ts = defaultdict(lambda: defaultdict(list))
         self.month_skill_counter = defaultdict(Counter)
         self.month_subagent_counter = defaultdict(Counter)
@@ -1150,7 +1151,8 @@ class Accumulator:
                         if _sidechain_call:
                             self.sidechain_tool_use_total += 1
                         self.tool_counter[name] += 1
-                        _cat = classify_tool(name)
+                        _cat = (classify_bash_tool(name, _bash_cmd)
+                                if name == "Bash" else classify_tool(name))
                         # A Bash call the pre-scan linked to a codex_exec child is a
                         # dispatch, not execution: categorize it once, as delegate.
                         if (self._cur_src == "claude" and self.codex_exec_links is not None
@@ -1189,7 +1191,8 @@ class Accumulator:
                                 ]
                             _fact_sid = (self._cur_src, sid)
                             _ordered_fact = {
-                                "name": name, "target": _target, "items": _items,
+                                "name": name, "category": _cat,
+                                "target": _target, "items": _items,
                                 "cwd": cwd,
                                 "order": dt.timestamp() if dt is not None else float("inf"),
                                 "ordinal": ev.get(
@@ -1243,6 +1246,7 @@ class Accumulator:
                             if _sidechain_call:
                                 self.month_sidechain_tools[mkey] += 1
                             self.month_tool_counter[mkey][name] += 1
+                            self.month_cat_counter[mkey][_cat] += 1
                             if _cat == "delegate":
                                 self.month_delegate[mkey] += 1
                         self.cat_counter[_cat] += 1
@@ -1975,6 +1979,7 @@ class Accumulator:
             month_scheduled=self.month_scheduled, month_fanouts=self.month_fanouts,
             month_session_subagent_types=self.month_session_subagent_types,
             month_tool_counter=self.month_tool_counter, month_session_ts=self.month_session_ts,
+            month_cat_counter=self.month_cat_counter,
             month_skill_counter=self.month_skill_counter, month_subagent_counter=self.month_subagent_counter,
             month_mcp_server_counter=self.month_mcp_server_counter, month_cli_counter=self.month_cli_counter,
             month_mcp_subcategory_counter=self.month_mcp_subcategory_counter,

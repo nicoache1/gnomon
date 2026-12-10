@@ -204,6 +204,7 @@ def build_monthly_scoring_stats(
     month_grounded_sessions=None, month_write_sessions=None,
     month_session_ordered_tools=None, month_planning_dispatch_calls=None,
     month_sidechain_tools=None, month_command_only=None,
+    month_cat_counter=None,
     tool_result_is_error=None,
 ):
     out = []
@@ -250,9 +251,12 @@ def build_monthly_scoring_stats(
         actions_per_prompt = (
             ((m_tool_total - m_sidechain_tools) / m_instructions) if m_instructions else 0)
 
-        cats = Counter()
-        for name, c in tcounter.items():
-            cats[classify_tool(name)] += c
+        if month_cat_counter is not None:
+            cats = Counter(month_cat_counter.get(mk, Counter()))
+        else:
+            cats = Counter()
+            for name, c in tcounter.items():
+                cats[classify_tool(name)] += c
         explore = cats.get("explore", 0) + month_thinking_blocks.get(mk, 0)
         # Planning dispatches leave the denominator, mirroring the corpus and per-source
         # paths. This path can only see tool NAMES, so whether a Skill or Agent call was a

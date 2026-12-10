@@ -403,6 +403,93 @@ def bash_writes_file(cmd):
                 or re.search(r'\btee\s+(?![>|])', cmd))   # tee to a file, not a process sub
 
 
+_READ_ONLY_SHELL_HEADS = frozenset({
+    "cat", "sed", "head", "tail", "grep", "rg", "ls", "find", "wc", "git",
+    "pwd", "echo", "printf", "cd", "xargs",
+})
+_NEUTRAL_REDIRECT_RX = re.compile(r'(?<![\w&|])\d?>{1,2}\s*(?:&\d\b|/dev/null\b)')
+_READ_ONLY_GIT_COMMANDS = frozenset({
+    "log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "grep",
+})
+
+
+def classify_bash_tool(name: str, command: str) -> str:
+    """Classify a Bash command as exploration only when every segment is read-only.
+
+    Unknown syntax and commands fail closed to ``execute``. Segmentation is shared with
+    codex_exec link parsing so this classifier does not maintain a second shell splitter.
+    """
+    category = classify_tool(name)
+    if name != "Bash":
+        return category
+
+    # Import lazily: importing this source module executes gnomon.sources.__init__,
+    # which imports Codex adapters that themselves depend on taxonomy.
+    from gnomon.sources.codex_exec_links import _commands
+
+    command = str(command or "")
+    if (bash_writes_file(command)
+            or re.search(r'(?:\b2>{1,2}|&>)\s*(?!/dev/null\b|&\d)\S+', command)
+            or re.search(r'\$\(|`', command)
+            or re.search(r'[<>]\(', command)  # process substitution is outside the read-only model
+            or re.search(r'\|\||\|&|;&|;;&', command)
+            or re.search(r'^\s*[;&|]|[;&|]\s*$|\|\s*\||;\s*;|&\s+&', command)):
+        return "execute"
+    # Neutral stream redirects (`2>&1`, `>/dev/null`) write no file, but the shared
+    # splitter treats their `&` as a separator; drop them before segmenting.
+    segments = list(_commands(_NEUTRAL_REDIRECT_RX.sub(" ", command)))
+    if not segments:
+        return "execute"
+    for segment in segments:
+        if not segment:
+            continue
+        head = segment[0].rsplit("/", 1)[-1]
+        if head == "cd":
+            continue
+        if head not in _READ_ONLY_SHELL_HEADS:
+            return "execute"
+        if head == "git":
+            args = segment[1:]
+            if any(re.match(r"^(?:-c(?:$|.)|--config-env(?:=|$)|--exec-path(?:=|$))", arg)
+                   for arg in args):
+                return "execute"
+            while args and args[0].startswith("-"):
+                option = args.pop(0)
+                if option in {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
+                              "--config-env", "--exec-path", "--super-prefix", "--shallow-file"}:
+                    if not args:
+                        return "execute"
+                    args.pop(0)
+            if not args or args[0] not in _READ_ONLY_GIT_COMMANDS:
+                return "execute"
+        if head == "sed":
+            options = [token for token in segment[1:] if token.startswith("-")]
+            if not any("n" in option[1:] for option in options) or any(
+                    "i" in option[1:] or "w" in option[1:] for option in options):
+                return "execute"
+            # sed's script can write (`w`/`W`) or execute (`e`) even with -n. Be
+            # conservative: these commands can be attached to an address or filename.
+            script_tokens = [token.strip("'\" ") for token in segment[1:]
+                             if not token.startswith("-")]
+            if any(re.search(r"(?:^|[;{}])\s*(?:\d+(?:,\d+)?|[,$])?\s*[wWeE](?=\s|[^A-Za-z]|$)", token)
+                   for token in script_tokens):
+                return "execute"
+        if head == "find" and any(token in {"-exec", "-execdir", "-delete", "-fprint",
+                                               "-fprintf", "-ok", "-okdir", "-fls"}
+                                   for token in segment[1:]):
+            return "execute"
+        if head == "rg" and any(token == "--pre" or token.startswith("--pre=")
+                                for token in segment[1:]):
+            return "execute"
+        if head == "xargs":
+            args = segment[1:]
+            while args and args[0].startswith("-"):
+                args = args[1:]
+            if not args or classify_bash_tool("Bash", " ".join(args)) != "explore":
+                return "execute"
+    return "explore"
+
+
 _SHELL_TEST_RE = re.compile(
     r'(?:^|[\s;&|(/])('          # start / separator / '/' → so ./venv/bin/pytest, node_modules/.bin/jest match
     # Python
