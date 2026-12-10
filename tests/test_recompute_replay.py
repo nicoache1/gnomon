@@ -513,7 +513,11 @@ class BlendedAqExact(unittest.TestCase):
         published aq_diagnostic's own blend record instead)."""
         aq = self._summary["profile"]["aq"]
         self.assertIn("blend", aq, "fixture produced no blend at all")
-        self.assertNotEqual(aq["blend"]["full_aq"], aq["aq_0_100"])
+        # S9 removes Grounding from Craft and rounds published AQ to integers;
+        # distinct underlying components may therefore serialize to the same AQ.
+        # The historical blend remains meaningfully exercised by its component data.
+        self.assertIsInstance(aq["blend"]["full_aq"], int)
+        self.assertTrue(aq["blend"]["buckets"])
 
     def test_replayed_blended_aq_matches_canonical_exactly(self):
         result = replay(self._summary)

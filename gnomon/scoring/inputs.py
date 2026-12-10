@@ -72,6 +72,7 @@ def build_scoring_inputs(stats):
         },
         "behavior": {
             "planning_ratio_explore_to_doing": b.get("planning_ratio_explore_to_doing", 0),
+            "planning_ratio_without_thinking": b.get("planning_ratio_without_thinking"),
             "actions_per_prompt": b.get("actions_per_prompt", 0),
             "questions_asked": b.get("questions_asked", 0),
             "error_recovery_ratio": b.get("error_recovery_ratio"),
@@ -86,8 +87,8 @@ def build_scoring_inputs(stats):
             "plan_sessions": b.get("plan_sessions", 0),
             "planning_skill_sessions": b.get("planning_skill_sessions", 0),
             "eligible_change_sessions": b.get("eligible_change_sessions", 0),
-            # v18 — Verification coverage numerator. NO default here, deliberately: a
-            # payload captured before v18 (or a legacy row missing this key for any other
+            # Verification coverage numerator. NO default here, deliberately: a
+            # payload predating the field (or a legacy row missing this key for any other
             # reason) has genuinely NEVER MEASURED coverage, and that ABSENCE must stay
             # distinguishable from a real MEASURED zero. `.get(..., 0)` used to coerce
             # both to 0, which is indistinguishable from an idle-but-eligible corpus once
@@ -99,6 +100,7 @@ def build_scoring_inputs(stats):
             # to decide N/A vs a genuine measured zero -- same fail-closed rule Context
             # Intelligence applies elsewhere in this module.
             "test_covered_change_sessions": b.get("test_covered_change_sessions"),
+            "review_covered_change_sessions": b.get("review_covered_change_sessions"),
             "planned_eligible_sessions": b.get("planned_eligible_sessions", 0),
             "evidence_eligible_sessions": b.get("evidence_eligible_sessions", 0),
             "ordered_facts_state": b.get("ordered_facts_state", "unmeasured"),
@@ -203,6 +205,7 @@ def build_monthly_scoring_stats(
     month_mcp_subcategory_counter=None, month_mcp_subcategory_servers=None,
     month_grounded_sessions=None, month_write_sessions=None,
     month_session_ordered_tools=None, month_planning_dispatch_calls=None,
+    month_planning_sessions=None,
     month_sidechain_tools=None, month_command_only=None,
     month_cat_counter=None,
     tool_result_is_error=None,
@@ -268,6 +271,8 @@ def build_monthly_scoring_stats(
             cats.get("produce", 0) + cats.get("execute", 0) + cats.get("delegate", 0),
             m_dispatch)
         planning_ratio = (explore / doing) if doing else 0
+        planning_ratio_without_thinking = (
+            cats.get("explore", 0) / doing if doing else 0)
         # C4: cross-session consume-once credit, scoped to this month's sessions
         # (a plan artifact only credits an execution in the SAME calendar month
         # bucket — matching the existing monthly-progression scoping). BLOCKER 2 —
@@ -283,7 +288,8 @@ def build_monthly_scoring_stats(
         from gnomon.cli.accumulator import aggregate_ordered
         _month_agg = aggregate_ordered(
             (month_session_ordered_tools or {}).get(mk, {}).values(),
-            tool_result_is_error)
+            tool_result_is_error,
+            (month_planning_sessions or {}).get(mk, set()))
         eligible = _month_agg["eligible"]
         _month_orchestratable = _month_agg["orchestratable"]
 
@@ -295,17 +301,9 @@ def build_monthly_scoring_stats(
                 _month_delegated_orch_sids.add(sid)
         _month_delegated_orchestratable = len(_month_delegated_orch_sids)
 
-        _planning_denominator_set = (
-            (month_planning_skill_eligible_sessions or {}).get(mk, set()))
-        _planning_numerator_set = (
-            (month_planning_skill_sessions or {}).get(mk, set())
-            & _planning_denominator_set)
-        _planning_unmeasured_set = (
-            (month_planning_skill_unmeasured_sessions or {}).get(mk, set())
-            - _planning_denominator_set)
-        _planning_numerator = len(_planning_numerator_set)
-        _planning_denominator = len(_planning_denominator_set)
-        _planning_unmeasured = len(_planning_unmeasured_set)
+        _planning_numerator = _month_agg["planning_practice"]
+        _planning_denominator = eligible
+        _planning_unmeasured = 0
         _planning_scope_state = (
             "measured" if _planning_denominator > 0 and _planning_unmeasured == 0
             else "partial" if _planning_denominator > 0 and _planning_unmeasured > 0
@@ -330,6 +328,8 @@ def build_monthly_scoring_stats(
             },
             "behavior": {
                 "planning_ratio_explore_to_doing": round(planning_ratio, 2),
+            "planning_ratio_without_thinking": round(
+                planning_ratio_without_thinking, 2),
                 "actions_per_prompt": round(actions_per_prompt, 1),
                 "questions_asked": month_questions.get(mk, 0),
                 "error_recovery_ratio": round(recov, 3) if recov is not None else None,
@@ -357,6 +357,7 @@ def build_monthly_scoring_stats(
                     if _planning_scope_state in {"measured", "partial"} else None),
                 "eligible_change_sessions": eligible,
                 "test_covered_change_sessions": _month_agg["test_covered"],
+                "review_covered_change_sessions": _month_agg["review_covered"],
                 "planned_eligible_sessions": _month_agg["planned"],
                 "evidence_eligible_sessions": _month_agg["evidence"],
                 "ordered_facts_state": "measured" if m_tool_total else "unmeasured",

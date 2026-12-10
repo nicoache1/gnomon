@@ -46,7 +46,7 @@ from gnomon.analysis.churn import git_churn
 from gnomon.analysis.metrics import (
     _error_rate_per_100, _error_recovery_ratio, _iteration_depth_stats,
     _fanout_median, _peak_hours, _preferred_days, _active_hours_and_longest_run,
-    _token_usage_block, _usage_int,
+    _token_usage_block, _usage_int, _is_review_skill_name,
 )
 from gnomon.scoring.aq import (
     compute_aq, CHURN_MIN, WINDOW, PLAN_MIN_LINES, PLAN_MIN_STEPS,
@@ -1270,6 +1270,7 @@ class Accumulator:
                                     _file_class != "other"
                                     and is_plan_file_target(_classify_target)),
                                 "plan_skill": self._fact_plan_skill(name, inp, ev),
+                                "review": _is_review_call(name, inp, _bash_cmd),
                                 # v17 — per-session Verification COVERAGE numerator: mark a
                                 # Bash fact that ran a shell test (bash_runs_tests), so
                                 # derive_session_ordered_facts/aggregate_ordered can count the
@@ -1286,6 +1287,7 @@ class Accumulator:
                                 # reused across sessions).
                                 "tool_use_id": b.get("id"),
                                 "_session_key": (self._cur_src, sid),
+                                "_session_group_key": _fact_sid,
                                 "_linked_codex_exec_child": bool(_parent),
                             }
                             self.session_ordered_tools[_fact_sid].append(_ordered_fact)
@@ -1596,7 +1598,9 @@ class Accumulator:
         # C4: aggregate_ordered applies cross-session consume-once plan credit
         # across the WHOLE corpus (not per-session derive_ordered_behavior).
         _agg = aggregate_ordered(
-            self.session_ordered_tools.values(), self._tool_result_is_error)
+            self.session_ordered_tools.values(), self._tool_result_is_error,
+            _normalized_planning_session_keys(
+                self.planning_skill_sessions, self.codex_exec_links))
         _eligible = _agg["eligible"]
         _planned = _agg["planned"]
         _evidence = _agg["evidence"]
@@ -1655,11 +1659,8 @@ class Accumulator:
         # rather than after the mechanism, which is why reasoning that consults no file
         # still belongs in the numerator.
         #
-        # Known consequence, measured across five corpora in issue #72: reasoning blocks are
-        # 59-81% of this numerator in practice, so the term is dominated by a signal that no
-        # source other than Claude emits. Sources without per-turn thinking blocks are scored
-        # on `cat_counter["explore"]` alone and are NOT renormalized -- see the saturation
-        # note beside `grounding` in scoring/aq.py for why that is currently tolerated.
+        # Known consequence: both Claude and Codex emit thinking blocks, so this ratio is
+        # model-output-dependent and is published descriptively alongside its no-thinking form.
         explore = self.cat_counter.get("explore", 0) + self.thinking_blocks
         produce = self.cat_counter.get("produce", 0)
         execute = self.cat_counter.get("execute", 0)
@@ -1676,6 +1677,8 @@ class Accumulator:
         # nothing to compare its exploring against.
         doing = _adjusted_doing(produce + execute + delegate, self.planning_dispatch_calls)
         planning_ratio = (explore / doing) if doing else 0
+        planning_ratio_without_thinking = (
+            self.cat_counter.get("explore", 0) / doing if doing else 0)
 
         tool_diversity = len(self.tool_counter)
         tot = sum(self.tool_counter.values()) or 1
@@ -1853,6 +1856,8 @@ class Accumulator:
             },
             "behavior": {
                 "planning_ratio_explore_to_doing": round(planning_ratio, 2),
+                "planning_ratio_without_thinking": round(
+                    planning_ratio_without_thinking, 2),
                 "explore_actions": explore,
                 "produce_actions": produce,
                 "execute_actions": execute,
@@ -1887,11 +1892,10 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    self._counted_planning_skill_sessions(),
-                    len(self.planning_skill_eligible_sessions),
-                    self._counted_planning_skill_unmeasured_sessions()),
+                    _agg["planning_practice"], _eligible, 0),
                 "eligible_change_sessions": _eligible,
                 "test_covered_change_sessions": _test_covered,
+                "review_covered_change_sessions": _agg["review_covered"],
                 "planned_eligible_sessions": _planned,
                 "evidence_eligible_sessions": _evidence,
                 "orchestratable_sessions": _orchestratable,
@@ -2046,6 +2050,9 @@ class Accumulator:
             month_write_sessions=self.month_write_sessions,
             month_session_ordered_tools=month_ordered,
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
+            month_planning_sessions={
+                mk: _normalized_planning_session_keys(keys, self.codex_exec_links)
+                for mk, keys in self.month_planning_skill_sessions.items()},
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
             month_planning_skill_sessions=self.month_planning_skill_sessions,
@@ -2075,7 +2082,9 @@ class Accumulator:
         # C4: cross-session consume-once credit, scoped to this source's sessions.
         _source_ordered = _drop_linked_child_buckets(self.session_ordered_tools, src_name)
         _s_agg = aggregate_ordered(
-            _source_ordered.values(), self._tool_result_is_error)
+            _source_ordered.values(), self._tool_result_is_error,
+            _normalized_planning_session_keys(
+                self.planning_skill_sessions, self.codex_exec_links))
         _s_eligible = _s_agg["eligible"]
         _s_test_covered = _s_agg["test_covered"]
         _s_orchestratable = _s_agg["orchestratable"]
@@ -2133,6 +2142,8 @@ class Accumulator:
             _s_produce + _s_execute + _s_cats.get("delegate", 0),
             self.planning_dispatch_calls)
         _s_planning_ratio = round((_s_explore / _s_doing) if _s_doing else 0, 2)
+        _s_planning_ratio_without_thinking = round(
+            (_s_cats.get("explore", 0) / _s_doing) if _s_doing else 0, 2)
 
         # Source-local git window: same intersection formula as to_corpus_stats
         # (design decision D), scoped to this source's own observed span.
@@ -2165,6 +2176,7 @@ class Accumulator:
             },
             "behavior": {
                 "planning_ratio_explore_to_doing": _s_planning_ratio,
+                "planning_ratio_without_thinking": _s_planning_ratio_without_thinking,
                 "actions_per_prompt": _s_actions_per_prompt,
                 "questions_asked": self.questions_asked,
                 "error_recovery_ratio": (round(_s_recov, 3)
@@ -2182,11 +2194,10 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    self._counted_planning_skill_sessions(),
-                    len(self.planning_skill_eligible_sessions),
-                    self._counted_planning_skill_unmeasured_sessions()),
+                    _s_agg["planning_practice"], _s_eligible, 0),
                 "eligible_change_sessions": _s_eligible,
                 "test_covered_change_sessions": _s_test_covered,
+                "review_covered_change_sessions": _s_agg["review_covered"],
                 "planned_eligible_sessions": _s_agg["planned"],
                 "evidence_eligible_sessions": _s_agg["evidence"],
                 "orchestratable_sessions": _s_orchestratable,
@@ -2280,6 +2291,50 @@ def _normalized_ordered_target(event):
     return os.path.normpath(target)
 
 
+def _is_review_call(name, inp, command=""):
+    if name == "Skill":
+        return _is_review_skill_name(inp.get("skill"))
+    if name in {"Agent", "Task"}:
+        return bool(re.search(r"(?:review|reviewer|verif|refuter|judge)",
+                              str(inp.get("subagent_type") or ""), re.I))
+    if name != "Bash":
+        return False
+    command = command or str(inp.get("command") or "")
+    # Codex and Cursor invoke a skill by reading its SKILL.md; the same visible-read
+    # filter as skill counting keeps `git diff` or `grep` on the file out.
+    if any(_is_review_skill_name(skill) for skill in _shell_skill_reads(command)):
+        return True
+    review_lifecycles = {
+        ("gentle-ai", "review", "start"),
+        ("gentle-ai", "review", "capture-result"),
+        ("gentle-ai", "review", "capture-validation"),
+        ("gentle-ai", "review", "capture-correction-plan"),
+        ("gentle-ai", "review", "acknowledge-approved"),
+        ("codex", "review"), ("gh", "pr", "review"),
+    }
+    for segment in re.split(r"[\n;|]+|&&|(?<![>&])&(?![>&])", command):
+        try:
+            tokens = shlex.split(segment)
+        except ValueError:
+            continue
+        while tokens and (tokens[0] == "env" or
+                          re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0])):
+            tokens.pop(0)
+        if any(tuple(tokens[:len(prefix)]) == prefix
+               for prefix in review_lifecycles):
+            return True
+    return False
+
+
+def _normalized_planning_session_keys(keys, links=None):
+    normalized = set()
+    children = getattr(links, "children", {}) if links is not None else {}
+    for source, sid in keys or ():
+        parent = children.get(sid) if source == "codex" else None
+        normalized.add(("claude", parent[0]) if parent else (source, sid))
+    return normalized
+
+
 def derive_session_ordered_facts(events, tool_result_is_error=None):
     """Rich per-session ordered-planning facts (ordered-planning redesign C2/C3/C6).
 
@@ -2329,6 +2384,7 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
     code_written, substantive, orchestration_substantive, seen_reads = set(), 0, 0, set()
     code_churn = 0
     first_code_write = None
+    last_code_write = None
     first_write_order = None
     first_write_cwd = None
     evidence_before = False
@@ -2336,6 +2392,7 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
     todo_threshold_hit = None       # (cwd, order) once >=PLAN_MIN_STEPS is first reached
     plan_file_events = []           # (cwd, order, loc) for plan-file writes before the cutoff
     saw_plan_skill = False
+    odd_doc_before_first_write = False
     # F7: a successful shell-test Bash fact that ran AFTER first_code_write
     # (v18 counted ANY runs_tests fact, regardless of order or outcome).
     ran_test = False
@@ -2361,6 +2418,7 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         is_write = name in _WRITE_TOOLS_V5
         file_class = event.get("file_class")
         if is_write and file_class == "code":
+            last_code_write = index
             if first_code_write is None:
                 first_code_write = index
                 first_write_order = event.get("order")
@@ -2384,6 +2442,10 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
                 if category != "delegate":
                     orchestration_substantive += 1
         if first_code_write is None:
+            if (is_write and re.search(
+                    r"(^|/)odd/tasks/[^/]+\.md$",
+                    _norm_path_seps(target))):
+                odd_doc_before_first_write = True
             items = event.get("items") or []
             if name in {"TodoWrite", "TaskCreate"}:
                 before_n = len(actionable_plan_steps)
@@ -2427,8 +2489,11 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         "eligible": eligible,
         "orchestratable": orchestratable,
         "planned_intra": planned_intra,
+        "odd_doc_before_first_write": odd_doc_before_first_write,
         "evidence": eligible and evidence_before,
         "ran_test": ran_test,
+        "reviewed": bool(last_code_write is not None and any(
+            event.get("review") for event in events[last_code_write + 1:])),
         "first_write_order": first_write_order,
         "cwd": first_write_cwd,
         "plan_artifacts": plan_artifacts,
@@ -2460,7 +2525,7 @@ def derive_ordered_behavior(events):
     }
 
 
-def aggregate_ordered(sessions, tool_result_is_error=None):
+def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys=None):
     """C4 — cross-session consume-once plan credit. `sessions` is an iterable
     of per-session ordered-fact lists (values of session_ordered_tools, or a
     single month's bucket of the same shape). Each session is derived via
@@ -2474,8 +2539,10 @@ def aggregate_ordered(sessions, tool_result_is_error=None):
     unchanged so each fact resolves its own `(source, session_id,
     tool_use_id)` key and `ran_test`/`test_covered` can fail-closed on an
     unresolved or errored test result."""
+    sessions = [list(facts or ()) for facts in sessions]
     derived = [derive_session_ordered_facts(facts, tool_result_is_error)
                for facts in sessions]
+    planning_session_keys = set(planning_session_keys or ())
 
     artifacts = []
     for d in derived:
@@ -2511,5 +2578,13 @@ def aggregate_ordered(sessions, tool_result_is_error=None):
     # shell test, computed HERE beside `eligible` so the coverage ratio shares the exact
     # same eligibility population (no duplicated eligibility logic downstream).
     test_covered = sum(1 for d in derived if d["eligible"] and d.get("ran_test"))
+    review_covered = sum(1 for d in derived if d["eligible"] and d.get("reviewed"))
+    planning_practice = sum(
+        1 for d, facts in zip(derived, sessions) if d["eligible"] and
+        (d.get("odd_doc_before_first_write") or
+         any(f.get("_session_group_key", f.get("_session_key")) in planning_session_keys
+             for f in facts)))
     return {"eligible": eligible, "planned": planned, "evidence": evidence,
-            "orchestratable": orchestratable, "test_covered": test_covered}
+            "orchestratable": orchestratable, "test_covered": test_covered,
+            "planning_practice": planning_practice,
+            "review_covered": review_covered}

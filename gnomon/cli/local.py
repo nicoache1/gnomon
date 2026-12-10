@@ -22,6 +22,7 @@ from gnomon.sources.antigravity import antigravity_summary, export_antigravity_i
 from gnomon.analysis.churn import git_churn
 from gnomon.analysis.quotes import _safe_quote, _cryptic_score, _crashout_score, _RAGE_RE, _FILLER
 from gnomon.scoring.gstack import compute_scores
+from gnomon.analysis.metrics import _review_skill_uses
 from gnomon.scoring.aq import (
     COMPOUNDING_WRITES_PER_CALL_TARGET, REVIEW_SKILLS_PER_CALL_TARGET,
     SKILLS_TOTAL_PER_CALL_TARGET, compute_aq,
@@ -289,6 +290,12 @@ def tools_diagnostic(stats):
     for p in (stats.get("agentic", {}) or {}).get("pillars", []):
         for a in p.get("axes", []):
             sig.update(a.get("signals", {}) or {})
+    if "review_skills" not in sig:
+        # Review volume is a diagnostic even when Verification is not scored (no eligible
+        # change session); count it from the same skills list AQ reads.
+        _st = stats.get("stack", {}) or {}
+        sig["review_skills"] = _review_skill_uses(
+            _st.get("skills_all") or _st.get("top_skills", []))
     rates, counts = {}, {}
     lines = [f"{'metric':<20}{'count':>8}{'/call':>10}{'target':>10}{'%':>6}"]
     for label, key, target, is_rate in _TOOLS_DIAG:

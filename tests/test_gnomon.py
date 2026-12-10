@@ -208,6 +208,10 @@ class TestComputeAqV2(unittest.TestCase):
         s["stack"]["top_skills"] = [("plan-eng-review", 10)]
         s["stack"]["skills_all"] = [("plan-eng-review", 10)]
         s["behavior"]["shell_test_runs"] = 0
+        s["behavior"].update({"ordered_facts_state": "measured",
+                              "eligible_change_sessions": 5,
+                              "test_covered_change_sessions": 0,
+                              "review_covered_change_sessions": 0})
         aq = paxel.compute_aq(s)
         craft = next(p for p in aq["pillars"] if p["name"] == "Craft")
         verification = next(a for a in craft["axes"] if a["name"] == "Verification")
@@ -217,7 +221,7 @@ class TestComputeAqV2(unittest.TestCase):
     def test_craft_axes_drop_context_intelligence_when_field_absent(self):
         # _sample_stats does NOT set mcp_grounded_sessions -> the grounding field is
         # absent (legacy/external block) -> Context Intelligence is N/A and Craft
-        # renormalizes to the remaining three axes summing to weight 100. Knowledge-MCP
+        # renormalizes over Verification and Compounding. Knowledge-MCP
         # CALL volume alone (no grounded-session field) must NOT resurrect the axis.
         s = _sample_stats()
         s["tools"]["mcp_knowledge_calls"] = 341
@@ -225,7 +229,7 @@ class TestComputeAqV2(unittest.TestCase):
         aq = paxel.compute_aq(s)
         craft = next(p for p in aq["pillars"] if p["name"] == "Craft")
         names = [a["name"] for a in craft["axes"]]
-        self.assertEqual(names, ["Verification", "Grounding", "Compounding"])
+        self.assertEqual(names, ["Compounding"])
         self.assertEqual(sum(a["weight"] for a in craft["axes"]), 100)
         self.assertIn("Context Intelligence", craft.get("not_applicable", []))
 
@@ -292,11 +296,11 @@ class TestComputeAqV2(unittest.TestCase):
         aq = self._craft_ci(grounded=20, sessions=100)
         craft = next(p for p in aq["pillars"] if p["name"] == "Craft")
         ci = next(a for a in craft["axes"] if a["name"] == "Context Intelligence")
-        self.assertEqual(ci["weight"], 20)
+        self.assertEqual(ci["weight"], 50)
         self.assertGreater(ci["score"], 0.0)
         self.assertEqual(sum(a["weight"] for a in craft["axes"]), 100)
         names = [a["name"] for a in craft["axes"]]
-        self.assertEqual(names, ["Verification", "Grounding", "Context Intelligence", "Compounding"])
+        self.assertEqual(names, ["Context Intelligence", "Compounding"])
 
     def test_context_intelligence_full_credit_at_target(self):
         # coverage = 60/100 = 0.60 == TARGET -> full credit (sat=1.0 -> axis score ==
@@ -364,6 +368,10 @@ class TestComputeAqV2(unittest.TestCase):
         s["stack"]["top_skills"] = [("caveman-review", 40), ("security-review", 30)]
         s["stack"]["skills_all"] = [("caveman-review", 40), ("security-review", 30)]
         s["behavior"]["shell_test_runs"] = 0
+        s["behavior"].update({"ordered_facts_state": "measured",
+                              "eligible_change_sessions": 5,
+                              "test_covered_change_sessions": 0,
+                              "review_covered_change_sessions": 3})
         aq = paxel.compute_aq(s)
         craft = next(p for p in aq["pillars"] if p["name"] == "Craft")
         verification = next(a for a in craft["axes"] if a["name"] == "Verification")
@@ -1944,41 +1952,29 @@ class TestConfigurablePlanNeedles(unittest.TestCase):
         self.assertIn("brainstorm", tax.PLAN_SKILL_NEEDLES)
 
 
-class TestPerToolCallRates(unittest.TestCase):
-    """The converted metrics score a per-TOOL-CALL rate: the same rate at different corpus
-    sizes scores identically (kills the volume artifact), a denser rate scores higher, and
-    re-cutting the same work into more sessions moves nothing (a session boundary is a UI
-    artifact of whichever tool produced the transcript).
-
-    Exercised through Verification's review-skill rate term. v18 dropped Discipline's
-    task-tool rate term (the previous vehicle for this invariant) entirely -- Discipline no
-    longer has ANY per-tool-call rate term, only session-share fractions. review_skills is
-    the modern still-per-call-rate representative; leaving `ordered_facts_state`/
-    `eligible_change_sessions` unset (the `_sample_stats()` default) keeps the coverage half
-    of Verification at None, so the axis is scored 100% on the rate term, isolating it
-    exactly the way the old fixture isolated the task-tool term."""
+class TestReviewSkillDiagnostic(unittest.TestCase):
+    """Review-skill counts remain visible but no longer affect Verification scoring."""
 
     def _verification(self, review_calls, tool_calls, sessions=100):
         s = _sample_stats()
         s["volume"] = {"total_sessions": sessions, "tool_calls_total": tool_calls}
         s["stack"]["skills_all"] = [("verify-changes", review_calls)]
         s["stack"]["top_skills"] = [("verify-changes", review_calls)]
+        s["behavior"].update({"ordered_facts_state": "measured",
+                               "eligible_change_sessions": 5,
+                               "test_covered_change_sessions": 0,
+                               "review_covered_change_sessions": 0})
         aq = paxel.compute_aq(s)
         craft = next(p for p in aq["pillars"] if p["name"] == "Craft")
-        return next(a for a in craft["axes"] if a["name"] == "Verification")["score"]
+        axis = next(a for a in craft["axes"] if a["name"] == "Verification")
+        return axis["score"], axis["signals"]["review_skills"]
 
-    def test_same_rate_same_score(self):
-        # 0.010 review-skill/call either way -> identical Verification (volume artifact gone)
-        self.assertEqual(self._verification(50, 5000), self._verification(500, 50000))
-
-    def test_denser_rate_beats_sparser_rate_at_equal_count(self):
-        # Same 50 review-skill calls; the corpus that spent a quarter of the tool budget
-        # getting there is the one verifying more per unit of work.
-        self.assertGreater(self._verification(50, 5000), self._verification(50, 20000))
-
-    def test_resegmenting_the_same_work_does_not_move_the_score(self):
-        self.assertEqual(self._verification(50, 5000, sessions=10),
-                         self._verification(50, 5000, sessions=1000))
+    def test_review_skill_count_is_diagnostic_not_scored(self):
+        low = self._verification(0, 5000)
+        high = self._verification(500, 50000)
+        self.assertEqual(low[0], high[0])
+        self.assertEqual(low[1], 0)
+        self.assertEqual(high[1], 500)
 
     def test_zero_tool_calls_guarded(self):
         self._verification(10, 0)  # must not divide by zero
@@ -2043,12 +2039,14 @@ class TestToolsDiagnostic(unittest.TestCase):
         self.assertNotIn("%", toolsearch_line)
         self.assertNotIn("%", task_tool_line)
 
-    def test_percent_column_equals_what_aq_scored(self):
-        """The header comment claims the % column matches AQ's scoring. Pin the claim: read
-        AQ's own normalized term back out of the published per-call rate + target and require
-        the diagnostic to print the same percentage, for every rate row."""
+    def test_percent_column_matches_published_rate_diagnostics(self):
+        """Per-call rates remain diagnostics; review per-call no longer scores Verification."""
         from gnomon.cli.local import _TOOLS_DIAG, tools_diagnostic
         stats = _sample_stats()
+        stats["behavior"].update({"ordered_facts_state": "measured",
+                                  "eligible_change_sessions": 5,
+                                  "test_covered_change_sessions": 0,
+                                  "review_covered_change_sessions": 0})
         stats["agentic"] = paxel.compute_aq(stats)
         _, rec = tools_diagnostic(stats)
         sig = {}
