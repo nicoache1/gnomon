@@ -20,3 +20,10 @@ class TestCodexSkillReads(unittest.TestCase):
                     "cat .agents/skills/review-comments/SKILL.md >/dev/null",
                     "git diff --check -- .claude/skills/review-ingest/SKILL.md"]
         self.assertEqual(self._count(commands), {"review-comments": 1})
+
+    def test_skill_read_with_only_stderr_redirect_still_counts(self):
+        commands = ["sed -n '1,200p' .agents/skills/odd-plan/SKILL.md 2>/dev/null",
+                    "cat .agents/skills/hidden/SKILL.md >/dev/null 2>&1",
+                    "cat .agents/skills/hidden/SKILL.md &>/dev/null",
+                    "cat .agents/skills/hidden/SKILL.md 1>/tmp/out"]
+        self.assertEqual(self._count(commands), {"odd-plan": 1})

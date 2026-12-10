@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
 
+from gnomon.sources.codex import _codex_is_injected
+
 
 def _notification_tag(text, tag):
     match = re.search(rf"<{re.escape(tag)}>(.*?)</{re.escape(tag)}>", text or "", re.DOTALL)
@@ -208,9 +210,15 @@ def _scan_codex(fp):
             if candidate.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "user":
                 content = payload.get("content")
                 if isinstance(content, str):
-                    first_prompt = content
+                    text = content
                 elif isinstance(content, list):
-                    first_prompt = " ".join(_dict(part).get("text", "") for part in content)
+                    text = " ".join(_dict(part).get("text", "") for part in content)
+                else:
+                    continue
+                # Codex injects AGENTS.md / environment context as user messages first.
+                if _codex_is_injected(text):
+                    continue
+                first_prompt = text
                 break
         return {"id": p.get("id") or os.path.basename(fp).split(".")[0],
                 "cwd": cwd, "start": start, "prompt": first_prompt}

@@ -420,6 +420,41 @@ class TestCodexExecWorkers(unittest.TestCase):
             self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
                                                      "child-two": ("parent", "two")})
 
+    def test_parallel_exec_children_skip_injected_first_message(self):
+        # Real codex exec rollouts open with an injected AGENTS.md user message; the
+        # prompt evidence must come from the first human prompt after it.
+        with tempfile.TemporaryDirectory() as root:
+            def ts(seconds):
+                return f"2026-06-01T12:00:{seconds:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            rows = []
+            for i, (tool_id, prompt) in enumerate((("one", "task one"), ("two", "task two"))):
+                rows.append({"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(i), "message": {"content": [{"type": "tool_use",
+                             "id": tool_id, "name": "Bash", "input": {"command":
+                             f'codex exec -C /repo "{prompt}"'}}]}})
+                rows.append({"type": "user", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(20+i), "message": {"content": [{"type": "tool_result",
+                             "tool_use_id": tool_id}]}})
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row)+"\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            # child-two starts first, so nearest-start alone would steal call "one".
+            for child, prompt, second in (("child-one", "task one", 3), ("child-two", "task two", 2)):
+                path = os.path.join(root, child+".jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type":"session_meta", "timestamp":ts(second),
+                        "payload":{"id":child,"originator":"codex_exec","cwd":"/repo"}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":[{"type":"input_text",
+                        "text":"# AGENTS.md instructions for /repo\n\nbe nice"}]}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":[{"type":"input_text", "text":prompt}]}})+"\n")
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
+                                                     "child-two": ("parent", "two")})
+
     def test_known_matching_cwd_beats_later_unknown_cwd_call(self):
         with tempfile.TemporaryDirectory() as root:
             claude_path = os.path.join(root, "claude.jsonl")

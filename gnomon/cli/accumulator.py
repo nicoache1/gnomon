@@ -65,8 +65,10 @@ _KNOWLEDGE_NATIVE_TOOLS = frozenset({"WebFetch", "WebSearch"})
 
 def _shell_skill_reads(command):
     """Yield skill names only from visible file-reading shell commands."""
-    for segment in re.split(r"[\n;&|]+", command or ""):
-        if re.search(r"(?:>|&>)", segment):
+    # `&` next to `>` belongs to a redirect (`&>`, `2>&1`), not a command separator.
+    for segment in re.split(r"[\n;|]+|&&|(?<![>&])&(?![>&])", command or ""):
+        # Skip only stdout redirects (`>`, `>>`, `1>`, `&>`); `2>/dev/null` keeps the read visible.
+        if re.search(r"(?<![\d>])>|(?<!\d)1>", segment):
             continue
         try:
             words = shlex.split(segment, comments=True)
