@@ -1,5 +1,5 @@
 Objective: Phase 1 of the model-era metrics work: fix objective measurement/attribution errors (class A) before any recalibration.
-Branch: dhaka/e39h6 = tracker (draft, no-merge). Delivery: chained PRs, Feature Branch Chain (user choice 2026-12-10); one PR per task, child #1 targets tracker, later children target the previous child. Test runner: `python3 -m unittest discover -s tests`.
+Branch: dhaka/claude-blog-agent-harness-research = tracker (renamed from dhaka/e39h6 by Conductor) (draft, no-merge). Delivery: chained PRs, Feature Branch Chain (user choice 2026-12-10); one PR per task, child #1 targets tracker, later children target the previous child. Test runner: `python3 -m unittest discover -s tests`.
 Evidence: .context/metrics-proposal-v1.md (research, simulation, blind validations).
 
 ## Specs
