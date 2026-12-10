@@ -271,18 +271,21 @@ _YIELDED_SESSION_RX = re.compile(r'"session_id"\s*:\s*(\d+)')
 
 
 def _completion_belongs(completion, wrapper_index, pair_until, turn_id, wrapper_id,
-                        yielded_by):
+                        yielded_by, wrapper_commands):
     """Whether a CommandExecution completion can belong to the exec wrapper at
     `wrapper_index`: logged while the wrapper ran (same turn, before its output row) and
     not a process another wrapper left running, or logged later for a process THIS
-    wrapper reported as still running."""
+    wrapper started and reported as still running."""
     reports = yielded_by.get(completion["process_id"])
     if reports:
-        # The owner is the wrapper that most recently reported this process before the
-        # completion (process ids can be reused within a long rollout).
-        earlier = [(at, call_id) for at, call_id in reports if at < completion["index"]]
-        if earlier:
-            return max(earlier)[1] == wrapper_id and completion["index"] > wrapper_index
+        # A still-running process is re-reported by every later wrapper that polls it, so
+        # the owner is the latest reporter before the completion that actually RAN this
+        # command (a polling wrapper never does).
+        owners = [(at, call_id) for at, call_id in reports
+                  if at < completion["index"]
+                  and completion["command"] in wrapper_commands.get(call_id, ())]
+        if owners:
+            return max(owners)[1] == wrapper_id and completion["index"] > wrapper_index
     return (wrapper_index < completion["index"] < pair_until
             and completion["turn_id"] == turn_id)
 
@@ -461,14 +464,22 @@ def _codex_events(fp, codex_exec_links=None):
                 str(part.get("text") or "") for part in out or [] if isinstance(part, dict))
             for process_id in _YIELDED_SESSION_RX.findall(text):
                 yielded_by.setdefault(process_id, []).append((index, payload.get("call_id")))
+    exec_shell_calls = {}     # wrapper row index -> its nested shell calls
+    wrapper_commands = {}     # wrapper call_id -> the shell commands it ran
+    for index, ev in enumerate(rows):
+        payload = ev.get("payload") or {}
+        if (ev.get("type") == "response_item" and payload.get("type") == "custom_tool_call"
+                and payload.get("name") == "exec"):
+            nested = _codex_exec_tools(str(payload.get("input") or ""))
+            exec_shell_calls[index] = [(name, inp) for name, inp in nested if name == "Bash"]
+            wrapper_commands[payload.get("call_id")] = {
+                inp.get("command") for _, inp in exec_shell_calls[index]}
     exec_results = {}
     for index, ev in enumerate(rows):
         payload = ev.get("payload") or {}
-        if (ev.get("type") != "response_item" or payload.get("type") != "custom_tool_call"
-                or payload.get("name") != "exec"):
+        if index not in exec_shell_calls:
             continue
-        nested = _codex_exec_tools(str(payload.get("input") or ""))
-        shell_calls = [(name, inp) for name, inp in nested if name == "Bash"]
+        shell_calls = exec_shell_calls[index]
         if not shell_calls:
             continue
         wrapper_id = payload.get("call_id")
@@ -478,24 +489,26 @@ def _codex_events(fp, codex_exec_links=None):
              if row.get("type") == "response_item"
              and (row.get("payload") or {}).get("type") == "custom_tool_call_output"
              and (row.get("payload") or {}).get("call_id") == wrapper_id), (None, None))
-        # A nested command finishes before its wrapper reports, so only completions between
-        # the wrapper and its own output row can belong to it. Without this bound a call
-        # whose completion is missing (killed, timed out) would take the completion of the
-        # same command in a LATER wrapper of the turn.
+        # A nested command normally completes before its wrapper reports, so in-span
+        # completions (between the wrapper and its own output row) can belong to it; a
+        # later one only when this wrapper left that process running (see
+        # _completion_belongs). Without the bound a call whose completion is missing
+        # (killed, timed out) would take the completion of the same command in a LATER
+        # wrapper of the turn.
         pair_until = output_index if output_index is not None else len(rows)
         matched_indices = []
         unmatched_calls = 0
         for name, inp in shell_calls:
             command = inp.get("command")
-            # Greedy, in rollout order: the first unused completion of the same command in
-            # the same turn between this wrapper and its output. A completion without an integer exit code
+            # Greedy, in rollout order: the first unused completion of the same command
+            # that belongs to this wrapper. A completion without an integer exit code
             # (killed, timed out, still running) carries no outcome, so it never pairs and
             # the call stays unresolved rather than being read as a failure.
             match = next((completion for completion in command_completions
                           if not completion["used"]
                           and _completion_belongs(completion, index, pair_until,
                                                   exec_turns.get(index), wrapper_id,
-                                                  yielded_by)
+                                                  yielded_by, wrapper_commands)
                           and completion["command"] == command
                           and isinstance(completion["exit_code"], int)
                           and not isinstance(completion["exit_code"], bool)), None)
