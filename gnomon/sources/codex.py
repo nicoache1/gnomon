@@ -137,6 +137,21 @@ def _js_literal(text, index, variables=None, _depth=0):
             end += 1
         raise _UnsupportedJsPayload()
     if ch == "`":
+        # A template literal without `${...}` interpolation is a plain string; with
+        # interpolation its value is unknown, so it stays unsupported (fail closed).
+        end = index + 1
+        escaped = False
+        while end < len(text):
+            current = text[end]
+            if not escaped and text.startswith("${", end):
+                raise _UnsupportedJsPayload()
+            if escaped:
+                escaped = False
+            elif current == "\\":
+                escaped = True
+            elif current == "`":
+                return text[index + 1:end], end + 1
+            end += 1
         raise _UnsupportedJsPayload()
     if ch == "{":
         out = {}
@@ -376,7 +391,8 @@ def _codex_tool(p):
     if isinstance(ns, str) and ns.startswith("mcp__"):
         return _codex_mcp_name(ns, name), args
     if str(name).lower().replace("-", "_").rsplit(".", 1)[-1] in {
-            "spawn_agent", "delegate", "dispatch_agent", "followup_task", "send_input"}:
+            "spawn_agent", "delegate", "dispatch_agent", "followup_task", "send_input",
+            "send_message"}:
         return "Agent", args
     if pt == "local_shell_call" or name in ("exec_command", "shell", "local_shell", "bash"):
         command = args.get("cmd") or args.get("command") or p.get("action") or ""
