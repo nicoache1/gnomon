@@ -43,6 +43,7 @@ from gnomon.scoring.versioning import (
     IncompatibleScoreContract, SCORE_CONTRACT_ID, SCORING_INPUTS_VERSION,
     SKILL_DEDUP_INPUTS_VERSION, TOP_LEVEL_ACTIONS_INPUTS_VERSION,
     MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
+    CHANGE_SESSION_COVERAGE_INPUTS_VERSION,
 )
 
 # Sentinel for "this payload has no `context.window_months` key at all", which is a
@@ -899,7 +900,7 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         `_require_comparable_actions_per_prompt` and
         tests/test_top_level_actions_per_prompt.py. The two floors stay separate constants
         because a caller enumerating an archive needs to know WHICH one it hit."""
-        for version in range(MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
+        for version in range(CHANGE_SESSION_COVERAGE_INPUTS_VERSION,
                              SCORING_INPUTS_VERSION + 1):
             with self.subTest(scoring_inputs_version=version):
                 payload = self._payload(version)
@@ -916,6 +917,16 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         self.assertIn("category", str(caught.exception).lower())
         self.assertIn("window block", str(caught.exception).lower())
         self.assertIn("delegate", str(caught.exception).lower())
+
+    def test_v20_payload_is_refused_without_v21_change_session_inputs(self):
+        with self.assertRaises(IncompatibleScoringInputs) as caught:
+            replay(self._payload(20))
+        message = str(caught.exception).lower()
+        self.assertIn("review_covered_change_sessions", message)
+        self.assertIn("planning", message)
+        self.assertIn("unmeasured", message)
+        self.assertIn("descriptive", message)
+        self.assertIn("grounding", message)
 
 
 class WiderWindowPayloadIsNotLaunderedIntoTheLiveContract(unittest.TestCase):

@@ -26,7 +26,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -484,7 +484,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -894,7 +894,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
@@ -923,7 +923,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Apprentice"
         },
         "archetype": {
@@ -1369,7 +1369,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 6.0,
               "state": "withheld_unvalidated_band"
@@ -1697,7 +1697,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
@@ -1726,7 +1726,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -2185,7 +2185,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -2624,7 +2624,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 6.0,
               "state": "withheld_unvalidated_band"
@@ -3102,7 +3102,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
@@ -3131,7 +3131,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Proficient"
         },
         "archetype": {
@@ -3589,7 +3589,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -3984,7 +3984,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
@@ -4013,7 +4013,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Novice"
         },
         "archetype": {
@@ -4439,7 +4439,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 0,
               "state": "withheld_unvalidated_band"
@@ -4775,7 +4775,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "bucket_metadata": [
@@ -4959,7 +4959,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -5737,7 +5737,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -6140,6 +6140,6 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   }
 ]

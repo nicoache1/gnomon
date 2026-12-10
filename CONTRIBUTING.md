@@ -62,8 +62,10 @@ python3 -m unittest tests.test_documentation_contract -v
 ## Changing the scoring contract
 
 `SCORE_CONTRACT_ID` lives in `gnomon/scoring/versioning.py` (currently
-`20:20:20`). Any change to scoring inputs, AQ, or GStack requires bumping it
-**and** updating the version strings in `docs/metrics/scoring-reference.md`
+`21:21:21`). Any change to scoring inputs, AQ, or GStack requires bumping all three
+versions, adding a replay input-version boundary when persisted inputs cannot reproduce the
+new measure, appending the computed calibration fingerprint (never rewriting history), and
+updating the version strings in `docs/metrics/scoring-reference.md` and the metrics data.
 ([Scoring reference](https://xmartlabs.github.io/gnomon/metrics/scoring-reference/))
 that `test_documentation_contract.py` checks. Scores are only comparable across
 matching contract IDs — that's the entire point of the ID, so silent

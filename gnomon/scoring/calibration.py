@@ -19,7 +19,7 @@ CALIBRATION_CONSTANT_NAMES = (
     # density term was replaced by a no-target per-session coverage fraction) -- all three
     # constants left this set, the source of 17:17:17's genuinely new fingerprint.)
     "SKILLS_TOTAL_PER_CALL_TARGET",
-    "REVIEW_SKILLS_PER_CALL_TARGET",
+    # v21 review coverage is a per-change-session fraction, not a per-call rate.
     "COMPOUNDING_WRITES_PER_CALL_TARGET",
     # the evidence floor those rate terms are scored through (occurrences implied by target)
     "RATE_MIN_EXPECTED_AT_TARGET",
@@ -62,7 +62,11 @@ CALIBRATION_CONSTANT_NAMES = (
 # Numeric constants in aq.py that do NOT affect a score, with the reason. The drift test
 # demands every numeric constant be in one list or the other, so an unclassified addition
 # fails rather than slipping through as uncovered.
-NON_CALIBRATION_CONSTANT_NAMES = ()
+NON_CALIBRATION_CONSTANT_NAMES = (
+    # v21 uses review coverage per eligible change session; this --tools-only rate
+    # is diagnostic and no longer contributes to any score.
+    "REVIEW_SKILLS_PER_CALL_TARGET",
+)
 
 # Score-affecting calibration outside aq.py. Registered absence is fingerprinted,
 # preserving compatibility for replayed payloads that use historical blend inputs.
@@ -178,8 +182,14 @@ CALIBRATION_FINGERPRINTS = {
     # intentionally not a registered calibration constant; registering it is a separate
     # calibration-governance decision. The digest therefore equals v19's, following v18.
     "20:20:20": "8359e20e5f0fce17",
+    # v21 changes Verification to per-change-session review coverage; this target no longer
+    # affects a score and leaves the registered calibration surface.
+    "21:21:21": "060e95a0e111b665",
 }
 
+# v21 review-coverage change removes REVIEW_SKILLS_PER_CALL_TARGET from the scored set,
+# yielding the new fingerprint above. This is a real calibration delta.
+#
 # Contract IDs whose fingerprint is a DOCUMENTED, deliberate duplicate of the contract
 # they immediately followed: the bump was score-affecting through a derivation/taxonomy
 # change (H10 active_hours union, WU4 ORCHESTRATION_TOOLS gate, v18's PowerShell shell
