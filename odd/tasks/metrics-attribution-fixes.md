@@ -19,7 +19,7 @@ Out of scope (class B, Phase 2): ODD/spec-doc plan detection, unlinked codex_exe
 
 ## Tasks
 
-- T1 S5 Codex test outcome resolution. Route: delegated (context backstop). Status: pending.
+- T1 S5 Codex test outcome resolution. Route: delegated (Luna) + parent fix. Status: done (branch dhaka/e39h6-01-codex-test-outcomes).
 - T2 S6 codex_exec worker attribution. Route: delegated. Status: pending. Depends T1 (same file).
 - T3 S7 Codex adapter misreads (send_message, fork replay, template literals). Route: delegated. Status: pending. Depends T2.
 - T4 S8 read-only shell -> explore. Route: delegated. Status: pending. Independent of T1-T3.
@@ -32,3 +32,4 @@ Out of scope (class B, Phase 2): ODD/spec-doc plan detection, unlinked codex_exe
 - L2 (user): "Ok valida antes de arrancar que la fase 1 sea realmente asi con un agente ciego. Si arranca con la fase 1, encaremos esto como prs encadenados"
 - L3 Blind validation result: Q1 codex_exec = A (unlinked part B); Q2 Codex tests = A (516 test runs, 0 resolved; CommandExecution carries exit_code); Q3 read-only Bash = A for pure reads, B mixed; Q4 ODD plan detection = B (moved to Phase 2); Q5 Fable = A; new A: send_message, fork replay double count, template-literal exec parsing. Versioning: zero-calibration-delta bump per v18 precedent.
 - L4 (user): "Quiero que la fase 4, sea hacer una skill para que haga el research de las ultimas tendencias, y me sugiera cambios (lo que hicimos en esta session)... en .context anda dejando una especie de retro / anotaciones" -> .context/retro-metrics-research.md.
+- L5 T1 evidence: Luna's first version matched CommandExecution.command by string equality; real rollouts record argv (['/bin/zsh','-lc',cmd]) so 0/2555 nested calls paired. Parent added argv unwrapping, prefix match for 'Script failed', and one aggregated result per wrapper (nested calls share the wrapper call_id). RED: 2/7 failing on argv-unaware copy; GREEN 7/7; full suite 1870 OK. Real Dec 2026 Codex: test_covered 0/81 -> 70/81 (524 shell test runs). Risk: item 3 (score semantics consumed by the dashboard; bump in T6).

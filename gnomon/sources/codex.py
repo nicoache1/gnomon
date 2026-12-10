@@ -267,6 +267,22 @@ def _codex_call_is_unconditional(code, position):
     )
 
 
+def _codex_completion_command(command):
+    """The command line a CommandExecution ran, in the shape the nested exec call carries.
+
+    Real rollouts record argv (`["/bin/zsh", "-lc", "<cmd>"]`), while the nested
+    `exec_command` call inside the exec script carries the bare `<cmd>` string, so a
+    shell `-c`/`-lc` argv is unwrapped to its script argument. Any other shape is kept
+    as-is (a string stays a string; other argv lists are joined) and simply fails to pair.
+    """
+    if isinstance(command, list):
+        parts = [str(part) for part in command]
+        if len(parts) >= 3 and parts[-2] in ("-c", "-lc"):
+            return parts[-1]
+        return " ".join(parts)
+    return command
+
+
 def _codex_exec_tools(script):
     """Recover literal nested tool payloads from a modern Codex exec compositor."""
     code = _js_code_mask(script)
@@ -391,6 +407,73 @@ def _codex_events(fp):
     except Exception:
         return
     call_outputs = {}
+    exec_turns = {}
+    current_turn = None
+    for index, ev in enumerate(rows):
+        payload = ev.get("payload") or {}
+        if ev.get("type") == "turn_context":
+            current_turn = payload.get("turn_id")
+        exec_turns[index] = current_turn
+
+    command_completions = []
+    for index, ev in enumerate(rows):
+        payload = ev.get("payload") or {}
+        if ev.get("type") == "event_msg" and payload.get("type") == "item_completed":
+            item = payload.get("item") or {}
+            if item.get("type") == "CommandExecution":
+                command_completions.append({
+                    "index": index, "turn_id": payload.get("turn_id"),
+                    "command": _codex_completion_command(item.get("command")),
+                    "exit_code": item.get("exit_code"),
+                    "used": False,
+                })
+    exec_results = {}
+    for index, ev in enumerate(rows):
+        payload = ev.get("payload") or {}
+        if (ev.get("type") != "response_item" or payload.get("type") != "custom_tool_call"
+                or payload.get("name") != "exec"):
+            continue
+        nested = _codex_exec_tools(str(payload.get("input") or ""))
+        shell_calls = [(name, inp) for name, inp in nested if name == "Bash"]
+        if not shell_calls:
+            continue
+        matched_indices = []
+        unmatched_calls = 0
+        for name, inp in shell_calls:
+            command = inp.get("command")
+            match = next((completion for completion in command_completions
+                          if not completion["used"]
+                          and completion["index"] > index
+                          and completion["turn_id"] == exec_turns.get(index)
+                          and completion["command"] == command), None)
+            if match is not None:
+                match["used"] = True
+                matched_indices.append((match["index"], match["exit_code"] != 0))
+            else:
+                unmatched_calls += 1
+        wrapper_id = payload.get("call_id")
+        output = next((row.get("payload", {}).get("output") for row in rows[index + 1:]
+                       if row.get("type") == "response_item"
+                       and row.get("payload", {}).get("type") == "custom_tool_call_output"
+                       and row.get("payload", {}).get("call_id") == wrapper_id), None)
+        # The wrapper's first output line is "Script completed" / "Script failed", followed
+        # by timing and the script's output, so match the prefix rather than the whole text.
+        failed_wrapper = (isinstance(output, str) and output.startswith("Script failed") or
+                          isinstance(output, list) and any(
+                              isinstance(part, dict)
+                              and str(part.get("text") or "").startswith("Script failed")
+                              for part in output))
+        # Every nested call shares the wrapper's call_id, so the accumulator can hold only
+        # ONE outcome for all of them. Emit a single aggregated result: an error if any
+        # nested shell call failed (or the wrapper failed), success only when every nested
+        # shell call was paired and exited 0. A wrapper with an unpaired call and no failure
+        # stays unresolved -- the fail-closed behaviour from before this change.
+        result_index = max((i for i, _ in matched_indices), default=index)
+        if failed_wrapper or any(is_error for _, is_error in matched_indices):
+            exec_results.setdefault(result_index, []).append((wrapper_id, True))
+        elif matched_indices and not unmatched_calls:
+            exec_results.setdefault(result_index, []).append((wrapper_id, False))
+
     for ev in rows:
         payload = ev.get("payload") or {}
         if (ev.get("type") == "response_item"
@@ -557,7 +640,7 @@ def _codex_events(fp):
         for f in _TOK_FIELDS:
             base_total[f] = cur_total[f]
 
-    for ev in rows:
+    for row_index, ev in enumerate(rows):
         # the active model lives in turn_context (e.g. "gpt-5.4"), not on the
         # response items -- track it as we stream so assistant turns carry it and
         # Codex usage shows up in the Model mix instead of reading as model-less
@@ -567,6 +650,11 @@ def _codex_events(fp):
                 _flush_model(model)   # close out the previous model's delta
                 model = new_model
             continue
+        for tool_use_id, is_error in exec_results.get(row_index, []):
+            yield {**base, "type": "user", "timestamp": ev.get("timestamp"),
+                   "message": {"role": "user", "content": [{
+                       "type": "tool_result", "tool_use_id": tool_use_id,
+                       "is_error": is_error}]}}
         # token_count arrives as event_msg, not response_item.
         if ev.get("type") == "event_msg":
             p_em = ev.get("payload") or {}
@@ -654,6 +742,12 @@ def _codex_events(fp):
             yield {**base, "type": "user", "timestamp": ts,
                    "message": {"role": "user",
                                "content": [tool_result]}}
+
+    for tool_use_id, is_error in exec_results.get(len(rows), []):
+        yield {**base, "type": "user", "timestamp": None,
+               "message": {"role": "user", "content": [{
+                   "type": "tool_result", "tool_use_id": tool_use_id,
+                   "is_error": is_error}]}}
 
     # Close out final model delta, then emit one synthetic usage event per
     # (model, month) so mixed-model sessions split correctly in model mix AND
