@@ -103,7 +103,7 @@ STEERING_LEVERAGE_DECAY_SPAN = 40
 STEERING_LEVERAGE_BAND_VALIDATED = False
 
 _MODEL_TIERS = {
-    "anthropic": (("opus", 3), ("sonnet", 2), ("haiku", 1)),
+    "anthropic": (("fable", 4), ("opus", 3), ("sonnet", 2), ("haiku", 1)),
     "openai": (("pro", 4), ("mini", 2), ("nano", 1), ("gpt-", 3), ("codex", 3)),
 }
 
