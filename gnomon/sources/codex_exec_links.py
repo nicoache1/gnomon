@@ -37,12 +37,33 @@ def _rows(fp):
         return
 
 
+def _strip_shell_comments(command):
+    # Bash comments (unquoted word starting with `#`, to the newline), dropped from the
+    # raw text: posix shlex removes quotes, after which `"#x"` would look like one.
+    out, quote, comment = [], None, False
+    for index, ch in enumerate(command):
+        if comment:
+            comment = ch != "\n"
+            if comment:
+                continue
+        elif quote:
+            quote = None if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and (index == 0 or command[index - 1] in " \t\n;&|("):
+            comment = True
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
 def _shell_tokens(command):
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|\n")
+        lexer = shlex.shlex(_strip_shell_comments(command), posix=True,
+                            punctuation_chars=";&|\n")
         lexer.whitespace_split = True
         # Newlines delimit shell commands unless quoted; shlex otherwise treats them
-        # like spaces. Comments are handled in `_commands`: shlex's own commenter would
+        # like spaces. Comments are stripped beforehand: shlex's own commenter would
         # also swallow the newline and treat `#` inside a word as a comment, unlike bash.
         lexer.whitespace = " \t\r"
         lexer.commenters = ""
@@ -54,15 +75,7 @@ def _shell_tokens(command):
 def _commands(command):
     tokens = _shell_tokens(command)
     segment = []
-    in_comment = False
     for token in tokens + ["\n"]:
-        # Bash: a word starting with `#` comments out the rest of its line.
-        if in_comment and token != "\n":
-            continue
-        in_comment = False
-        if token.startswith("#"):
-            in_comment = True
-            continue
         if token and set(token) <= {";", "&", "|", "\n"}:
             if segment:
                 yield segment

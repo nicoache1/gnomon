@@ -61,6 +61,9 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
         # A comment on the last line still ends that line's command.
         self.assertEqual(classify_bash_tool("Bash", "cat a # note"), "explore")
         self.assertEqual(classify_bash_tool("Bash", "rm a # cleanup"), "execute")
+        for command in ('grep "#TODO" -r . && rm -rf build', "cat '#notes'; rm f"):
+            self.assertEqual(classify_bash_tool("Bash", command), "execute", command)
+        self.assertEqual(classify_bash_tool("Bash", 'grep -rn "#TODO" src | head'), "explore")
 
     def test_sed_needs_quiet_mode_not_a_letter_n(self):
         self.assertEqual(classify_bash_tool("Bash", "sed --regexp-extended 1p f"), "execute")
