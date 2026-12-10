@@ -153,31 +153,109 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
+def _launched_script(command, cwd):
+    """Resolve a script passed to a shell command, using the module's shell splitting."""
+    for segment in _commands(command):
+        tokens = _strip_launch_prefix(segment)
+        if not tokens or os.path.basename(tokens[0]) not in {"bash", "sh", "zsh"}:
+            continue
+        args = tokens[1:]
+        while args and args[0].startswith("-"):
+            if args[0] in {"-c", "-lc"}:
+                break
+            args = args[1:]
+        if args and not args[0].startswith("-"):
+            return _resolve_dir(args[0], cwd) or None
+    return None
+
+
+def _launch_capacity(text):
+    """How many codex exec children one call may own: one per literal launch, unbounded
+    when a shell loop repeats it."""
+    if re.search(r"\b(?:for|while|until)\b", text):
+        return float("inf")
+    return max(1, sum(1 for part in _commands(text) if _codex_invocation(part)))
+
+
+def _heredoc_scripts(command, cwd):
+    """Extract simple `cat > path <<EOF` script bodies from a recorded Bash call."""
+    pattern = re.compile(
+        r"\bcat\s+>\s*(?P<path>[^\s;|&]+)\s+<<-?\s*['\"]?(?P<tag>[A-Za-z_][A-Za-z0-9_]*)['\"]?\s*\n"
+        r"(?P<body>.*?)\n\s*(?P=tag)(?:\n|$)", re.DOTALL)
+    for match in pattern.finditer(command):
+        path = _resolve_dir(match.group("path"), cwd)
+        if path:
+            yield path, match.group("body")
+
+
 def _scan_claude(fp, calls):
     """Collect this transcript's Bash calls that launch `codex exec`, with their window."""
     per_tool = {}
     rows = list(_rows(fp))
     session_cwds = {row.get("sessionId"): row.get("cwd") for row in rows
                     if isinstance(row.get("sessionId"), str) and isinstance(row.get("cwd"), str)}
-    for row in rows:
+    ordered_rows = sorted(enumerate(rows), key=lambda pair: (
+        _timestamp(pair[1].get("timestamp")).timestamp()
+        if _timestamp(pair[1].get("timestamp")) else float("inf"), pair[0]))
+    written_scripts = {}
+    for _, row in ordered_rows:
         sid = row.get("sessionId")
         ts = _timestamp(row.get("timestamp"))
         content = _dict(row.get("message")).get("content")
         if row.get("type") == "assistant" and isinstance(content, list):
+            base_cwd = row.get("cwd") if isinstance(row.get("cwd"), str) else session_cwds.get(sid)
+            existing = written_scripts.setdefault(sid, {})
+            for write_block in content:
+                if not isinstance(write_block, dict) or write_block.get("type") != "tool_use":
+                    continue
+                write_name, write_input = write_block.get("name"), _dict(write_block.get("input"))
+                write_path = write_input.get("file_path")
+                resolved = _resolve_dir(write_path, base_cwd) if isinstance(write_path, str) else None
+                prior = existing.get(resolved, "") if resolved else ""
+                body = None
+                if write_name == "Write":
+                    body = write_input.get("content")
+                elif write_name == "Edit" and resolved:
+                    old, new = write_input.get("old_string", ""), write_input.get("new_string", "")
+                    body = prior.replace(old, new, 1) if old and old in prior else prior + new
+                elif write_name == "MultiEdit" and resolved:
+                    body = prior
+                    for edit in write_input.get("edits", []):
+                        if isinstance(edit, dict):
+                            old, new = edit.get("old_string", ""), edit.get("new_string", "")
+                            body = body.replace(old, new, 1) if old and old in body else body + new
+                if resolved and isinstance(body, str):
+                    existing[resolved] = body
+                if write_name == "Bash" and isinstance(write_input.get("command"), str):
+                    for heredoc_path, heredoc_body in _heredoc_scripts(write_input["command"], base_cwd):
+                        existing[heredoc_path] = heredoc_body
             for block in content:
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
                 if block.get("name") != "Bash":
                     continue
                 command = _dict(block.get("input")).get("command", "")
-                if not isinstance(command, str) or not _runs_codex_exec(command):
+                if not isinstance(command, str):
                     continue
                 session_cwd = row.get("cwd") if isinstance(row.get("cwd"), str) else None
-                target = _codex_cwd(command, session_cwd or session_cwds.get(sid))
+                base_cwd = session_cwd or session_cwds.get(sid)
+                launch = _runs_codex_exec(command)
+                launch_text = command
+                if not launch:
+                    script = _launched_script(command, base_cwd)
+                    body = written_scripts.get(sid, {}).get(script)
+                    launch = isinstance(body, str) and _runs_codex_exec(body)
+                    if launch:
+                        launch_text = body
+                if not launch:
+                    continue
+                capacity = _launch_capacity(launch_text)
+                target = _codex_cwd(launch_text, base_cwd)
                 tuid = block.get("id")
                 if tuid and sid and ts:
                     call = {"sid": sid, "tuid": tuid, "start": ts, "end": ts,
-                            "cwd": target, "known": target is not None, "command": command}
+                            "cwd": target, "known": target is not None, "command": command,
+                            "capacity": capacity}
                     calls.append(call)
                     per_tool[(sid, tuid)] = call
         if row.get("type") == "user":
@@ -214,7 +292,8 @@ def _scan_codex(fp):
                 if isinstance(content, str):
                     text = content
                 elif isinstance(content, list):
-                    text = " ".join(_dict(part).get("text", "") for part in content)
+                    text = " ".join(value for part in content
+                                    if isinstance((value := _dict(part).get("text")), str))
                 else:
                     continue
                 # Codex injects AGENTS.md / environment context as user messages first.
@@ -253,8 +332,25 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
         except Exception:
             continue
 
+    def has_prompt_evidence(rollout):
+        prompt = " ".join(rollout.get("prompt", "").split())
+        if not prompt:
+            return False
+        for candidate in calls:
+            if not (candidate["start"] <= rollout["start"] <= candidate["end"]):
+                continue
+            command = candidate["command"]
+            quoted = [" ".join(value.split()) for _, value in
+                      re.findall(r"([\"'])(.*?)\1", command)]
+            normalized = " ".join(command.split())
+            if prompt in normalized or any(prompt.startswith(value) for value in quoted if value):
+                return True
+        return False
+
+    rollouts.sort(key=lambda rollout: not has_prompt_evidence(rollout))
     linked = {}
     linked_calls = set()
+    call_load = {}
     for rollout in rollouts:
         eligible = [call for call in calls
                     if call["start"] <= rollout["start"] <= call["end"]
@@ -272,9 +368,17 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
             cwd_match = bool(rollout["cwd"] and call["known"] and call["cwd"] == os.path.normpath(
                 os.path.abspath(rollout["cwd"])))
             return (-int(cwd_match), -int(prompt_match), -call["start"].timestamp(), call["sid"], call["tuid"])
-        call = min(eligible, key=rank)
+        ranked = sorted(eligible, key=rank)
+        # Prompt-evidenced children prefer their matching call; plain launches have one slot.
+        call = next((candidate for candidate in ranked
+                     if call_load.get((candidate["sid"], candidate["tuid"]), 0)
+                     < candidate.get("capacity", 1)), None)
+        if call is None:
+            continue
         linked[rollout["id"]] = (call["sid"], call["tuid"])
         linked_calls.add((call["sid"], call["tuid"]))
+        key = (call["sid"], call["tuid"])
+        call_load[key] = call_load.get(key, 0) + 1
     return CodexExecLinkIndex(MappingProxyType(linked), frozenset(linked_calls))
 
 
@@ -321,7 +425,7 @@ def _strip_launch_prefix(tokens):
     while i < len(tokens):
         token = tokens[i]
         if _ASSIGNMENT_RX.fullmatch(token) or token in ("nohup", "exec", "time", "command",
-                                                         "env"):
+                                                         "env", "do", "then", "else"):
             i += 1
         elif token == "timeout":
             # timeout [-s SIG | -k DUR | --opt[=v] | -v ...] DURATION

@@ -420,6 +420,40 @@ class TestCodexExecWorkers(unittest.TestCase):
             self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
                                                      "child-two": ("parent", "two")})
 
+    def test_one_bash_call_with_several_launches_links_each_child(self):
+        commands = {
+            "background": 'codex exec -C /repo "task one" & codex exec -C /repo "task two" & wait',
+            "loop": 'for t in one two; do codex exec -C /repo "task $t"; done',
+        }
+        for label, command in commands.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as root:
+                claude_path = os.path.join(root, "claude.jsonl")
+                rows = [
+                    {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                     "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                         {"type": "tool_use", "id": "fan", "name": "Bash",
+                          "input": {"command": command}}]}},
+                    {"type": "user", "sessionId": "parent", "cwd": "/repo",
+                     "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                         {"type": "tool_result", "tool_use_id": "fan"}]}},
+                ]
+                with open(claude_path, "w") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+                sources = [("claude", claude_path, "claude")]
+                for child, second in (("child-one", 2), ("child-two", 3)):
+                    path = os.path.join(root, child + ".jsonl")
+                    with open(path, "w") as fh:
+                        fh.write(json.dumps({"type": "session_meta",
+                                             "timestamp": f"2026-06-01T12:00:0{second}Z",
+                                             "payload": {"id": child, "originator": "codex_exec",
+                                                         "cwd": "/repo"}}) + "\n")
+                        fh.write(json.dumps({"type": "response_item", "payload": {
+                            "type": "message", "role": "user", "content": "work"}}) + "\n")
+                    sources.append(("codex", path, "codex"))
+                links = build_codex_exec_link_index(sources)
+                self.assertEqual(dict(links.children), {"child-one": ("parent", "fan"),
+                                                         "child-two": ("parent", "fan")})
+
     def test_parallel_exec_children_skip_injected_first_message(self):
         # Real codex exec rollouts open with an injected AGENTS.md user message; the
         # prompt evidence must come from the first human prompt after it.
@@ -472,6 +506,86 @@ class TestCodexExecWorkers(unittest.TestCase):
                 fh.write(json.dumps({"type":"session_meta","timestamp":t(2),"payload":{"id":"child","originator":"codex_exec","cwd":"/x"}})+"\n")
             links=build_codex_exec_link_index([("claude",claude_path,"claude"),("codex",child_path,"codex")])
             self.assertEqual(dict(links.children), {"child": ("parent", "known")})
+
+    def test_parent_written_wrapper_scripts_link_and_literal_launch_stays_supported(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(sec):
+                return f"2026-06-01T12:00:{sec:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            script = "scripts/dispatch.sh"
+            rows = [
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(0),
+                 "message": {"content": [{"type": "tool_use", "name": "Write", "id": "write",
+                 "input": {"file_path": "/repo/" + script, "content": "#!/bin/sh\ncodex exec \"$@\"\n"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(1),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "write"}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(1),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "heredoc",
+                 "input": {"command": "cat > scripts/heredoc.sh <<'EOF'\ncodex exec \"$@\"\nEOF"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(2),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "heredoc"}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(3),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "wrapper",
+                 "input": {"command": "bash scripts/dispatch.sh 3 'task text'"}}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(4),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "run-heredoc",
+                 "input": {"command": "nohup sh scripts/heredoc.sh 2 'other task'"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(10),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "wrapper"},
+                                            {"type": "tool_result", "tool_use_id": "run-heredoc"}]}},
+            ]
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            child_path = os.path.join(root, "child.jsonl")
+            child_rows = _codex_rows(started=ts(4))
+            child_rows[1]["payload"]["content"] = "task text"
+            with open(child_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in child_rows)
+            heredoc_path = os.path.join(root, "child-heredoc.jsonl")
+            heredoc_rows = _codex_rows(started=ts(5))
+            heredoc_rows[0]["payload"]["id"] = "child-heredoc"
+            heredoc_rows[1]["payload"]["content"] = "other task"
+            with open(heredoc_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in heredoc_rows)
+            links = build_codex_exec_link_index([("claude", claude_path, "claude"),
+                                                 ("codex", child_path, "codex"),
+                                                 ("codex", heredoc_path, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: ("parent", "wrapper"),
+                                                     "child-heredoc": ("parent", "run-heredoc")})
+            self.assertIn(CHILD, self._run(claude=_claude_events(command="nohup env codex exec -m gpt-5"))._linked_codex_exec_children)
+
+    def test_plain_call_links_at_most_one_promptless_sibling(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(sec):
+                return f"2026-06-01T12:00:{sec:02d}Z"
+            cpath = os.path.join(root, "claude.jsonl")
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _claude_events(end=ts(10)))
+            sources = [("claude", cpath, "claude")]
+            for child in ("child-a", "child-b"):
+                path = os.path.join(root, child + ".jsonl")
+                rows = _codex_rows(started=ts(5))
+                rows[0]["payload"]["id"] = child
+                rows[1]["payload"]["content"] = ""
+                with open(path, "w") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(len(links.children), 1)
+
+    def test_null_or_non_string_rollout_text_is_empty_not_a_scan_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "child.jsonl")
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _claude_events())
+            rows = _codex_rows()
+            rows[1]["payload"]["content"] = [{"type": "input_text", "text": None},
+                                               {"type": "input_text", "text": 42}]
+            with open(xpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            links = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
 
 
 if __name__ == "__main__":
