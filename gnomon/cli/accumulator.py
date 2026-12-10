@@ -745,8 +745,9 @@ class Accumulator:
         A linked worker's ordered facts fold into its parent's ("claude", parent) bucket,
         but in a per-source run they are observed by the Codex partition, whose slice
         drops those buckets. Without this hand-over neither slice would see the work.
-        The worker's tool results and planning signals come along so the parent bucket
-        resolves test outcomes and planning credit exactly as the corpus does."""
+        The worker's tool results come along so the parent bucket resolves test outcomes
+        exactly as the corpus does. Planning signals do not: a worker is a child session
+        and `_record_planning_skill_signal` never credits a child's planning marker."""
         children = set(getattr(self.codex_exec_links, "children", ()) or ())
         for key, facts in worker_partition.session_ordered_tools.items():
             if key[0] == "claude":
@@ -759,15 +760,10 @@ class Accumulator:
             self.ordered_facts_complete = False
         for result_key, is_error in worker_partition._tool_result_is_error.items():
             if result_key[0] == "codex" and result_key[1] in children:
+                # Same rule as observe(): an error result is sticky, so a later success
+                # for a reused tool id never hides it.
                 if self._tool_result_is_error.get(result_key) is not True:
                     self._tool_result_is_error[result_key] = is_error
-        for key in worker_partition.planning_skill_sessions:
-            if key[0] == "codex" and key[1] in children:
-                self.planning_skill_sessions.add(key)
-        for month, keys in worker_partition.month_planning_skill_sessions.items():
-            for key in keys:
-                if key[0] == "codex" and key[1] in children:
-                    self.month_planning_skill_sessions[month].add(key)
 
     def record_routing_link(self, ev, dt):
         """Store one delegated-child routing link for the snapshot join."""
@@ -1629,8 +1625,7 @@ class Accumulator:
         # across the WHOLE corpus (not per-session derive_ordered_behavior).
         _agg = aggregate_ordered(
             self.session_ordered_tools.values(), self._tool_result_is_error,
-            _normalized_planning_session_keys(
-                self.planning_skill_sessions, self.codex_exec_links))
+            self.planning_skill_sessions)
         _eligible = _agg["eligible"]
         _planned = _agg["planned"]
         _evidence = _agg["evidence"]
@@ -2081,9 +2076,7 @@ class Accumulator:
             month_write_sessions=self.month_write_sessions,
             month_session_ordered_tools=month_ordered,
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
-            month_planning_sessions={
-                mk: _normalized_planning_session_keys(keys, self.codex_exec_links)
-                for mk, keys in self.month_planning_skill_sessions.items()},
+            month_planning_sessions=self.month_planning_skill_sessions,
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
             month_api_errors=self.month_api_errors,
@@ -2110,8 +2103,7 @@ class Accumulator:
         _source_ordered = _drop_linked_child_buckets(self.session_ordered_tools, src_name)
         _s_agg = aggregate_ordered(
             _source_ordered.values(), self._tool_result_is_error,
-            _normalized_planning_session_keys(
-                self.planning_skill_sessions, self.codex_exec_links))
+            self.planning_skill_sessions)
         _s_eligible = _s_agg["eligible"]
         _s_test_covered = _s_agg["test_covered"]
         _s_orchestratable = _s_agg["orchestratable"]
@@ -2367,20 +2359,6 @@ def _is_review_call(name, inp, command=""):
     return False
 
 
-def _normalized_planning_session_keys(keys, links=None):
-    """Planning-signal session keys in ordered-fact bucket form.
-
-    A linked codex exec worker's ordered facts fold into its launching Claude session's
-    bucket (the link index only links workers that a Claude Bash call launched), so its
-    planning signal is credited to that `("claude", parent)` bucket, not to the worker."""
-    normalized = set()
-    children = getattr(links, "children", {}) if links is not None else {}
-    for source, sid in keys or ():
-        parent = children.get(sid) if source == "codex" else None
-        normalized.add(("claude", parent[0]) if parent else (source, sid))
-    return normalized
-
-
 def derive_session_ordered_facts(events, tool_result_is_error=None):
     """Rich per-session ordered-planning facts (ordered-planning redesign C2/C3/C6).
 
@@ -2571,6 +2549,11 @@ def derive_ordered_behavior(events):
     }
 
 
+def _fact_group_key(fact):
+    """The bucket an ordered fact is scored in (see the ordered-fact literal)."""
+    return fact.get("_session_group_key", fact.get("_session_key"))
+
+
 def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys=None):
     """C4 — cross-session consume-once plan credit. `sessions` is an iterable
     of per-session ordered-fact lists (values of session_ordered_tools, or a
@@ -2629,9 +2612,9 @@ def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys
     # from a delegated child (PLANNING_SESSION_SCOPE_BY_SOURCE). Eligible change
     # sessions from other sources are disclosed as unmeasured, never counted.
     # Sessions without a key (hand-built facts) are treated as measured.
+    # Every fact in a session list shares its bucket key, so the first one decides.
     def _planning_measured(facts):
-        key = next((f.get("_session_group_key", f.get("_session_key")) for f in facts
-                    if f.get("_session_group_key", f.get("_session_key"))), None)
+        key = next((_fact_group_key(f) for f in facts if _fact_group_key(f)), None)
         return key is None or planning_session_scope(key[0]) == "measured"
 
     planning_eligible = planning_unmeasured = planning_practice = 0
@@ -2643,8 +2626,7 @@ def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys
             continue
         planning_eligible += 1
         if d.get("odd_doc_before_first_write") or any(
-                f.get("_session_group_key", f.get("_session_key")) in planning_session_keys
-                for f in facts):
+                _fact_group_key(f) in planning_session_keys for f in facts):
             planning_practice += 1
     return {"eligible": eligible, "planned": planned, "evidence": evidence,
             "orchestratable": orchestratable, "test_covered": test_covered,

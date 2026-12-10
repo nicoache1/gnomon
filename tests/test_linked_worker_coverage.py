@@ -59,10 +59,12 @@ def _codex_rows():
 
 
 class TestLinkedWorkerCoverage(unittest.TestCase):
-    def _run(self):
+    def _run(self, claude=None, codex=None):
+        claude = _claude_events() if claude is None else claude
+        codex = _codex_rows() if codex is None else codex
         with tempfile.TemporaryDirectory() as root:
             cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
-            for path, rows in ((cpath, _claude_events()), (xpath, _codex_rows())):
+            for path, rows in ((cpath, claude), (xpath, codex)):
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.writelines(json.dumps(row) + "\n" for row in rows)
             return _accumulate([("claude", cpath, "claude"), ("codex", xpath, "codex")],
@@ -91,6 +93,22 @@ class TestLinkedWorkerCoverage(unittest.TestCase):
                               month["test_covered_change_sessions"],
                               month["review_covered_change_sessions"],
                               month["planning_skill_sessions"]), expected, source)
+
+    def test_worker_planning_skill_read_does_not_credit_the_parent(self):
+        # Planning practice counts only markers from the root session; a linked worker
+        # is a child session, so its SKILL.md read is a skill use, not parent planning.
+        claude = [e for e in _claude_events()
+                  if "plan-1" not in json.dumps(e.get("message", {}).get("content", ""))]
+        codex = _codex_rows()
+        codex.insert(3, {"type": "response_item", "timestamp": "2026-06-01T12:00:05Z",
+                         "payload": {"type": "function_call", "name": "exec_command",
+                                     "call_id": "plan-read", "arguments": json.dumps(
+                                         {"cmd": "cat ~/.codex/skills/writing-plans/SKILL.md"})}})
+        stats, narrative = self._run(claude, codex)
+        for behavior in (stats["behavior"],
+                         narrative["_per_source_stats"]["claude"]["behavior"]):
+            self.assertEqual((behavior["planning_skill_sessions"],
+                              behavior["planning_skill_eligible_sessions"]), (0, 1))
 
 
 if __name__ == "__main__":
