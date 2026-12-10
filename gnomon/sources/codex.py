@@ -333,6 +333,12 @@ def _completion_belongs(completion, wrapper_index, pair_until, turn_id, wrapper_
 _SHELL_NAMES = frozenset(("bash", "sh", "zsh", "dash", "fish", "ksh"))
 
 
+def _shell_name(program):
+    """Program name without directory or `.exe`, for POSIX and Windows-style paths."""
+    name = re.split(r"[\\/]", program)[-1].lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
 def _codex_completion_command(command):
     """The command line a CommandExecution ran, in the shape the nested exec call carries.
 
@@ -344,7 +350,7 @@ def _codex_completion_command(command):
     if isinstance(command, list):
         parts = [str(part) for part in command]
         if (len(parts) >= 3 and parts[-2] in ("-c", "-lc")
-                and os.path.basename(parts[-3]) in _SHELL_NAMES):
+                and _shell_name(parts[-3]) in _SHELL_NAMES):
             return parts[-1]
         return " ".join(parts)
     return command

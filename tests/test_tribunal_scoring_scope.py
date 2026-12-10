@@ -136,8 +136,9 @@ class TestLinkedWorkerRoutingPerSource(unittest.TestCase):
         self.assertEqual(stats["behavior"]["linked_model_routing_state"], "measured")
         self.assertEqual(by_source["claude"]["behavior"]["linked_model_routing_state"],
                          "measured")
-        self.assertNotEqual(by_source["codex"]["behavior"]["linked_model_routing_state"],
-                            "unmeasured")
+        # The linked worker belongs to its Claude parent, so Codex has no pair left to judge.
+        self.assertEqual(by_source["codex"]["behavior"]["linked_model_routing_state"],
+                         "measured")
 
 
 
@@ -147,6 +148,8 @@ class TestCodexParsingEdges(unittest.TestCase):
         self.assertEqual(_codex_completion_command(["/bin/zsh", "-lc", "pytest"]), "pytest")
         self.assertEqual(_codex_completion_command(["python3", "-c", "pytest"]),
                          "python3 -c pytest")
+        self.assertEqual(_codex_completion_command(["C:\\Git\\bin\\bash.exe", "-c", "pytest"]),
+                         "pytest")
 
     def test_link_timestamps_are_comparable_or_absent(self):
         from gnomon.sources.codex_exec_links import _timestamp
