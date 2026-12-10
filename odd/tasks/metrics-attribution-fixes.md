@@ -21,6 +21,7 @@ Out of scope (class B, Phase 2): ODD/spec-doc plan detection, unlinked codex_exe
 
 - T1 S5 Codex test outcome resolution. Route: delegated (Luna) + parent fix. Status: done (branch dhaka/e39h6-01-codex-test-outcomes; commits cdeb5c7 reviewed+acked, 1414ed1 advisories assessed medium/under_budget, pending boundary).
 - T1b S5 review advisories on main..HEAD (lineage review-4d7662151849da2e, approved+acked): R3-001 bound pairing to completions before the wrapper's own output row (cross-wrapper steal when a completion is killed); R2-001 remove dead trailing emission / fix misleading comment; R3-003 tests for ordering guard, turn scoping, bool exit_code. Route: inline on branch 01 after T2 lands, then rebase 02. Status: pending.
+- T2b S6 advisories from RDD on 2b7a785 (lineage review-cec10af88000633c, approved+acked): R3-001 test for linked child with replayed later session_meta; R3-002 `timeout -s KILL 30` / `--kill-after` option forms; R3-003 `cd -P dir`, `cd -`, `cd --`; R4-001 count pre-scan file failures instead of dropping silently. Route: inline, batched with T1b. Status: pending.
 - T2 S6 codex_exec worker attribution. Route: delegated (Luna). Status: done (v2, L10). Depends T1 (same file).
 - T3 S7 Codex adapter misreads (send_message, fork replay, template literals). Route: delegated. Status: pending. Depends T2.
 - T4 S8 read-only shell -> explore. Route: delegated. Status: pending. Independent of T1-T3.
