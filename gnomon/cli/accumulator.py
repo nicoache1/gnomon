@@ -2037,7 +2037,11 @@ class Accumulator:
             month_grounded_sessions=self.month_grounded_sessions,
             month_write_sessions=self.month_write_sessions,
             month_session_ordered_tools=self.month_session_ordered_tools,
-            month_session_gated_review_skills=self.month_session_gated_review_skills,
+            # Whole-session facts decide "changed code": a session that writes code in one
+            # month and reviews in the next still changed code.
+            month_review_skills_without_code_change={
+                mk: review_skills_without_code_change(uses, self.session_ordered_tools)
+                for mk, uses in self.month_session_gated_review_skills.items()},
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,

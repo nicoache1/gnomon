@@ -57,6 +57,15 @@ class TestReviewSkillsCodeGate(unittest.TestCase):
         march = next(m for m in block["monthly"] if m["month"] == "2026-03")
         self.assertEqual(march["behavior"][KEY], 1)
 
+    def test_session_crossing_a_month_keeps_its_code_change(self):
+        rows = _claude_turn("long", "2026-03-31T12:00:00.000Z", tool="Edit",
+                            file_path="/Users/demo/proj/a.py", new_string="x")
+        rows += _skill_turn("long", "2026-04-01T12:00:00.000Z", "review-readability")
+        stats = _run_claude_transcript(self, rows)
+        block = paxel.build_summary(stats)["scoring_inputs_by_source"]["claude"]
+        april = next(m for m in block["monthly"] if m["month"] == "2026-04")
+        self.assertEqual(april["behavior"][KEY], 0)
+
     def test_aq_verification_subtracts_the_gated_uses(self):
         stats = _sample_stats()
         stats["stack"]["skills_all"] = [("review-performance", 40), ("code-review", 30)]
