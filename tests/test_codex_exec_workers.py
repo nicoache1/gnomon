@@ -488,6 +488,15 @@ class TestCodexExecWorkers(unittest.TestCase):
                 root, 'codex exec -C /repo "fix the bug for users while testing"', "forward")
         self.assertEqual(len(links.children), 1)
 
+    def test_loops_behind_control_words_or_inline_shells_stay_unbounded(self):
+        from gnomon.sources.codex_exec_links import _launch_capacity
+        for command in ("if true; then for i in 1 2; do codex exec -C /repo x; done; fi",
+                        "(for i in 1 2; do codex exec -C /repo x; done)",
+                        "bash -c 'for i in 1 2; do codex exec -C /repo x; done'"):
+            with self.subTest(command):
+                self.assertEqual(_launch_capacity(command), float("inf"))
+        self.assertEqual(_launch_capacity('codex exec -C /repo "loop for users"'), 1)
+
     def test_competing_children_link_the_same_way_in_any_file_order(self):
         winners = set()
         for order in ("forward", "reversed"):

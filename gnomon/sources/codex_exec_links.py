@@ -173,10 +173,28 @@ def _launch_capacity(text):
     """How many codex exec children one call may own: one per literal launch, unbounded
     when a shell loop repeats it."""
     segments = list(_commands(text))
-    # A loop keyword counts only as a command word, never inside a quoted prompt.
-    if any(part and part[0] in {"for", "while", "until"} for part in segments):
+    if any(_starts_loop(part) for part in segments):
         return float("inf")
     return max(1, sum(1 for part in segments if _codex_invocation(part)))
+
+
+def _starts_loop(tokens):
+    """Whether a shell command starts a loop. A loop keyword counts only as a command
+    word (after control words, a subshell or a brace, or inside `sh -c`), never inside
+    a quoted prompt."""
+    words = list(tokens)
+    while words and words[0] in {"then", "do", "else", "!", "{", "("}:
+        words = words[1:]
+    if words and words[0].startswith(("(", "{")):
+        words = [words[0].lstrip("({"), *words[1:]]
+    if not words:
+        return False
+    if words[0] in {"for", "while", "until"}:
+        return True
+    if os.path.basename(words[0]) in {"bash", "sh", "zsh"} and "-c" in words[1:-1]:
+        script = words[words.index("-c", 1) + 1]
+        return any(_starts_loop(part) for part in _commands(script))
+    return False
 
 
 def _heredoc_scripts(command, cwd):

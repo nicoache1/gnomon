@@ -2293,9 +2293,17 @@ def _normalized_ordered_target(event):
     return os.path.normpath(target)
 
 
-# Subagent types that review work: whole hyphen/colon-delimited words, so a name that merely
-# contains the letters (a "previewer") does not count.
-_REVIEW_AGENT_RX = re.compile(r"(?<![a-z])(?:review(?:er)?|verif\w*|refuter|judge)(?![a-z])", re.I)
+# Subagent types that review work: a name word (split on punctuation and camelCase) that
+# starts with one of these stems, so "pr-reviews" and "codeReviewer" count while a word
+# that only contains the letters ("previewer") does not.
+_REVIEW_AGENT_STEMS = ("review", "verif", "refut", "judge")
+
+
+def _is_review_agent(subagent_type):
+    words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", str(subagent_type or ""))
+    return any(word.lower().startswith(_REVIEW_AGENT_STEMS) for word in words)
+
+
 # Review lifecycle commands that record a completed review (status/assess/mode do not).
 _REVIEW_COMMAND_PREFIXES = (
     ("gentle-ai", "review", "start"),
@@ -2313,7 +2321,7 @@ def _is_review_call(name, inp, command=""):
     if name == "Skill":
         return _is_review_skill_name(inp.get("skill"))
     if name in {"Agent", "Task"}:
-        return bool(_REVIEW_AGENT_RX.search(str(inp.get("subagent_type") or "")))
+        return _is_review_agent(inp.get("subagent_type"))
     if name != "Bash":
         return False
     command = command or str(inp.get("command") or "")

@@ -550,8 +550,9 @@ class TestPlanningSkillSessions(unittest.TestCase):
         self.assertEqual(month["behavior"]["planning_skill_sessions"], 0)
 
     def test_plan_mode_without_a_change_session_is_not_planning_practice(self):
-        """Claude Code plan mode (ExitPlanMode) and Cursor's create_plan (EnterPlanMode)
-        must reach the qualified numerator in every slice, not just the legacy union."""
+        """S10: plan mode (ExitPlanMode, Cursor's create_plan as EnterPlanMode) is still
+        observed as a plan session, but without an eligible code-change session it is not
+        planning practice in any slice (window, source or month)."""
         acc = Accumulator()
         acc.begin_file("claude", "plans.jsonl")
         # Mid-month timestamps on purpose: parse_ts localizes, so a 2026-01-01T0X:00Z

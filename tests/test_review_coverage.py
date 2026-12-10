@@ -125,6 +125,9 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertTrue(_is_review_call("Agent", {"subagent_type": "jd-judge-a"}))
         self.assertTrue(_is_review_call("Agent", {"subagent_type": "tribunal:tribunal-refuter"}))
         self.assertFalse(_is_review_call("Agent", {"subagent_type": "ui-previewer"}))
+        for name in ("pr-reviews", "code-reviewing", "codeReviewer", "judges"):
+            with self.subTest(name):
+                self.assertTrue(_is_review_call("Agent", {"subagent_type": name}))
 
 
 if __name__ == "__main__":
