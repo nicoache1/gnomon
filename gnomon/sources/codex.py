@@ -267,6 +267,22 @@ def _codex_call_is_unconditional(code, position):
     )
 
 
+_YIELDED_SESSION_RX = re.compile(r'"session_id"\s*:\s*(\d+)')
+
+
+def _completion_belongs(completion, wrapper_index, pair_until, turn_id, wrapper_id,
+                        yielded_by):
+    """Whether a CommandExecution completion can belong to the exec wrapper at
+    `wrapper_index`: logged while the wrapper ran (same turn, before its output row) and
+    not a process another wrapper left running, or logged later for a process THIS
+    wrapper reported as still running."""
+    owner = yielded_by.get(completion["process_id"])
+    if owner is not None:
+        return owner == wrapper_id and completion["index"] > wrapper_index
+    return (wrapper_index < completion["index"] < pair_until
+            and completion["turn_id"] == turn_id)
+
+
 def _codex_completion_command(command):
     """The command line a CommandExecution ran, in the shape the nested exec call carries.
 
@@ -425,8 +441,22 @@ def _codex_events(fp, codex_exec_links=None):
                     "index": index, "turn_id": payload.get("turn_id"),
                     "command": _codex_completion_command(item.get("command")),
                     "exit_code": item.get("exit_code"),
+                    "process_id": str(item.get("process_id")) if item.get("process_id") else None,
                     "used": False,
                 })
+    # A command still running when its exec wrapper reports (Codex's yield limit) is left
+    # in the background: the wrapper output carries `"session_id": N` and the command's
+    # completion arrives later with `process_id` N. Map each such process to its wrapper.
+    yielded_by = {}
+    for index, ev in enumerate(rows):
+        payload = ev.get("payload") or {}
+        if (ev.get("type") == "response_item"
+                and payload.get("type") == "custom_tool_call_output"):
+            out = payload.get("output")
+            text = out if isinstance(out, str) else " ".join(
+                str(part.get("text") or "") for part in out or [] if isinstance(part, dict))
+            for process_id in _YIELDED_SESSION_RX.findall(text):
+                yielded_by.setdefault(process_id, payload.get("call_id"))
     exec_results = {}
     for index, ev in enumerate(rows):
         payload = ev.get("payload") or {}
@@ -437,18 +467,31 @@ def _codex_events(fp, codex_exec_links=None):
         shell_calls = [(name, inp) for name, inp in nested if name == "Bash"]
         if not shell_calls:
             continue
+        wrapper_id = payload.get("call_id")
+        output_index, output = next(
+            ((offset, (row.get("payload") or {}).get("output"))
+             for offset, row in enumerate(rows[index + 1:], start=index + 1)
+             if row.get("type") == "response_item"
+             and (row.get("payload") or {}).get("type") == "custom_tool_call_output"
+             and (row.get("payload") or {}).get("call_id") == wrapper_id), (None, None))
+        # A nested command finishes before its wrapper reports, so only completions between
+        # the wrapper and its own output row can belong to it. Without this bound a call
+        # whose completion is missing (killed, timed out) would take the completion of the
+        # same command in a LATER wrapper of the turn.
+        pair_until = output_index if output_index is not None else len(rows)
         matched_indices = []
         unmatched_calls = 0
         for name, inp in shell_calls:
             command = inp.get("command")
             # Greedy, in rollout order: the first unused completion of the same command in
-            # the same turn after this wrapper. A completion without an integer exit code
+            # the same turn between this wrapper and its output. A completion without an integer exit code
             # (killed, timed out, still running) carries no outcome, so it never pairs and
             # the call stays unresolved rather than being read as a failure.
             match = next((completion for completion in command_completions
                           if not completion["used"]
-                          and completion["index"] > index
-                          and completion["turn_id"] == exec_turns.get(index)
+                          and _completion_belongs(completion, index, pair_until,
+                                                  exec_turns.get(index), wrapper_id,
+                                                  yielded_by)
                           and completion["command"] == command
                           and isinstance(completion["exit_code"], int)
                           and not isinstance(completion["exit_code"], bool)), None)
@@ -457,13 +500,6 @@ def _codex_events(fp, codex_exec_links=None):
                 matched_indices.append((match["index"], match["exit_code"] != 0))
             else:
                 unmatched_calls += 1
-        wrapper_id = payload.get("call_id")
-        output_index, output = next(
-            ((offset, (row.get("payload") or {}).get("output"))
-             for offset, row in enumerate(rows[index + 1:], start=index + 1)
-             if row.get("type") == "response_item"
-             and (row.get("payload") or {}).get("type") == "custom_tool_call_output"
-             and (row.get("payload") or {}).get("call_id") == wrapper_id), (None, None))
         # The wrapper's first output line is "Script completed" / "Script failed", followed
         # by timing and the script's output, so match the prefix rather than the whole text.
         failed_wrapper = (isinstance(output, str) and output.startswith("Script failed") or
@@ -478,10 +514,9 @@ def _codex_events(fp, codex_exec_links=None):
         # stays unresolved -- the fail-closed behaviour from before this change.
         # The main loop yields a row's results BEFORE processing that row, so the result is
         # anchored strictly after the wrapper's own tool_use: at the last paired completion,
-        # else at the wrapper's output row, else right after the wrapper (index + 1, which is
-        # len(rows) when the wrapper is the last row -- the trailing emission covers that).
-        result_index = max((i for i, _ in matched_indices),
-                           default=output_index if output_index is not None else index + 1)
+        # else at the wrapper's output row. One of the two always exists when a result is
+        # emitted (a failed wrapper has an output row; a success needs a paired completion).
+        result_index = max((i for i, _ in matched_indices), default=output_index)
         if failed_wrapper or any(is_error for _, is_error in matched_indices):
             exec_results.setdefault(result_index, []).append((wrapper_id, True))
         elif matched_indices and not unmatched_calls:
@@ -769,12 +804,6 @@ def _codex_events(fp, codex_exec_links=None):
             yield {**base, "type": "user", "timestamp": ts,
                    "message": {"role": "user",
                                "content": [tool_result]}}
-
-    for tool_use_id, is_error in exec_results.get(len(rows), []):
-        yield {**base, "type": "user", "timestamp": None,
-               "message": {"role": "user", "content": [{
-                   "type": "tool_result", "tool_use_id": tool_use_id,
-                   "is_error": is_error}]}}
 
     # Close out final model delta, then emit one synthetic usage event per
     # (model, month) so mixed-model sessions split correctly in model mix AND

@@ -11,11 +11,11 @@ PATCH = ("*** Begin Patch\n*** Update File: a.py\n@@\n-old\n+new\n"
          "*** Update File: b.py\n@@\n-old\n+new\n*** End Patch")
 
 
-def _completion(command, exit_code):
+def _completion(command, exit_code, turn_id="turn-1", process_id=None):
     return {"type": "event_msg", "timestamp": TS,
-            "payload": {"type": "item_completed", "turn_id": "turn-1",
+            "payload": {"type": "item_completed", "turn_id": turn_id,
                         "item": {"type": "CommandExecution", "command": command,
-                                 "exit_code": exit_code}}}
+                                 "exit_code": exit_code, "process_id": process_id}}}
 
 
 def _rollout(script, wrapper_output, completions=(), function_output=False):
@@ -37,13 +37,15 @@ def _rollout(script, wrapper_output, completions=(), function_output=False):
                   "payload": {"type": "function_call_output", "call_id": "function-call",
                               "output": {"success": True}}}]
     else:
+        # Real rollouts log each nested command's completion while the script runs, i.e.
+        # between the wrapper's tool call and its output row.
         rows += [{"type": "response_item", "timestamp": TS,
                   "payload": {"type": "custom_tool_call", "name": "exec",
-                              "call_id": "exec-wrapper", "input": script}},
-                 {"type": "response_item", "timestamp": TS,
+                              "call_id": "exec-wrapper", "input": script}}]
+        rows += list(completions)
+        rows += [{"type": "response_item", "timestamp": TS,
                   "payload": {"type": "custom_tool_call_output", "call_id": "exec-wrapper",
                               "output": [{"type": "input_text", "text": wrapper_output}]}}]
-        rows += list(completions)
     return rows
 
 
@@ -135,6 +137,54 @@ class TestCodexTestOutcomes(unittest.TestCase):
                                              [_completion(["/bin/zsh", "-lc", "pytest"], None)]))
         self.assertEqual(covered, 0)
         self.assertEqual(self._wrapper_results(events), [])
+
+    def _two_wrappers(self, first_completion):
+        """Two exec wrappers in one turn, each running pytest; the second one passes."""
+        rows = _rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
+                        [first_completion] if first_completion else [])
+        rows += [{"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call", "name": "exec",
+                              "call_id": "exec-wrapper-2", "input": self.PYTEST}},
+                 _completion(["/bin/zsh", "-lc", "pytest"], 0),
+                 {"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call_output", "call_id": "exec-wrapper-2",
+                              "output": [{"type": "input_text", "text": "Script completed"}]}}]
+        return rows
+
+    def test_missing_completion_never_takes_a_later_wrappers_completion(self):
+        events, _ = self._run(self._two_wrappers(first_completion=None))
+        self.assertEqual(self._wrapper_results(events), [])   # first stays unresolved
+        events, _ = self._run(self._two_wrappers(
+            first_completion=_completion(["/bin/zsh", "-lc", "pytest"], None)))
+        self.assertEqual(self._wrapper_results(events), [])
+
+    def test_completion_before_the_wrapper_or_in_another_turn_never_pairs(self):
+        rows = _rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds")
+        rows.insert(2, _completion(["/bin/zsh", "-lc", "pytest"], 0))       # before wrapper
+        events, covered = self._run(rows)
+        self.assertEqual((self._wrapper_results(events), covered), ([], 0))
+        rows = _rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
+                        [_completion(["/bin/zsh", "-lc", "pytest"], 0, turn_id="turn-2")])
+        events, covered = self._run(rows)
+        self.assertEqual((self._wrapper_results(events), covered), ([], 0))
+
+    def test_long_running_test_left_in_background_pairs_by_process_id(self):
+        # Codex reports the wrapper before a long test finishes; the wrapper output names
+        # the background process and its completion arrives after the output row.
+        yielded = ('Script completed\nWall time 5.0 seconds\nOutput:\n'
+                   '{"chunk_id":"a1","session_id":94009,"output":"RUN"}')
+        late = _completion(["/bin/zsh", "-lc", "pytest"], 0, turn_id="turn-2", process_id=94009)
+        events, covered = self._run(_rollout(self.PYTEST, yielded) + [late])
+        self.assertEqual((self._wrapper_results(events), covered), ([False], 1))
+        # A late completion of a process the wrapper did NOT report stays unpaired.
+        other = _completion(["/bin/zsh", "-lc", "pytest"], 0, process_id=11111)
+        events, covered = self._run(_rollout(self.PYTEST, yielded) + [other])
+        self.assertEqual((self._wrapper_results(events), covered), ([], 0))
+
+    def test_boolean_exit_code_never_pairs(self):
+        events, covered = self._run(_rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
+                                             [_completion(["/bin/zsh", "-lc", "pytest"], False)]))
+        self.assertEqual((self._wrapper_results(events), covered), ([], 0))
 
     def test_function_call_output_success_still_covers_change_session(self):
         _, covered = self._run(_rollout(None, None, function_output=True))
