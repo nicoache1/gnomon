@@ -42,6 +42,7 @@ from gnomon.scoring.profiles import stats_from_scoring_block
 from gnomon.scoring.versioning import (
     IncompatibleScoreContract, SCORE_CONTRACT_ID, SCORING_INPUTS_VERSION,
     SKILL_DEDUP_INPUTS_VERSION, TOP_LEVEL_ACTIONS_INPUTS_VERSION,
+    MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
 )
 
 # Sentinel for "this payload has no `context.window_months` key at all", which is a
@@ -890,13 +891,20 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         `_require_comparable_actions_per_prompt` and
         tests/test_top_level_actions_per_prompt.py. The two floors stay separate constants
         because a caller enumerating an archive needs to know WHICH one it hit."""
-        for version in range(TOP_LEVEL_ACTIONS_INPUTS_VERSION, SCORING_INPUTS_VERSION + 1):
+        for version in range(MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
+                             SCORING_INPUTS_VERSION + 1):
             with self.subTest(scoring_inputs_version=version):
                 payload = self._payload(version)
                 block = payload["scoring_inputs_by_source"]["claude"]["window"]
                 result = replay(payload)
                 self.assertEqual(result["aq_exactness"], AQ_EXACT)
                 self.assertEqual(result["aq"], compute_aq(stats_from_scoring_block(block)))
+
+    def test_v19_payload_is_refused_without_v20_monthly_categories(self):
+        payload = self._payload(19)
+        with self.assertRaises(IncompatibleScoringInputs) as caught:
+            replay(payload)
+        self.assertIn("monthly", str(caught.exception).lower())
 
 
 class WiderWindowPayloadIsNotLaunderedIntoTheLiveContract(unittest.TestCase):

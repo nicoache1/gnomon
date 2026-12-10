@@ -627,11 +627,11 @@ class TestSteeringIsUnmeasuredWhereSidechainCannotBeLabelled(unittest.TestCase):
 
 
 class TestScoreContractMovesWithTheNumeratorChange(unittest.TestCase):
-    def test_contract_is_nineteen(self):
-        self.assertEqual(SCORE_CONTRACT_ID, "19:19:19")
-        self.assertEqual(SCORING_INPUTS_VERSION, 19)
-        self.assertEqual(AQ_VERSION, 19)
-        self.assertEqual(GSTACK_VERSION, 19)
+    def test_contract_is_twenty(self):
+        self.assertEqual(SCORE_CONTRACT_ID, "20:20:20")
+        self.assertEqual(SCORING_INPUTS_VERSION, 20)
+        self.assertEqual(AQ_VERSION, 20)
+        self.assertEqual(GSTACK_VERSION, 20)
 
     def test_the_new_contract_has_its_own_fingerprint_entry(self):
         self.assertIn(SCORE_CONTRACT_ID, CALIBRATION_FINGERPRINTS)
@@ -713,7 +713,8 @@ class TestScoreContractMovesWithTheNumeratorChange(unittest.TestCase):
                 self.assertIsInstance(caught.exception, ReplayError)
                 self.assertIsInstance(caught.exception, IncompatibleScoreContract)
 
-        # v12 onwards stays replayable: the gate narrowed, it did not close.
+        # v12-v19 pass the actions-per-prompt basis but lack v20's monthly category and
+        # linked-worker inputs, so the newer replay boundary rejects them.
         for version in range(TOP_LEVEL_ACTIONS_INPUTS_VERSION,
                              SCORING_INPUTS_VERSION + 1):
             with self.subTest(version=version, expect="past the gate"):
@@ -721,7 +722,10 @@ class TestScoreContractMovesWithTheNumeratorChange(unittest.TestCase):
                     replay(_payload(version))
                 self.assertNotIsInstance(
                     caught.exception, IncompatibleActionsPerPromptBasis)
-                self.assertIn("scoring_inputs_by_source", str(caught.exception))
+                if version < SCORING_INPUTS_VERSION:
+                    self.assertIn("monthly", str(caught.exception).lower())
+                else:
+                    self.assertIn("scoring_inputs_by_source", str(caught.exception))
 
     def test_the_pre_dedup_refusal_still_names_the_dedup(self):
         """The v8 boundary keeps its own message. A v5 payload is inadmissible for BOTH

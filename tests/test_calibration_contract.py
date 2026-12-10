@@ -207,7 +207,26 @@ class TestV19CalibrationGovernanceContract(unittest.TestCase):
     def test_nineteen_is_not_a_zero_calibration_delta_contract(self):
         self.assertNotIn(self.CONTRACT_ID, ZERO_CALIBRATION_DELTA_CONTRACT_IDS)
 
-    def test_nineteen_is_the_current_contract(self):
+
+class TestV20CalibrationGovernanceContract(unittest.TestCase):
+    CONTRACT_ID = "20:20:20"
+    EXPECTED_FINGERPRINT = "8359e20e5f0fce17"
+
+    def test_twenty_is_registered(self):
+        self.assertIn(self.CONTRACT_ID, CALIBRATION_FINGERPRINTS)
+
+    def test_twenty_fingerprint_is_pinned(self):
+        self.assertEqual(
+            CALIBRATION_FINGERPRINTS[self.CONTRACT_ID], self.EXPECTED_FINGERPRINT)
+
+    def test_twenty_digest_is_registered(self):
+        fingerprint = CALIBRATION_FINGERPRINTS[self.CONTRACT_ID]
+        self.assertEqual(fingerprint, CALIBRATION_FINGERPRINTS["19:19:19"])
+
+    def test_twenty_is_a_zero_calibration_delta_contract(self):
+        self.assertIn(self.CONTRACT_ID, ZERO_CALIBRATION_DELTA_CONTRACT_IDS)
+
+    def test_twenty_is_the_current_contract(self):
         self.assertEqual(SCORE_CONTRACT_ID, self.CONTRACT_ID)
 
 

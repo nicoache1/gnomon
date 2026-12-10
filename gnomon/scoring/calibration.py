@@ -171,14 +171,22 @@ CALIBRATION_FINGERPRINTS = {
     # remain unchanged, but the governed calibration surface is genuinely new and therefore
     # gets a unique fingerprint rather than a documented zero-delta duplicate.
     "19:19:19": "8359e20e5f0fce17",
+    # v20 (Codex test-outcome pairing; linked codex_exec worker attribution and dispatch;
+    # send_message dispatches; template-literal parsing; read-only Bash explore with monthly
+    # category accounting; Fable routing tier): real score deltas for corpora with those
+    # shapes, but no registered CALIBRATION_CONSTANT_NAMES value changed. `_MODEL_TIERS` is
+    # intentionally not a registered calibration constant; registering it is a separate
+    # calibration-governance decision. The digest therefore equals v19's, following v18.
+    "20:20:20": "8359e20e5f0fce17",
 }
 
 # Contract IDs whose fingerprint is a DOCUMENTED, deliberate duplicate of the contract
 # they immediately followed: the bump was score-affecting through a derivation/taxonomy
 # change (H10 active_hours union, WU4 ORCHESTRATION_TOOLS gate, v18's PowerShell shell
-# taxonomy), not a registered CALIBRATION_CONSTANT_NAMES value, so no constant moved and the
-# digest is legitimately unchanged. test_calibration_contract.py's injectivity guard excludes
-# exactly these IDs; any OTHER duplicate fingerprint remains the accidental-drift failure
-# mode it exists to catch.
+# taxonomy, v20's attribution/classification corrections and routing-tier addition), not a
+# registered CALIBRATION_CONSTANT_NAMES value, so no constant moved and the digest is
+# legitimately unchanged. `_MODEL_TIERS` remains unregistered. test_calibration_contract.py's
+# injectivity guard excludes exactly these IDs; any OTHER duplicate fingerprint remains the
+# accidental-drift failure mode it exists to catch.
 ZERO_CALIBRATION_DELTA_CONTRACT_IDS = frozenset(
-    {"14:14:14", "15:15:15", "16:16:16", "18:18:18"})
+    {"14:14:14", "15:15:15", "16:16:16", "18:18:18", "20:20:20"})

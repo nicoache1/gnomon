@@ -143,6 +143,7 @@ from gnomon.scoring.profiles import model_usage_from_models, stats_from_scoring_
 from gnomon.scoring.versioning import (
     IncompatibleScoreContract, SCORE_CONTRACT_ID, SCORING_INPUTS_VERSION,
     SKILL_DEDUP_INPUTS_VERSION, TOP_LEVEL_ACTIONS_INPUTS_VERSION,
+    MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
 )
 
 # "the payload has no context.window_months key at all", which must stay distinguishable
@@ -336,6 +337,16 @@ def _require_comparable_actions_per_prompt(payload):
             f"re-derive the ratio from (volume.sidechain_tool_calls arrived with v12), so "
             f"this is not repairable downstream. The formula can be replayed on old inputs; "
             f"a changed RATIO BASIS cannot")
+
+    if version < MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION:
+        raise IncompatibleScoringInputs(
+            f"payload scoring_inputs_version {version} predates the monthly category and "
+            f"linked Codex worker inputs "
+            f"(v{MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION}), so replay "
+            f"cannot reconstruct the v20 per-month planning ratio or linked-worker "
+            f"delegation counters. Re-scoring it would stamp the live "
+            f"{SCORE_CONTRACT_ID!r} contract on v19-era inputs; the missing input breakdown "
+            f"cannot be inferred downstream")
 
 
 def _require_comparable_scoring_window(payload):
