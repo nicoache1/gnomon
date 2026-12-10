@@ -6,7 +6,9 @@ import os
 import tempfile
 import unittest
 
+from gnomon.cli.accumulator import Accumulator
 from gnomon.cli.local import _accumulate, _source_session_ids
+from gnomon.sources.codex import _codex_events
 from gnomon.sources.codex_exec_links import build_codex_exec_link_index
 
 
@@ -50,6 +52,15 @@ class TestOrphanCodexExecWorkers(unittest.TestCase):
         self.assertEqual(links.orphans, frozenset({"worker"}))
         self.assertEqual(dict(links.children), {})
 
+    def test_injected_context_message_does_not_hide_an_orphan(self):
+        rows = _rollout("worker", ["machine prompt"])
+        rows.insert(1, {"type": "response_item", "timestamp": rows[0]["timestamp"],
+                        "payload": {"type": "message", "role": "user",
+                                    "content": "<environment_context>cwd</environment_context>"}})
+        with tempfile.TemporaryDirectory() as root:
+            links = build_codex_exec_link_index(_write(root, {"worker": rows}))
+        self.assertEqual(links.orphans, frozenset({"worker"}))
+
     def test_orphans_leave_session_denominators_but_keep_volume(self):
         with tempfile.TemporaryDirectory() as root:
             sources = _write(root, {
@@ -64,6 +75,26 @@ class TestOrphanCodexExecWorkers(unittest.TestCase):
         self.assertEqual(stats["behavior"]["eligible_change_sessions"], 1)
         # Both rollouts' tool calls still count: 2 per prompt, 3 prompts.
         self.assertEqual(stats["volume"]["tool_calls_total"], 6)
+        month = stats["_scoring_monthly_full"][0]["stats_full"]
+        self.assertEqual(month["volume"]["total_sessions"], 1)
+        self.assertEqual(month["behavior"]["eligible_change_sessions"], 1)
+
+    def test_orphans_leave_the_source_slice_session_count(self):
+        with tempfile.TemporaryDirectory() as root:
+            sources = _write(root, {
+                "worker": _rollout("worker", ["machine prompt"]),
+                "chat": _rollout("chat", ["first ask", "follow-up"]),
+            })
+            links = build_codex_exec_link_index(sources)
+            acc = Accumulator(codex_exec_links=links, partition_source="codex")
+            for src, path, _fmt in sources:
+                acc.begin_file(src, path)
+                for event in _codex_events(path, links):
+                    acc.observe(event, None, None)
+                acc.end_file()
+        source = acc.to_source_stats("codex", None, None)
+        self.assertEqual(source["volume"]["total_sessions"], 1)
+        self.assertEqual(source["behavior"]["eligible_change_sessions"], 1)
 
 
 if __name__ == "__main__":
