@@ -276,9 +276,13 @@ def _completion_belongs(completion, wrapper_index, pair_until, turn_id, wrapper_
     `wrapper_index`: logged while the wrapper ran (same turn, before its output row) and
     not a process another wrapper left running, or logged later for a process THIS
     wrapper reported as still running."""
-    owner = yielded_by.get(completion["process_id"])
-    if owner is not None:
-        return owner == wrapper_id and completion["index"] > wrapper_index
+    reports = yielded_by.get(completion["process_id"])
+    if reports:
+        # The owner is the wrapper that most recently reported this process before the
+        # completion (process ids can be reused within a long rollout).
+        earlier = [(at, call_id) for at, call_id in reports if at < completion["index"]]
+        if earlier:
+            return max(earlier)[1] == wrapper_id and completion["index"] > wrapper_index
     return (wrapper_index < completion["index"] < pair_until
             and completion["turn_id"] == turn_id)
 
@@ -456,7 +460,7 @@ def _codex_events(fp, codex_exec_links=None):
             text = out if isinstance(out, str) else " ".join(
                 str(part.get("text") or "") for part in out or [] if isinstance(part, dict))
             for process_id in _YIELDED_SESSION_RX.findall(text):
-                yielded_by.setdefault(process_id, payload.get("call_id"))
+                yielded_by.setdefault(process_id, []).append((index, payload.get("call_id")))
     exec_results = {}
     for index, ev in enumerate(rows):
         payload = ev.get("payload") or {}

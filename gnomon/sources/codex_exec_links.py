@@ -85,8 +85,14 @@ def _codex_cwd(command, session_cwd):
         return None
     for segment in segments:
         if segment[0] == "cd":
-            base = _resolve_dir(segment[1] if len(segment) > 1 else os.path.expanduser("~"),
-                                base) or None
+            args = segment[1:]
+            while args and args[0] in ("-P", "-L", "-e", "-@"):
+                args = args[1:]
+            if args and args[0] == "--":
+                args = args[1:]
+            if args and args[0] == "-":      # previous directory: not in the transcript
+                return None
+            base = _resolve_dir(args[0] if args else os.path.expanduser("~"), base) or None
             if base is None:
                 return None
             continue
@@ -261,8 +267,12 @@ def _strip_launch_prefix(tokens):
         if _ASSIGNMENT_RX.fullmatch(token) or token in ("nohup", "exec", "time", "command",
                                                          "env"):
             i += 1
-        elif token == "timeout" and i + 1 < len(tokens):
-            i += 2
+        elif token == "timeout":
+            # timeout [-s SIG | -k DUR | --opt[=v] | -v ...] DURATION
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                i += 2 if tokens[i] in ("-s", "-k", "--signal", "--kill-after") else 1
+            i += 1
         else:
             break
     return tokens[i:]

@@ -187,6 +187,32 @@ class TestCodexExecWorkers(unittest.TestCase):
                         codex=_codex_rows(cwd="/work/wt"))
         self.assertIn(CHILD, acc._linked_codex_exec_children)
 
+    def test_launch_directory_handles_timeout_and_cd_options(self):
+        for command in ("cd -P /work/wt && timeout -s KILL 30 codex exec 'x'",
+                        "cd -- /work/wt && timeout --kill-after=5 30 codex exec 'x'",
+                        "cd /work/wt && timeout -k 5 30 nohup codex exec 'x'"):
+            with self.subTest(command=command):
+                acc = self._run(claude=_claude_events(command=command),
+                                codex=_codex_rows(cwd="/work/wt"))
+                self.assertIn(CHILD, acc._linked_codex_exec_children)
+                acc = self._run(claude=_claude_events(command=command),
+                                codex=_codex_rows(cwd=ROOT_CWD))
+                self.assertNotIn(CHILD, acc._linked_codex_exec_children)
+        # `cd -` goes to a directory the transcript does not show: time window alone.
+        acc = self._run(claude=_claude_events(command="cd - && codex exec 'x'"),
+                        codex=_codex_rows(cwd="/anywhere"))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_linked_child_keeps_its_first_session_meta_id(self):
+        rows = _codex_rows()
+        rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-01T12:00:05Z",
+                        "payload": {"id": "replayed-later-id", "cwd": ROOT_CWD,
+                                    "originator": "codex_exec"}})
+        acc = self._run(codex=rows)
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+        self.assertNotIn("replayed-later-id", acc.session_ts)
+        self.assertEqual(len(set(acc.session_ts) - acc._linked_codex_exec_children), 1)
+
     def test_unlinked_codex_exec_rollout_keeps_its_last_session_meta_id(self):
         rows = _codex_rows(started="2026-06-02T12:00:05Z")
         rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-02T12:00:05Z",
