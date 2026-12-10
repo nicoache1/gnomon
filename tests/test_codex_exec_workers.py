@@ -1,0 +1,277 @@
+import json
+import os
+import tempfile
+import unittest
+
+from gnomon.cli.accumulator import Accumulator
+from gnomon.sources.codex import _codex_events
+from gnomon.sources.codex_exec_links import build_codex_exec_link_index
+from gnomon.cli.local import _accumulate
+
+
+ROOT_CWD = "/repo"
+PARENT = "claude-parent"
+CHILD = "codex-child"
+
+
+def _claude_events(command="codex exec --model gpt-5", cwd=ROOT_CWD,
+                   start="2026-06-01T12:00:00Z", end="2026-06-01T12:00:10Z",
+                   background=False):
+    result = [
+        {"type": "assistant", "sessionId": PARENT, "timestamp": start,
+         "cwd": cwd, "isSidechain": False,
+         "message": {"role": "assistant", "model": "claude-opus-4",
+                     "content": [{"type": "tool_use", "id": "bash-1", "name": "Bash",
+                                  "input": {"command": command}}]}},
+        {"type": "user", "sessionId": PARENT, "timestamp": end,
+         "cwd": cwd, "isSidechain": False,
+         "message": {"role": "user", "content": [{"type": "tool_result",
+                                                        "tool_use_id": "bash-1"}]}},
+    ]
+    if background:
+        result.append({"type": "user", "sessionId": PARENT,
+                       "timestamp": "2026-06-01T12:00:20Z", "cwd": cwd,
+                       "origin": {"kind": "task-notification"},
+                       "message": {"role": "user", "content":
+                                   "<task-notification><tool-use-id>bash-1</tool-use-id>"}})
+    return result
+
+
+def _codex_rows(originator="codex_exec", cwd=ROOT_CWD,
+                started="2026-06-01T12:00:05Z", native_parent=None):
+    meta = {"id": CHILD, "cwd": cwd, "originator": originator}
+    if native_parent:
+        meta["source"] = {"subagent": {"thread_spawn": {
+            "parent_thread_id": native_parent}}}
+    return [
+        {"type": "session_meta", "timestamp": started, "payload": meta},
+        {"type": "response_item", "timestamp": started, "payload": {
+            "type": "message", "role": "user", "content": "do the work"}},
+        {"type": "turn_context", "timestamp": started, "payload": {
+            "turn_id": "turn-1", "model": "gpt-5"}},
+        {"type": "response_item", "timestamp": started, "payload": {
+            "type": "function_call", "name": "exec_command", "call_id": "call-1",
+            "arguments": json.dumps({"cmd": "echo work"})}},
+        {"type": "event_msg", "timestamp": started, "payload": {
+            "type": "task_complete", "turn_id": "turn-1"}},
+    ]
+
+
+class TestCodexExecWorkers(unittest.TestCase):
+    def _run(self, order="claude-first", *, claude=None, codex=None):
+        claude = _claude_events() if claude is None else claude
+        codex = _codex_rows() if codex is None else codex
+        with tempfile.TemporaryDirectory() as root:
+            cpath = os.path.join(root, "claude.jsonl")
+            xpath = os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, claude), (xpath, codex)):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            sources = ([ ("claude", cpath, "claude"), ("codex", xpath, "codex") ]
+                       if order == "claude-first" else
+                       [("codex", xpath, "codex"), ("claude", cpath, "claude")])
+            links = build_codex_exec_link_index(sources)
+            acc = Accumulator(codex_exec_links=links)
+            for src, path, fmt in sources:
+                acc.begin_file(src, path)
+                if src == "codex":
+                    events = _codex_events(path, links)
+                else:
+                    with open(path, encoding="utf-8") as fh:
+                        events = [json.loads(line) for line in fh]
+                for event in events:
+                    acc.observe(event, None, None)
+                acc.end_file()
+            acc._routing_snapshot()
+            return acc
+
+    def test_linked_worker_is_not_a_top_level_session_or_human_prompt(self):
+        acc = self._run()
+        self.assertEqual(acc.prompts_count, 0)
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+        self.assertEqual(len(set(acc.session_ts) - acc._linked_codex_exec_children), 1)
+        self.assertEqual(acc.source_prompts["codex"], 0)
+        self.assertGreater(acc.sidechain_tool_use_total, 0)
+        acc._scoped_git_churn = lambda *_: ({"churn": 0, "insertions": 0,
+                                             "deletions": 0, "commits": 0,
+                                             "repos_seen": 0, "repos_with_commits": 0,
+                                             "per_repo": []}, None, None)
+        stats = acc.to_corpus_stats(None, None, False)
+        self.assertEqual(stats["volume"]["total_sessions"], 1)
+
+    def test_parent_bash_call_counts_as_a_dispatch(self):
+        acc = self._run()
+        self.assertEqual(acc.cat_counter["delegate"], 1)
+        self.assertEqual(acc.agents_per_session[PARENT], 1)
+        self.assertEqual(acc.month_delegate["2026-06"], 1)
+        self.assertEqual(acc.month_fanouts["2026-06"][PARENT], 1)
+
+    def test_linked_bash_call_moves_from_execute_to_delegate_exactly_once(self):
+        linked = self._run()
+        unlinked = self._run(codex=_codex_rows(started="2026-06-02T12:00:05Z"))
+        self.assertEqual(unlinked.cat_counter["delegate"], 0)
+        self.assertEqual(linked.cat_counter["delegate"], 1)
+        self.assertEqual(linked.cat_counter["execute"], unlinked.cat_counter["execute"] - 1)
+        self.assertEqual(sum(linked.cat_counter.values()), sum(unlinked.cat_counter.values()))
+
+    def test_link_resolution_is_independent_of_file_order(self):
+        for order in ("claude-first", "codex-first"):
+            with self.subTest(order=order):
+                acc = self._run(order)
+                pairs, state = acc._routing_snapshot()
+                self.assertEqual(state, "measured")
+                self.assertEqual(len(pairs), 1)
+                self.assertEqual(pairs[0]["parent_session"], PARENT)
+                self.assertEqual(pairs[0]["child_session"], CHILD)
+
+    def test_accumulate_shares_links_with_corpus_and_source_partitions(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, _claude_events()), (xpath, _codex_rows())):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            stats, narrative = _accumulate(
+                [("codex", xpath, "codex"), ("claude", cpath, "claude")],
+                None, None, None, False, verbose=False)
+            self.assertEqual(stats["volume"]["total_prompts"], 0)
+            self.assertEqual(stats["volume"]["total_sessions"], 1)
+            by_source = narrative["_per_source_stats"]
+            self.assertEqual(by_source["codex"]["volume"]["total_prompts"], 0)
+            self.assertEqual(by_source["codex"]["volume"]["total_sessions"], 0)
+
+    def test_shell_wrappers_pipeline_and_codex_cd_are_recognized(self):
+        commands = (
+            "./bin/lunax --task x",
+            "printf x | codex exec --model gpt-5",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                acc = self._run(claude=_claude_events(command=command))
+                self.assertIn(CHILD, acc._linked_codex_exec_children)
+        acc = self._run(claude=_claude_events(
+            command="codex exec -C /repo --model gpt-5", cwd="/different"))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_real_lunax_launch_shapes_are_recognized(self):
+        # Shapes cut from real December 2026 transcripts that shlex segmentation alone missed.
+        commands = (
+            "cat > /tmp/p.md <<'EOF'\nSummarize; don't touch the \"exit code\".\nEOF\n"
+            "codex exec -m gpt-6-luna -s read-only - < /tmp/p.md",
+            "cd /repo && nohup codex exec -m gpt-6-luna \"task\" > /tmp/l.log 2>&1 &",
+            "cd /repo && nohup sh -c \"codex exec -m gpt-6-luna 'task' > /tmp/l.log 2>&1\" &",
+            "W=/repo/wt && LOG=$(mktemp) && codex exec -C \"$W\" \"it's a task\" < /dev/null",
+        )
+        for command in commands:
+            with self.subTest(command=command[:40]):
+                acc = self._run(claude=_claude_events(command=command))
+                self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_codex_exec_mentioned_as_an_argument_is_not_a_launch(self):
+        for command in ('pgrep -fl "codex exec"', "grep -n 'codex exec' notes.md"):
+            with self.subTest(command=command):
+                acc = self._run(claude=_claude_events(command=command))
+                self.assertNotIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_background_bash_links_through_task_notification_window(self):
+        acc = self._run(claude=_claude_events(end="2026-06-01T12:00:02Z", background=True))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_unknown_variable_cwd_links_on_time_alone(self):
+        acc = self._run(claude=_claude_events(command='codex exec -C "$REPO"'),
+                        codex=_codex_rows(cwd="/elsewhere"))
+        self.assertIn(CHILD, acc._linked_codex_exec_children)
+
+    def test_pwd_cwd_uses_session_cwd_and_literal_mismatch_does_not_link(self):
+        for command, child_cwd, linked in (
+                ('codex exec -C "$PWD"', ROOT_CWD, True),
+                ('codex exec -C /different', ROOT_CWD, False)):
+            with self.subTest(command=command):
+                acc = self._run(claude=_claude_events(command=command),
+                                codex=_codex_rows(cwd=child_cwd))
+                self.assertEqual(CHILD in acc._linked_codex_exec_children, linked)
+
+    def test_pre_scan_is_immutable_and_returns_tool_use_pair(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, _claude_events()), (xpath, _codex_rows())):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            index = build_codex_exec_link_index([("codex", xpath, "codex"),
+                                                 ("claude", cpath, "claude")])
+            self.assertEqual(index.children[CHILD], (PARENT, "bash-1"))
+            self.assertEqual(index.linked_calls, frozenset({(PARENT, "bash-1")}))
+            with self.assertRaises(TypeError):
+                index.children["another"] = (PARENT, "bash-2")
+
+    def test_equal_start_tie_break_is_deterministic(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            start = "2026-06-01T12:00:00Z"
+            claude = [
+                {"type": "assistant", "sessionId": PARENT, "timestamp": start,
+                 "cwd": ROOT_CWD, "message": {"role": "assistant", "model": "claude-opus-4",
+                 "content": [
+                     {"type": "tool_use", "id": "bash-z", "name": "Bash",
+                      "input": {"command": "codex exec"}},
+                     {"type": "tool_use", "id": "bash-a", "name": "Bash",
+                      "input": {"command": "codex exec"}}]}},
+                {"type": "user", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:10Z",
+                 "message": {"role": "user", "content": [
+                     {"type": "tool_result", "tool_use_id": "bash-z"},
+                     {"type": "tool_result", "tool_use_id": "bash-a"}]}},
+            ]
+            for path, rows in ((cpath, claude), (xpath, _codex_rows())):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            index = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(index.children[CHILD], (PARENT, "bash-a"))
+
+    def test_nearest_call_start_wins_over_an_older_overlapping_window(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            claude = [
+                {"type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:00Z",
+                 "cwd": ROOT_CWD, "message": {"role": "assistant", "model": "claude-opus-4",
+                 "content": [{"type": "tool_use", "id": "older", "name": "Bash",
+                              "input": {"command": "codex exec"}}]}},
+                {"type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:04Z",
+                 "cwd": ROOT_CWD, "message": {"role": "assistant", "model": "claude-opus-4",
+                 "content": [{"type": "tool_use", "id": "nearer", "name": "Bash",
+                              "input": {"command": "codex exec"}}]}},
+                {"type": "user", "sessionId": PARENT, "timestamp": "2026-06-01T12:00:10Z",
+                 "message": {"role": "user", "content": [
+                     {"type": "tool_result", "tool_use_id": "older"},
+                     {"type": "tool_result", "tool_use_id": "nearer"}]}},
+            ]
+            for path, rows in ((cpath, claude), (xpath, _codex_rows())):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            index = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(index.children[CHILD], (PARENT, "nearer"))
+
+    def test_cwd_mismatch_or_rollout_outside_call_window_stays_unlinked(self):
+        for cwd, started in (("/elsewhere", "2026-06-01T12:00:05Z"),
+                             (ROOT_CWD, "2026-06-01T12:00:20Z")):
+            with self.subTest(cwd=cwd, started=started):
+                acc = self._run(codex=_codex_rows(cwd=cwd, started=started))
+                self.assertEqual(acc.prompts_count, 1)
+                self.assertIn(CHILD, acc.source_sessions["codex"])
+
+    def test_unlinked_codex_exec_output_matches_previous_behavior(self):
+        acc = self._run(claude=[], codex=_codex_rows())
+        self.assertEqual(acc.prompts_count, 1)
+        self.assertIn(CHILD, acc.source_sessions["codex"])
+        self.assertEqual(acc.source_prompts["codex"], 1)
+
+    def test_native_parent_thread_id_subagent_behavior_is_unchanged(self):
+        acc = self._run(claude=[], codex=_codex_rows(originator="codex", native_parent=PARENT))
+        self.assertEqual(acc.prompts_count, 0)
+        self.assertEqual(acc.source_prompts["codex"], 0)
+        pairs, _ = acc._routing_snapshot()
+        self.assertEqual(pairs[0]["parent_session"], PARENT)
+
+
+if __name__ == "__main__":
+    unittest.main()

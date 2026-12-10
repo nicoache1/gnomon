@@ -40,6 +40,7 @@ from gnomon.taxonomy import (
     extract_skill_name_from_path, _canon_mcp_server, is_mcp_knowledge_write,
 )
 from gnomon.sources.discovery import _AGENT_UNSUPPORTED_SOURCES
+from gnomon.sources.codex_exec_links import _notification_tag
 from gnomon.analysis.churn import git_churn
 from gnomon.analysis.metrics import (
     _error_rate_per_100, _error_recovery_ratio, _iteration_depth_stats,
@@ -92,11 +93,6 @@ def _zero_tok():
     return {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0}
 
 
-def _notification_tag(text, tag):
-    match = re.search(rf"<{re.escape(tag)}>(.*?)</{re.escape(tag)}>", text or "", re.DOTALL)
-    return match.group(1).strip() if match else None
-
-
 def _normalize_bash_command(raw):
     """Coerce a Bash tool's `command` input to the shell-string shape every regex-based
     classifier here (`bash_runs_tests`, `bash_runs_knowledge`, `bash_writes_file`,
@@ -123,7 +119,10 @@ class Accumulator:
     then one of to_corpus_stats() / to_source_stats() to shape the result.
     """
 
-    def __init__(self):
+    def __init__(self, codex_exec_links=None):
+        self.codex_exec_links = codex_exec_links
+        self._linked_codex_exec_children = set(
+            codex_exec_links.children if codex_exec_links is not None else ())
         self.files_parsed = 0
         self.lines_total = 0
         self.lines_bad = 0
@@ -630,6 +629,26 @@ class Accumulator:
             "substantive_calls": 0, "writes": 0, "ambiguous": False,
         })
 
+    def _record_linked_codex_dispatch(self, sid, mkey, tool_use_id, model, dt, ordinal):
+        """Count a linked codex_exec Bash call like one general-purpose Agent.
+
+        The delegate category itself (cat_counter / month_delegate) is assigned where
+        every tool call is categorized, so it is counted exactly once."""
+        st = "general-purpose"
+        self.subagent_counter[st] += 1
+        self.agents_per_session[sid] += 1
+        self.session_subagent_types[sid].add(st)
+        for child, pair in self.codex_exec_links.children.items():
+            if pair == (sid, tool_use_id):
+                self.codex_spawn_events[sid].append({
+                    "order": (dt.timestamp(), ordinal) if dt is not None else None,
+                    "model": model, "identity": child, "turn_id": None,
+                })
+        if mkey:
+            self.month_subagent_counter[mkey][st] += 1
+            self.month_fanouts[mkey][sid] += 1
+            self.month_session_subagent_types[mkey][sid].add(st)
+
     def _record_claude_agent_result(self, ev, block, sid):
         result = ev.get("toolUseResult")
         if self._cur_src != "claude" or not isinstance(result, dict):
@@ -929,10 +948,11 @@ class Accumulator:
             self.date_set.add(dt.date().isoformat())
             self.month_dates[mkey].add(dt.date().isoformat())
             if sid:
-                if not _synth_ts:
+                if not _synth_ts and sid not in self._linked_codex_exec_children:
                     self.session_ts[sid].append(dt.timestamp())
                     self.month_session_ts[mkey][sid].append(dt.timestamp())
-                self.month_sessions[mkey].add(sid)
+                if sid not in self._linked_codex_exec_children:
+                    self.month_sessions[mkey].add(sid)
         if sid:
             self.session_files[sid].add(self._cur_fp)
             self.source_sessions[self._cur_src].add(sid)
@@ -957,6 +977,20 @@ class Accumulator:
             link["_order"] = (dt.timestamp(), ev.get("__ordinal__", 0)) if dt else None
             self.routing_links.append(link)
             return None
+
+        # A linked parent Bash call is a dispatch at observation time. The
+        # pre-scan makes this decision available to every corpus/source partition.
+        linked_calls = (self.codex_exec_links.linked_calls
+                        if self.codex_exec_links is not None else ())
+        if (self._cur_src == "claude" and msg and msg.get("role") == "assistant"
+                and sid and isinstance(msg.get("content"), list)):
+            for block in msg["content"]:
+                if (isinstance(block, dict) and block.get("type") == "tool_use"
+                        and block.get("name") == "Bash"
+                        and (sid, block.get("id")) in linked_calls):
+                    self._record_linked_codex_dispatch(
+                        sid, mkey, block.get("id"), msg.get("model"), dt,
+                        ev.get("__ordinal__", 0))
 
         # ---- API error / retry events (system + assistant) ----------
         if ev.get("isApiErrorMessage") or ev.get("apiErrorStatus"):
@@ -1117,6 +1151,11 @@ class Accumulator:
                             self.sidechain_tool_use_total += 1
                         self.tool_counter[name] += 1
                         _cat = classify_tool(name)
+                        # A Bash call the pre-scan linked to a codex_exec child is a
+                        # dispatch, not execution: categorize it once, as delegate.
+                        if (self._cur_src == "claude" and self.codex_exec_links is not None
+                                and (sid, b.get("id")) in self.codex_exec_links.linked_calls):
+                            _cat = "delegate"
                         # A dispatch on a source that cannot label sidechain means subagent
                         # calls are about to be counted as top-level. Recorded here (on the
                         # dispatch, where it is observable) so `sidechain_label_state` reflects
@@ -1516,7 +1555,8 @@ class Accumulator:
             1 for sid in _orchestratable_sids
             if self.agents_per_session.get(sid, 0) > 0)
         _routing_pairs, _routing_state = self._routing_snapshot()
-        total_sessions = len(self.session_ts) or len(self.session_files)
+        total_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
+                          or len(set(self.session_files) - self._linked_codex_exec_children))
         # Active time = sum of consecutive inter-event gaps, each capped at GAP_CAP_S,
         # so resumed-session reuse and overnight idle don't inflate engaged time.
         durations_min = []
@@ -2033,7 +2073,8 @@ class Accumulator:
         # Source-local git window: same intersection formula as to_corpus_stats
         # (design decision D), scoped to this source's own observed span.
         _s_gc, _s_gc_since, _s_gc_until = self._scoped_git_churn(since_dt, until_dt)
-        _s_sessions = len(self.session_ts) or len(self.session_files)
+        _s_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
+                       or len(set(self.session_files) - self._linked_codex_exec_children))
 
         s_stats = {
             "corpus": {"sources": {src_name: {

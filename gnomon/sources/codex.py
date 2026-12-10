@@ -391,7 +391,7 @@ def _codex_is_injected(text):
     return False
 
 
-def _codex_events(fp):
+def _codex_events(fp, codex_exec_links=None):
     rows = []
     try:
         with open(fp, "r", errors="replace") as handle:
@@ -508,6 +508,8 @@ def _codex_events(fp):
     child_identity_invalid = False
     agent_path = None            # stable collaboration identity for reused child threads
     child_ts = None              # representative timestamp of THIS (child) session
+    originator = None
+    first_meta = True
     for ev in rows:                       # first pass: session id + working dir + subagent parent
         p = ev.get("payload") or {}
         # Remember a usable child timestamp so the synthetic fan-out Agent event can be
@@ -516,7 +518,13 @@ def _codex_events(fp):
         if _ets and child_ts is None:
             child_ts = _ets
         if ev.get("type") == "session_meta":
-            sid = p.get("id") or sid
+            if first_meta:
+                originator = p.get("originator")
+                if originator == "codex_exec":
+                    sid = p.get("id") or sid
+                first_meta = False
+            if originator != "codex_exec":
+                sid = p.get("id") or sid
             cwd = p.get("cwd") or cwd
             # thread_spawn means this session was launched as a delegate.
             src = p.get("source")
@@ -537,6 +545,10 @@ def _codex_events(fp):
                 cwd = cwd or (a.get("workdir") if isinstance(a, dict) else None)
             except Exception:
                 pass
+    if originator == "codex_exec" and codex_exec_links is not None:
+        linked_parent = codex_exec_links.children.get(sid)
+        if linked_parent:
+            parent_tid = linked_parent[0]
     base = {"sessionId": sid, "cwd": cwd,
             "isSidechain": (
                 None if child_identity_invalid else bool(parent_tid or guardian_child))}

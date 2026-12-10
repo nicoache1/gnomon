@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 from gnomon.config import BASE, OUT_DIR, parse_ts, line_count, strip_injections, pctile, _open_in_browser
 from gnomon.sources import iter_events
+from gnomon.sources.codex_exec_links import build_codex_exec_link_index
 from gnomon.sources.discovery import (
     ALL_SOURCES, _DIR_FLAGS,
     discover_sources, parse_window, _resolve_source_dir,
@@ -690,9 +691,15 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     if total_file_count is None:
         total_file_count = len(sources)
 
-    corpus = Accumulator()
+    codex_link_scan_since = _file_scan_since(since_dt)
+    if trend_windows and codex_link_scan_since is not None:
+        codex_link_scan_since = min(
+            codex_link_scan_since, min(window_since for _, window_since, _ in trend_windows))
+    codex_exec_links = build_codex_exec_link_index(sources, codex_link_scan_since)
+
+    corpus = Accumulator(codex_exec_links=codex_exec_links)
     _srcs_present = sorted({s for s, _, _ in sources})
-    src_accums = {s: Accumulator() for s in _srcs_present}
+    src_accums = {s: Accumulator(codex_exec_links=codex_exec_links) for s in _srcs_present}
 
     # ---- self-heal accumulator (corpus-only, trailing multi-month) --------------
     # Same events, wider window, shaped ONLY into the per-calendar-month evidence block
@@ -703,7 +710,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     # the widened `file_scan_since` just below. None when the scoring window is already
     # open-ended, in which case the corpus accumulator IS the self-heal corpus.
     self_heal_since = _self_heal_since(since_dt)
-    self_heal_corpus = Accumulator() if self_heal_since is not None else None
+    self_heal_corpus = (Accumulator(codex_exec_links=codex_exec_links)
+                        if self_heal_since is not None else None)
 
     file_scan_since = _file_scan_since(since_dt)
     # Widen a bounded scan to reach the trend months; an unbounded scan (None) already
@@ -711,7 +719,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
     if trend_windows and file_scan_since is not None:
         trend_scan_since = min(window_since for _, window_since, _ in trend_windows)
         file_scan_since = min(file_scan_since, trend_scan_since)
-    trend_accums = {month: Accumulator() for month, _, _ in (trend_windows or [])}
+    trend_accums = {month: Accumulator(codex_exec_links=codex_exec_links)
+                    for month, _, _ in (trend_windows or [])}
 
     # ---- narrative quote candidates (corpus-only, never serialized) ----------
     phrase_counts = Counter()      # normalized short prompt -> times seen
@@ -746,7 +755,8 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
         # iter_events() yields Claude-shaped event dicts for every source format,
         # so the per-event logic (Accumulator.observe) is identical across sources.
         with contextlib.nullcontext(
-                iter_events(fp, fmt, cursor_twins=cursor_twins)) as _evs:
+                iter_events(fp, fmt, cursor_twins=cursor_twins,
+                            codex_exec_links=codex_exec_links)) as _evs:
             _ev_list = list(_evs)
             # Codex emits ~37k empty "seed" sessions (only injected wrappers + a 2+2 probe).
             # If a codex file has no genuine human prompt after filtering, skip it entirely so
