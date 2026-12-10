@@ -1,0 +1,70 @@
+"""S7(b): a codex exec rollout that no Claude call launched, with one machine-built prompt,
+is a worker of an unknown parent. It leaves the per-session denominators while its tool
+activity still counts in volume."""
+import json
+import os
+import tempfile
+import unittest
+
+from gnomon.cli.local import _accumulate, _source_session_ids
+from gnomon.sources.codex_exec_links import build_codex_exec_link_index
+
+
+def _rollout(sid, prompts, originator="codex_exec"):
+    ts = "2026-06-01T12:00:05Z"
+    rows = [{"type": "session_meta", "timestamp": ts,
+             "payload": {"id": sid, "cwd": "/repo", "originator": originator}}]
+    for i, prompt in enumerate(prompts):
+        rows.append({"type": "response_item", "timestamp": ts, "payload": {
+            "type": "message", "role": "user", "content": prompt}})
+        rows.append({"type": "turn_context", "timestamp": ts, "payload": {
+            "turn_id": f"turn-{i}", "model": "gpt-5"}})
+        for n, path in enumerate(("/repo/a.py", "/repo/b.py")):
+            rows.append({"type": "response_item", "timestamp": ts, "payload": {
+                "type": "custom_tool_call", "name": "apply_patch", "call_id": f"c-{i}-{n}",
+                "input": f"*** Begin Patch\n*** Add File: {path}\n+x\n*** End Patch"}})
+        rows.append({"type": "event_msg", "timestamp": ts, "payload": {
+            "type": "task_complete", "turn_id": f"turn-{i}"}})
+    return rows
+
+
+def _write(root, rollouts):
+    sources = []
+    for sid, rows in rollouts.items():
+        path = os.path.join(root, sid + ".jsonl")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(row) + "\n" for row in rows)
+        sources.append(("codex", path, "codex"))
+    return sources
+
+
+class TestOrphanCodexExecWorkers(unittest.TestCase):
+    def test_single_prompt_unlinked_exec_rollout_is_an_orphan(self):
+        with tempfile.TemporaryDirectory() as root:
+            sources = _write(root, {
+                "worker": _rollout("worker", ["machine prompt"]),
+                "chat": _rollout("chat", ["first ask", "follow-up"]),
+                "human": _rollout("human", ["interactive"], originator="codex_cli_rs"),
+            })
+            links = build_codex_exec_link_index(sources)
+        self.assertEqual(links.orphans, frozenset({"worker"}))
+        self.assertEqual(dict(links.children), {})
+
+    def test_orphans_leave_session_denominators_but_keep_volume(self):
+        with tempfile.TemporaryDirectory() as root:
+            sources = _write(root, {
+                "worker": _rollout("worker", ["machine prompt"]),
+                "chat": _rollout("chat", ["first ask", "follow-up"]),
+            })
+            preflight = _source_session_ids(sources, None, None, {})
+            stats, _ = _accumulate(sources, None, None, {}, False, verbose=False)
+        self.assertEqual(preflight["codex"], {"chat"})
+        self.assertEqual(stats["volume"]["total_sessions"], 1)
+        self.assertEqual(stats["corpus"]["sources"]["codex"]["sessions"], 1)
+        self.assertEqual(stats["behavior"]["eligible_change_sessions"], 1)
+        # Both rollouts' tool calls still count: 2 per prompt, 3 prompts.
+        self.assertEqual(stats["volume"]["tool_calls_total"], 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

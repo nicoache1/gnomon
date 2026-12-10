@@ -165,6 +165,10 @@ class Accumulator:
         self.codex_exec_links = codex_exec_links
         self._linked_codex_exec_children = set(
             codex_exec_links.children if codex_exec_links is not None else ())
+        # Sessions that are not the developer's own: linked workers (counted in their
+        # parent) and orphan workers of an unknown parent (S7b, volume only).
+        self._orphan_codex_exec = set(getattr(codex_exec_links, "orphans", ()) or ())
+        self._worker_sessions = self._linked_codex_exec_children | self._orphan_codex_exec
         self.files_parsed = 0
         self.lines_total = 0
         self.lines_bad = 0
@@ -999,10 +1003,10 @@ class Accumulator:
             self.date_set.add(dt.date().isoformat())
             self.month_dates[mkey].add(dt.date().isoformat())
             if sid:
-                if not _synth_ts and sid not in self._linked_codex_exec_children:
+                if not _synth_ts and sid not in self._worker_sessions:
                     self.session_ts[sid].append(dt.timestamp())
                     self.month_session_ts[mkey][sid].append(dt.timestamp())
-                if sid not in self._linked_codex_exec_children:
+                if sid not in self._worker_sessions:
                     self.month_sessions[mkey].add(sid)
         if sid:
             self.session_files[sid].add(self._cur_fp)
@@ -1292,11 +1296,14 @@ class Accumulator:
                                 "_session_group_key": _fact_sid,
                                 "_linked_codex_exec_child": bool(_parent),
                             }
-                            self.session_ordered_tools[_fact_sid].append(_ordered_fact)
-                            if dt is None:
-                                self.ordered_facts_complete = False
-                            if mkey:
-                                self.month_session_ordered_tools[mkey][_fact_sid].append(_ordered_fact)
+                            # Orphan workers keep their tool volume but add no ordered
+                            # facts: they are not a session of the developer (S7b).
+                            if _parent or sid not in self._orphan_codex_exec:
+                                self.session_ordered_tools[_fact_sid].append(_ordered_fact)
+                                if dt is None:
+                                    self.ordered_facts_complete = False
+                                if mkey:
+                                    self.month_session_ordered_tools[mkey][_fact_sid].append(_ordered_fact)
                         if mkey:
                             self.month_tools[mkey] += 1
                             if _sidechain_call:
@@ -1618,8 +1625,8 @@ class Accumulator:
             1 for sid in _orchestratable_sids
             if self.agents_per_session.get(sid, 0) > 0)
         _routing_pairs, _routing_state = self._routing_snapshot()
-        total_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
-                          or len(set(self.session_files) - self._linked_codex_exec_children))
+        total_sessions = (len(set(self.session_ts) - self._worker_sessions)
+                          or len(set(self.session_files) - self._worker_sessions))
         # Active time = sum of consecutive inter-event gaps, each capped at GAP_CAP_S,
         # so resumed-session reuse and overnight idle don't inflate engaged time.
         durations_min = []
@@ -1762,7 +1769,7 @@ class Accumulator:
             "scope": "Sources: " + (", ".join(sorted(self.source_files)) or "none"),
             "generated_local_only": True,
             "corpus": {
-                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s] - self._linked_codex_exec_children),
+                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s] - self._worker_sessions),
                                 "prompts": self.source_prompts[s]} for s in sorted(self.source_files)},
                 "files_parsed": self.files_parsed,
                 "lines_total": self.lines_total,
@@ -2150,8 +2157,8 @@ class Accumulator:
         # Source-local git window: same intersection formula as to_corpus_stats
         # (design decision D), scoped to this source's own observed span.
         _s_gc, _s_gc_since, _s_gc_until = self._scoped_git_churn(since_dt, until_dt)
-        _s_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
-                       or len(set(self.session_files) - self._linked_codex_exec_children))
+        _s_sessions = (len(set(self.session_ts) - self._worker_sessions)
+                       or len(set(self.session_files) - self._worker_sessions))
 
         s_stats = {
             "corpus": {"sources": {src_name: {

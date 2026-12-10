@@ -143,6 +143,9 @@ def _codex_cwd(command, session_cwd):
 class CodexExecLinkIndex:
     children: object
     linked_calls: frozenset
+    # Unlinked codex_exec rollouts with exactly one genuine prompt: workers whose parent
+    # is unknown (S7b). They leave per-session denominators; their tools still count.
+    orphans: frozenset = frozenset()
 
     @classmethod
     def empty(cls):
@@ -305,6 +308,7 @@ def _scan_codex(fp):
             return None
         cwd = p.get("cwd") if isinstance(p.get("cwd"), str) else None
         first_prompt = ""
+        user_messages = 0
         for candidate in _rows(fp):
             payload = _dict(candidate.get("payload"))
             if candidate.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "user":
@@ -319,10 +323,14 @@ def _scan_codex(fp):
                 # Codex injects AGENTS.md / environment context as user messages first.
                 if _codex_is_injected(text):
                     continue
-                first_prompt = text
-                break
+                user_messages += 1
+                if user_messages == 1:
+                    first_prompt = text
+                else:
+                    break
         return {"id": p.get("id") or os.path.basename(fp).split(".")[0],
-                "cwd": cwd, "start": start, "prompt": first_prompt}
+                "cwd": cwd, "start": start, "prompt": first_prompt,
+                "user_messages": user_messages}
     return None
 
 
@@ -402,7 +410,9 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
         linked_calls.add((call["sid"], call["tuid"]))
         key = (call["sid"], call["tuid"])
         call_load[key] = call_load.get(key, 0) + 1
-    return CodexExecLinkIndex(MappingProxyType(linked), frozenset(linked_calls))
+    orphans = frozenset(rollout["id"] for rollout in rollouts
+                        if rollout["id"] not in linked and rollout["user_messages"] == 1)
+    return CodexExecLinkIndex(MappingProxyType(linked), frozenset(linked_calls), orphans)
 
 
 _CODEX_EXEC_RX = re.compile(r"codex\s+exec\b")
