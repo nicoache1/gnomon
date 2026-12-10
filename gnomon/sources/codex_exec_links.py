@@ -173,7 +173,7 @@ def _scan_claude(fp, calls):
                 tuid = block.get("id")
                 if tuid and sid and ts:
                     call = {"sid": sid, "tuid": tuid, "start": ts, "end": ts,
-                            "cwd": target, "known": target is not None}
+                            "cwd": target, "known": target is not None, "command": command}
                     calls.append(call)
                     per_tool[(sid, tuid)] = call
         if row.get("type") == "user":
@@ -202,8 +202,18 @@ def _scan_codex(fp):
         if p.get("originator") != "codex_exec" or not start:
             return None
         cwd = p.get("cwd") if isinstance(p.get("cwd"), str) else None
+        first_prompt = ""
+        for candidate in _rows(fp):
+            payload = _dict(candidate.get("payload"))
+            if candidate.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "user":
+                content = payload.get("content")
+                if isinstance(content, str):
+                    first_prompt = content
+                elif isinstance(content, list):
+                    first_prompt = " ".join(_dict(part).get("text", "") for part in content)
+                break
         return {"id": p.get("id") or os.path.basename(fp).split(".")[0],
-                "cwd": cwd, "start": start}
+                "cwd": cwd, "start": start, "prompt": first_prompt}
     return None
 
 
@@ -242,7 +252,17 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
                         os.path.abspath(rollout["cwd"]))))]
         if not eligible:
             continue
-        call = min(eligible, key=lambda c: (-c["start"].timestamp(), c["sid"], c["tuid"]))
+        prompt = " ".join(rollout.get("prompt", "").split())
+        def rank(call):
+            command = " ".join(call["command"].split())
+            quoted = [" ".join(value.split()) for _, value in
+                      re.findall(r"([\"'])(.*?)\1", call["command"])]
+            prompt_match = bool(prompt and (prompt in command or
+                                any(prompt.startswith(value) for value in quoted if value)))
+            cwd_match = bool(rollout["cwd"] and call["known"] and call["cwd"] == os.path.normpath(
+                os.path.abspath(rollout["cwd"])))
+            return (-int(cwd_match), -int(prompt_match), -call["start"].timestamp(), call["sid"], call["tuid"])
+        call = min(eligible, key=rank)
         linked[rollout["id"]] = (call["sid"], call["tuid"])
         linked_calls.add((call["sid"], call["tuid"]))
     return CodexExecLinkIndex(MappingProxyType(linked), frozenset(linked_calls))

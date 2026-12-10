@@ -655,8 +655,10 @@ def main(argv=None, output_dir=None):
     if "--no-open" not in argv:
         _open_in_browser(os.path.join(_out_dir, "profile.html"))
     print(f"  archetype: {archetype}  scores: {scores}")
-    print(f"  sources: " + ", ".join(f"{s}({source_files[s]}f/{len(source_sessions[s])}s)"
-                                      for s in sorted(source_files)))
+    _published_source_sessions = stats.get("corpus", {}).get("sources", {})
+    print(f"  sources: " + ", ".join(
+        f"{s}({source_files[s]}f/{(_published_source_sessions.get(s) or {}).get('sessions', 0)}s)"
+        for s in sorted(source_files)))
     print(f"  sessions={total_sessions}  prompts={prompts_count}  tool_calls={tool_use_total}")
     print(f"  git churn={gc['churn']:,} lines (gold std, {gc['repos_with_commits']}/{gc['repos_seen']} repos)  "
           f"vs tool-only={total_churn:,}  git velocity={git_velocity:.0f} ln/hr")

@@ -20,6 +20,7 @@ loop, fed from the small info tuple `observe` returns for each genuine prompt.
 import math
 import os
 import re
+import shlex
 import statistics
 import time
 from collections import Counter, defaultdict
@@ -60,6 +61,25 @@ BURST_GAP_S = 1800                # a gap > 30 min ends a contiguous work "run"
 DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 _KNOWLEDGE_NATIVE_TOOLS = frozenset({"WebFetch", "WebSearch"})
+
+
+def _shell_skill_reads(command):
+    """Yield skill names only from visible file-reading shell commands."""
+    for segment in re.split(r"[\n;&|]+", command or ""):
+        if re.search(r"(?:>|&>)", segment):
+            continue
+        try:
+            words = shlex.split(segment, comments=True)
+        except ValueError:
+            continue
+        if not words or os.path.basename(words[0]) not in {"cat", "sed", "head", "tail", "less", "bat"}:
+            continue
+        if words[0].endswith("sed") and (len(words) < 2 or words[1] != "-n"):
+            continue
+        for word in words[1:]:
+            match = _SKILL_MD_RX.search(word.replace("\\", "/"))
+            if match:
+                yield match.group(1)
 # Keep native web tools out of Context Intelligence while recalibrating the metric.
 # They remain counted as explore/native tool activity; this only controls whether
 # they can arm a later write session as context-grounded.
@@ -1189,7 +1209,9 @@ class Accumulator:
                                     (x.get("content") or x.get("step") or "")
                                     if isinstance(x, dict) else x for x in _items
                                 ]
-                            _fact_sid = (self._cur_src, sid)
+                            _parent = (self.codex_exec_links.children.get(sid)
+                                       if self.codex_exec_links is not None else None)
+                            _fact_sid = (("claude", _parent[0]) if _parent else (self._cur_src, sid))
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
@@ -1234,7 +1256,8 @@ class Accumulator:
                                 # are not corpus-global (Codex call_ids may be
                                 # reused across sessions).
                                 "tool_use_id": b.get("id"),
-                                "_session_key": _fact_sid,
+                                "_session_key": (self._cur_src, sid),
+                                "_linked_codex_exec_child": bool(_parent),
                             }
                             self.session_ordered_tools[_fact_sid].append(_ordered_fact)
                             if dt is None:
@@ -1500,10 +1523,12 @@ class Accumulator:
                             if self._cur_src != "claude":
                                 # Claude invokes skills via the Skill tool (counted
                                 # above); other CLIs read SKILL.md through the shell
-                                for _sm in _SKILL_MD_RX.finditer(cmd):
-                                    self._record_skill(
-                                        _sm.group(1), sid, mkey,
-                                        planning_event_eligible)
+                                for _skill_name in set(_shell_skill_reads(cmd)):
+                                    _skill_key = (sid or self._cur_fp, _skill_name)
+                                    if _skill_key not in self._skill_span_claimed:
+                                        self._record_skill(
+                                            _skill_name, sid, mkey,
+                                            planning_event_eligible)
                             if bash_writes_file(cmd):
                                 self.bash_write_calls += 1
                                 _bash_nl = cmd.count("\n")
@@ -1704,7 +1729,7 @@ class Accumulator:
             "scope": "Sources: " + (", ".join(sorted(self.source_files)) or "none"),
             "generated_local_only": True,
             "corpus": {
-                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s]),
+                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s] - self._linked_codex_exec_children),
                                 "prompts": self.source_prompts[s]} for s in sorted(self.source_files)},
                 "files_parsed": self.files_parsed,
                 "lines_total": self.lines_total,
@@ -2015,13 +2040,18 @@ class Accumulator:
         self._flush_pending_skills()
         _s_tool_total = self.tool_use_total
         # C4: cross-session consume-once credit, scoped to this source's sessions.
+        _source_ordered = {
+            key: facts for key, facts in self.session_ordered_tools.items()
+            if not (src_name == "codex" and facts
+                    and all(fact.get("_linked_codex_exec_child") for fact in facts))
+        }
         _s_agg = aggregate_ordered(
-            self.session_ordered_tools.values(), self._tool_result_is_error)
+            _source_ordered.values(), self._tool_result_is_error)
         _s_eligible = _s_agg["eligible"]
         _s_test_covered = _s_agg["test_covered"]
         _s_orchestratable = _s_agg["orchestratable"]
         _s_orchestratable_sids = set()
-        for (src, sid), facts in self.session_ordered_tools.items():
+        for (src, sid), facts in _source_ordered.items():
             d = derive_session_ordered_facts(facts, self._tool_result_is_error)
             if d["orchestratable"]:
                 _s_orchestratable_sids.add(sid)

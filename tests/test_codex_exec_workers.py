@@ -390,5 +390,54 @@ class TestCodexExecWorkers(unittest.TestCase):
         self.assertEqual(pairs[0]["parent_session"], PARENT)
 
 
+    def test_parallel_exec_children_match_their_command_prompt(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(seconds):
+                return f"2026-06-01T12:00:{seconds:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            calls = [("one", "task one"), ("two", "task two")]
+            rows = []
+            for i, (tool_id, prompt) in enumerate(calls):
+                rows.append({"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(i), "message": {"content": [{"type": "tool_use",
+                             "id": tool_id, "name": "Bash", "input": {"command":
+                             f'codex exec -C /repo "{prompt}"'}}]}})
+                rows.append({"type": "user", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(20+i), "message": {"content": [{"type": "tool_result",
+                             "tool_use_id": tool_id}]}})
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row)+"\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            for child, prompt, second in (("child-one", "task one", 2), ("child-two", "task two", 3)):
+                path = os.path.join(root, child+".jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type":"session_meta", "timestamp":ts(second),
+                        "payload":{"id":child,"originator":"codex_exec","cwd":"/repo"}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":prompt}})+"\n")
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
+                                                     "child-two": ("parent", "two")})
+
+    def test_known_matching_cwd_beats_later_unknown_cwd_call(self):
+        with tempfile.TemporaryDirectory() as root:
+            claude_path = os.path.join(root, "claude.jsonl")
+            t = lambda sec: f"2026-06-01T12:00:{sec:02d}Z"
+            rows = []
+            for tool_id, command, start in (("known", 'codex exec -C /x "task x"', 0),
+                                             ("unknown", 'W=/y; codex exec -C "$W" "task y"', 1)):
+                rows.append({"type":"assistant","sessionId":"parent","cwd":"/repo","timestamp":t(start),
+                    "message":{"content":[{"type":"tool_use","id":tool_id,"name":"Bash","input":{"command":command}}]}})
+                rows.append({"type":"user","sessionId":"parent","cwd":"/repo","timestamp":t(20+start),
+                    "message":{"content":[{"type":"tool_result","tool_use_id":tool_id}]}})
+            with open(claude_path,"w") as fh: fh.writelines(json.dumps(row)+"\n" for row in rows)
+            child_path=os.path.join(root,"child.jsonl")
+            with open(child_path,"w") as fh:
+                fh.write(json.dumps({"type":"session_meta","timestamp":t(2),"payload":{"id":"child","originator":"codex_exec","cwd":"/x"}})+"\n")
+            links=build_codex_exec_link_index([("claude",claude_path,"claude"),("codex",child_path,"codex")])
+            self.assertEqual(dict(links.children), {"child": ("parent", "known")})
+
+
 if __name__ == "__main__":
     unittest.main()
