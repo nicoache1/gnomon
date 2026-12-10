@@ -328,8 +328,8 @@ def build_monthly_scoring_stats(
             },
             "behavior": {
                 "planning_ratio_explore_to_doing": round(planning_ratio, 2),
-            "planning_ratio_without_thinking": round(
-                planning_ratio_without_thinking, 2),
+                "planning_ratio_without_thinking": round(
+                    planning_ratio_without_thinking, 2),
                 "actions_per_prompt": round(actions_per_prompt, 1),
                 "questions_asked": month_questions.get(mk, 0),
                 "error_recovery_ratio": round(recov, 3) if recov is not None else None,

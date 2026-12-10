@@ -41,7 +41,9 @@ from gnomon.taxonomy import (
     extract_skill_name_from_path, _canon_mcp_server, is_mcp_knowledge_write,
 )
 from gnomon.sources.discovery import _AGENT_UNSUPPORTED_SOURCES
-from gnomon.sources.codex_exec_links import _notification_tag
+from gnomon.sources.codex_exec_links import (
+    _commands as _shell_commands, _notification_tag, _strip_launch_prefix,
+)
 from gnomon.analysis.churn import git_churn
 from gnomon.analysis.metrics import (
     _error_rate_per_100, _error_recovery_ratio, _iteration_depth_stats,
@@ -2291,12 +2293,27 @@ def _normalized_ordered_target(event):
     return os.path.normpath(target)
 
 
+# Subagent types that review work: whole hyphen/colon-delimited words, so a name that merely
+# contains the letters (a "previewer") does not count.
+_REVIEW_AGENT_RX = re.compile(r"(?<![a-z])(?:review(?:er)?|verif\w*|refuter|judge)(?![a-z])", re.I)
+# Review lifecycle commands that record a completed review (status/assess/mode do not).
+_REVIEW_COMMAND_PREFIXES = (
+    ("gentle-ai", "review", "start"),
+    ("gentle-ai", "review", "capture-result"),
+    ("gentle-ai", "review", "capture-validation"),
+    ("gentle-ai", "review", "capture-correction-plan"),
+    ("gentle-ai", "review", "acknowledge-approved"),
+    ("codex", "review"), ("gh", "pr", "review"),
+)
+
+
 def _is_review_call(name, inp, command=""):
+    """Whether one tool call is a code review (S8): a review skill, a review subagent, a
+    SKILL.md read of a review skill, or a review lifecycle command."""
     if name == "Skill":
         return _is_review_skill_name(inp.get("skill"))
     if name in {"Agent", "Task"}:
-        return bool(re.search(r"(?:review|reviewer|verif|refuter|judge)",
-                              str(inp.get("subagent_type") or ""), re.I))
+        return bool(_REVIEW_AGENT_RX.search(str(inp.get("subagent_type") or "")))
     if name != "Bash":
         return False
     command = command or str(inp.get("command") or "")
@@ -2304,29 +2321,20 @@ def _is_review_call(name, inp, command=""):
     # filter as skill counting keeps `git diff` or `grep` on the file out.
     if any(_is_review_skill_name(skill) for skill in _shell_skill_reads(command)):
         return True
-    review_lifecycles = {
-        ("gentle-ai", "review", "start"),
-        ("gentle-ai", "review", "capture-result"),
-        ("gentle-ai", "review", "capture-validation"),
-        ("gentle-ai", "review", "capture-correction-plan"),
-        ("gentle-ai", "review", "acknowledge-approved"),
-        ("codex", "review"), ("gh", "pr", "review"),
-    }
-    for segment in re.split(r"[\n;|]+|&&|(?<![>&])&(?![>&])", command):
-        try:
-            tokens = shlex.split(segment)
-        except ValueError:
-            continue
-        while tokens and (tokens[0] == "env" or
-                          re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0])):
-            tokens.pop(0)
-        if any(tuple(tokens[:len(prefix)]) == prefix
-               for prefix in review_lifecycles):
+    # Same quote-aware shell splitting and launch-prefix stripping as codex exec linking.
+    for segment in _shell_commands(command):
+        tokens = tuple(_strip_launch_prefix(segment))
+        if any(tokens[:len(prefix)] == prefix for prefix in _REVIEW_COMMAND_PREFIXES):
             return True
     return False
 
 
 def _normalized_planning_session_keys(keys, links=None):
+    """Planning-signal session keys in ordered-fact bucket form.
+
+    A linked codex exec worker's ordered facts fold into its launching Claude session's
+    bucket (the link index only links workers that a Claude Bash call launched), so its
+    planning signal is credited to that `("claude", parent)` bucket, not to the worker."""
     normalized = set()
     children = getattr(links, "children", {}) if links is not None else {}
     for source, sid in keys or ():

@@ -172,9 +172,11 @@ def _launched_script(command, cwd):
 def _launch_capacity(text):
     """How many codex exec children one call may own: one per literal launch, unbounded
     when a shell loop repeats it."""
-    if re.search(r"\b(?:for|while|until)\b", text):
+    segments = list(_commands(text))
+    # A loop keyword counts only as a command word, never inside a quoted prompt.
+    if any(part and part[0] in {"for", "while", "until"} for part in segments):
         return float("inf")
-    return max(1, sum(1 for part in _commands(text) if _codex_invocation(part)))
+    return max(1, sum(1 for part in segments if _codex_invocation(part)))
 
 
 def _heredoc_scripts(command, cwd):
@@ -347,7 +349,10 @@ def build_codex_exec_link_index(sources, file_scan_since=None):
                 return True
         return False
 
-    rollouts.sort(key=lambda rollout: not has_prompt_evidence(rollout))
+    # Prompt-evidenced rollouts claim slots first; ties go to the earliest start, then the
+    # id, so the result never depends on the order files were discovered in.
+    rollouts.sort(key=lambda rollout: (not has_prompt_evidence(rollout),
+                                       rollout["start"], str(rollout["id"])))
     linked = {}
     linked_calls = set()
     call_load = {}

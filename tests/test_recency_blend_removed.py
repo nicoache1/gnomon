@@ -211,11 +211,15 @@ class TestThePublishedScoreIsNoLongerBlended(_RealRun):
         """`signals` is what mirdash renders under each axis. The blend copied them from
         `recent_30d`, so the payload described a 30-day slice while every count beside it
         described the calendar month."""
-        # S8 drops Verification below the eligible-session evidence floor; this
-        # payload's absence is distinct from a blended/mismatched signal window.
-        self.assertNotIn("Verification", {
-            axis["name"] for pillar in self.summary["profile"]["aq"]["pillars"]
-            for axis in pillar["axes"]})
+        # S8 left this fixture without a scored Verification axis (no eligible change
+        # session), so the window is checked on Skill fluency, which counts the same
+        # review-skill calls on both sides of the old bucket boundary.
+        skill = next(axis for pillar in self.summary["profile"]["aq"]["pillars"]
+                     for axis in pillar["axes"] if axis["name"] == "Skill fluency")
+        self.assertEqual(skill["signals"]["skills_total"],
+                         _REVIEW_CALLS_OUTSIDE + _REVIEW_CALLS_INSIDE)
+        self.assertEqual(skill["signals"]["tool_calls"],
+                         self.stats["volume"]["tool_calls_total"])
 
 
 class TestToolsDiagnosticReadsOneWindow(_RealRun):

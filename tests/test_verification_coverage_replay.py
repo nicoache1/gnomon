@@ -152,8 +152,7 @@ class EvidenceFloorF8Tests(unittest.TestCase):
     rather than publish a ratio computed from 4 or fewer sessions."""
 
     def test_verification_coverage_below_floor_is_unavailable(self):
-        # S8: below MIN_ELIGIBLE_SESSIONS both coverage terms are unavailable.
-        # S8: below-floor eligibility drops both coverage terms and the axis.
+        # S8: below MIN_ELIGIBLE_SESSIONS both coverage terms, and so the axis, drop.
         below = _v17_window_block(eligible=MIN_ELIGIBLE_SESSIONS - 1,
                                   review_uses=6, test_covered=MIN_ELIGIBLE_SESSIONS - 1)
         stats = stats_from_scoring_block(below)

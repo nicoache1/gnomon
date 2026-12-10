@@ -459,10 +459,9 @@ class TestRateEvidenceFloorDropsNoiseInsteadOfSaturating(unittest.TestCase):
         craft = next(p for p in compute_aq(thin)["pillars"] if p["name"] == "Craft")
         self.assertIn("Verification", craft.get("not_applicable", []))
 
-    def test_a_corpus_above_the_floor_scores_exactly_as_before(self):
-        # S8: high tool volume does not alter the two session-coverage ratios.
-        """The floor must not touch a corpus that carries real evidence: a denominator above
-        the review floor and measured coverage, and both halves score normally."""
+    def test_a_corpus_with_evidence_scores_both_coverage_halves(self):
+        """S8: a corpus with measured coverage over enough eligible sessions scores test and
+        review coverage equally; tool volume only feeds the per-call review diagnostic."""
         thick = _corpus([_block(source="claude", sessions=12, tool_calls=900,
                                 review_uses=4, eligible=10, test_covered=6,
                                 ordered_measured=True)])
@@ -473,14 +472,12 @@ class TestRateEvidenceFloorDropsNoiseInsteadOfSaturating(unittest.TestCase):
         expected = .5 * (6 / 10) + .5 * (4 / 10)
         self.assertAlmostEqual(_norm(thick, "Craft", "Verification"), expected, places=9)
 
-    def test_a_measured_zero_denominator_keeps_its_existing_fail_closed_zero(self):
-        # S8: no eligible sessions leave the Verification axis unavailable.
-        """The floor only applies where a rate is computable at all. Zero tool calls stays
-        the deliberate 0.0 of TestFailClosedAndObservability above (no numerator can
-        saturate a term that is never divided), so that decision is not silently reversed."""
+    def test_a_zero_tool_corpus_has_no_verification_to_score(self):
+        """S8: Verification is per-change-session coverage, so a corpus with no tool calls
+        has no eligible change session and the axis is not applicable rather than a phantom
+        score from review volume."""
         idle = _corpus([_block(source="claude", sessions=40, tool_calls=0, test_runs=7,
                                review_uses=7)])
-        # S8: zero eligible sessions leave both verification coverage terms unmeasured.
         craft = next(p for p in compute_aq(idle)["pillars"] if p["name"] == "Craft")
         self.assertIn("Verification", craft.get("not_applicable", []))
 

@@ -114,5 +114,18 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertEqual(verification["normalized_score"], 0.6)
 
 
+    def test_quoted_separators_do_not_hide_a_review_command(self):
+        self.assertTrue(_is_review_call(
+            "Bash", {}, 'gh pr review 12 --comment --body "nit; fine | ok"'))
+        self.assertTrue(_is_review_call(
+            "Bash", {}, "FOO=1 nohup gentle-ai review start --cwd ."))
+
+    def test_review_agent_names_match_whole_words(self):
+        self.assertTrue(_is_review_call("Agent", {"subagent_type": "review-risk"}))
+        self.assertTrue(_is_review_call("Agent", {"subagent_type": "jd-judge-a"}))
+        self.assertTrue(_is_review_call("Agent", {"subagent_type": "tribunal:tribunal-refuter"}))
+        self.assertFalse(_is_review_call("Agent", {"subagent_type": "ui-previewer"}))
+
+
 if __name__ == "__main__":
     unittest.main()

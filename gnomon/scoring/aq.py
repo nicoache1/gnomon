@@ -476,22 +476,21 @@ def compute_aq(stats):
     # also floor it at 0 here — otherwise the ratio (and, since sat(x, 1.0) =
     # min(1.0, x/target) does not bound from below either, the SCORED term
     # too) goes negative and unfairly lowers Verification.
-    _test_covered_clamped = (max(0, min(_test_covered, eligible))
-                             if _test_covered_measured and eligible else _test_covered)
-    _verif_coverage = (_test_covered_clamped / eligible
-                       if _test_covered_measured and eligible else None)
-    # F8 — same C7 significance floor as ordered_planning/planning_habit below:
-    # a coverage ratio over fewer than MIN_ELIGIBLE_SESSIONS eligible sessions
-    # is noise (e.g. 100% over 1 session), so drop the term (None ->
-    # renormalized onto the remaining measured coverage term) instead of scoring it.
-    verification_coverage = (None if (ordered_state != "measured" or not eligible
-                                      or not _test_covered_measured
-                                      or eligible < MIN_ELIGIBLE_SESSIONS)
-                             # OBS 2 — belt-and-suspenders: the numerator clamp above
-                             # already guarantees _verif_coverage is in [0, 1] here, but
-                             # clamp both bounds explicitly so the SCORED term can never
-                             # go negative even if the numerator clamp is bypassed.
-                             else max(0.0, min(1.0, _verif_coverage)))
+    def _session_coverage(covered):
+        """(raw ratio, scored term) for a per-change-session coverage numerator.
+
+        The raw ratio is None when the numerator is absent or there is no denominator; the
+        numerator is clamped into [0, eligible] first (F9, OBS 2), so the ratio is in [0, 1].
+        The scored term is also None below the C7 significance floor (F8) or when ordered
+        facts are not measured, so wsum renormalizes onto the other term."""
+        if covered is None or not eligible:
+            return None, None
+        raw = max(0, min(covered, eligible)) / eligible
+        if ordered_state != "measured" or eligible < MIN_ELIGIBLE_SESSIONS:
+            return raw, None
+        return raw, raw
+
+    _verif_coverage, verification_coverage = _session_coverage(_test_covered)
     # Grounding is descriptive rather than scored because the ratio includes model thinking.
     # Context Intelligence: PURE per-session grounding COVERAGE, not knowledge-MCP call/
     # server volume (the old `<50 calls` gate was gameable by auto-fired knowledge-MCP
@@ -528,17 +527,7 @@ def compute_aq(stats):
                        (.4, (1.0 if _compounding_skills_matched else 0.6), "skill_reads"),
                        axis="Compounding")
     _review_covered = b.get("review_covered_change_sessions")
-    _review_covered_measured = _review_covered is not None
-    _review_covered_clamped = (max(0, min(_review_covered, eligible))
-                               if _review_covered_measured and eligible
-                               else _review_covered)
-    _review_coverage_raw = (_review_covered_clamped / eligible
-                            if _review_covered_measured and eligible else None)
-    review_coverage = (
-        None if (ordered_state != "measured" or not eligible
-                 or not _review_covered_measured
-                 or eligible < MIN_ELIGIBLE_SESSIONS)
-        else max(0.0, min(1.0, _review_coverage_raw)))
+    _, review_coverage = _session_coverage(_review_covered)
     # Test and review coverage are both per-change-session fractions. A missing review
     # numerator remains unmeasured and is dropped by wsum rather than scored as zero.
     _review_skills_applicable = "skill_reads" in caps

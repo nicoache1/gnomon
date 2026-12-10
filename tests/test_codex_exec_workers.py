@@ -454,6 +454,48 @@ class TestCodexExecWorkers(unittest.TestCase):
                 self.assertEqual(dict(links.children), {"child-one": ("parent", "fan"),
                                                          "child-two": ("parent", "fan")})
 
+    def _one_launch_two_children(self, root, command, order):
+        claude_path = os.path.join(root, "claude.jsonl")
+        rows = [
+            {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+             "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                 {"type": "tool_use", "id": "one", "name": "Bash",
+                  "input": {"command": command}}]}},
+            {"type": "user", "sessionId": "parent", "cwd": "/repo",
+             "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                 {"type": "tool_result", "tool_use_id": "one"}]}},
+        ]
+        with open(claude_path, "w") as fh:
+            fh.writelines(json.dumps(row) + "\n" for row in rows)
+        children = []
+        for child, second in (("child-a", 2), ("child-b", 3)):
+            path = os.path.join(root, child + ".jsonl")
+            with open(path, "w") as fh:
+                fh.write(json.dumps({"type": "session_meta",
+                                     "timestamp": f"2026-06-01T12:00:0{second}Z",
+                                     "payload": {"id": child, "originator": "codex_exec",
+                                                 "cwd": "/repo"}}) + "\n")
+                fh.write(json.dumps({"type": "response_item", "payload": {
+                    "type": "message", "role": "user", "content": "work"}}) + "\n")
+            children.append(("codex", path, "codex"))
+        if order == "reversed":
+            children.reverse()
+        return build_codex_exec_link_index([("claude", claude_path, "claude"), *children])
+
+    def test_loop_words_inside_a_prompt_do_not_unbound_a_single_launch(self):
+        with tempfile.TemporaryDirectory() as root:
+            links = self._one_launch_two_children(
+                root, 'codex exec -C /repo "fix the bug for users while testing"', "forward")
+        self.assertEqual(len(links.children), 1)
+
+    def test_competing_children_link_the_same_way_in_any_file_order(self):
+        winners = set()
+        for order in ("forward", "reversed"):
+            with self.subTest(order), tempfile.TemporaryDirectory() as root:
+                links = self._one_launch_two_children(root, "codex exec -C /repo", order)
+                winners.add(tuple(sorted(links.children)))
+        self.assertEqual(winners, {("child-a",)})
+
     def test_parallel_exec_children_skip_injected_first_message(self):
         # Real codex exec rollouts open with an injected AGENTS.md user message; the
         # prompt evidence must come from the first human prompt after it.

@@ -494,6 +494,12 @@ class BlendedAqExact(unittest.TestCase):
         # the score (full-window dilutes the two; recent_30d sees only the edits).
         for i in range(5):
             rows += _dense_session(f"recent-{i}", recent_ts + timedelta(hours=i), calls=40, tool="Edit")
+        # S9 took Grounding (the Read-vs-Edit contrast) out of the score, so the recent slice
+        # also uses tools the history never touched: the two windows then differ on a scored
+        # axis and the blend still moves the AQ.
+        for i, tool in enumerate(("Grep", "Glob", "Write", "WebFetch", "NotebookEdit")):
+            rows += _dense_session(f"recent-wide-{i}", recent_ts + timedelta(hours=6 + i),
+                                   calls=40, tool=tool)
         cls._stats, summary = _run_claude_summary(cls, rows)
         bucket_since = (now - timedelta(days=30)).strftime("%Y-%m-%d")
         bucket_stats, _ = _run_claude_summary(
@@ -513,11 +519,9 @@ class BlendedAqExact(unittest.TestCase):
         published aq_diagnostic's own blend record instead)."""
         aq = self._summary["profile"]["aq"]
         self.assertIn("blend", aq, "fixture produced no blend at all")
-        # S9 removes Grounding from Craft and rounds published AQ to integers;
-        # distinct underlying components may therefore serialize to the same AQ.
-        # The historical blend remains meaningfully exercised by its component data.
-        self.assertIsInstance(aq["blend"]["full_aq"], int)
-        self.assertTrue(aq["blend"]["buckets"])
+        components = {b["id"]: b["component_aq"] for b in aq["blend"]["buckets"]}
+        self.assertNotEqual(components["recent_30d"], components["full_window"],
+                            "both windows score the same, so the blend is vacuous")
 
     def test_replayed_blended_aq_matches_canonical_exactly(self):
         result = replay(self._summary)

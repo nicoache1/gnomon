@@ -549,7 +549,7 @@ class TestPlanningSkillSessions(unittest.TestCase):
         self.assertEqual(source["behavior"]["planning_skill_sessions"], 0)
         self.assertEqual(month["behavior"]["planning_skill_sessions"], 0)
 
-    def test_plan_mode_counts_as_planning_practice_in_window_source_or_month(self):
+    def test_plan_mode_without_a_change_session_is_not_planning_practice(self):
         """Claude Code plan mode (ExitPlanMode) and Cursor's create_plan (EnterPlanMode)
         must reach the qualified numerator in every slice, not just the legacy union."""
         acc = Accumulator()
