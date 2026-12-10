@@ -105,8 +105,13 @@ class TestLinkedWorkerCoverage(unittest.TestCase):
                                      "call_id": "plan-read", "arguments": json.dumps(
                                          {"cmd": "cat ~/.codex/skills/writing-plans/SKILL.md"})}})
         stats, narrative = self._run(claude, codex)
-        for behavior in (stats["behavior"],
-                         narrative["_per_source_stats"]["claude"]["behavior"]):
+        # The worker's read is observed as a skill use, and nothing else plans.
+        self.assertEqual(dict(stats["stack"]["skills_all"]),
+                         {"security-review": 1, "writing-plans": 1})
+        claude_slice = narrative["_per_source_stats"]["claude"]
+        months = (stats["_scoring_monthly_full"][0]["stats_full"]["behavior"],
+                  claude_slice["_scoring_monthly_full"][0]["stats_full"]["behavior"])
+        for behavior in (stats["behavior"], claude_slice["behavior"], *months):
             self.assertEqual((behavior["planning_skill_sessions"],
                               behavior["planning_skill_eligible_sessions"]), (0, 1))
 
