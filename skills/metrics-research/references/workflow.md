@@ -2,27 +2,27 @@
 
 Run everything from the root of a gnomon checkout. `$REPO` is that root and `$SCRATCH` a directory outside it (`SCRATCH=$(mktemp -d)`).
 
-## 1. Vendor research
+## Vendor research
 
 Launch one researcher per vendor at the same time, each with `assets/vendor-researcher-prompt.md` filled in. Give the vendor that the user's corpus uses most a deeper pass. Keep every returned quote with its URL and date. Reject a claim that has no source, and mark it as a gap.
 
-## 2. Formula map
+## Formula map
 
-For each pillar and axis, record: the formula (`gnomon/scoring/aq.py`, `gnomon/scoring/gstack.py`), the counters it reads (`gnomon/cli/accumulator.py`), the classification it relies on (`gnomon/taxonomy.py`), and which sources can measure it (`docs/data/metrics.json`). Then list every vendor claim that touches one of those counters. Save it as `.context/metrics-proposal-draft.md` before step 3.
+For each pillar and axis, record: the formula (`gnomon/scoring/aq.py`, `gnomon/scoring/gstack.py`), the counters it reads (`gnomon/cli/accumulator.py`), the classification it relies on (`gnomon/taxonomy.py`), and which sources can measure it (`docs/data/metrics.json`). Then list every vendor claim that touches one of those counters. Save it as `.context/metrics-proposal-draft.md` before any blind agent runs.
 
-## 3. Blind agents
+## Blind agents
 
 A blind agent is a fresh subagent with no access to this conversation. Give it only what each brief lists.
 
 | Agent | Input | Returns |
 |---|---|---|
-| 1, proposal | code paths from step 2, the source URLs | its own list of metrics a model or harness habit now drives, with formula and evidence |
+| 1, proposal | code paths from the formula map, the source URLs | its own list of metrics a model or harness habit now drives, with formula and evidence |
 | 2, simulation audit | the written simulation spec, the scratch scripts, one month's `stats.json` | whether the simulation matches the spec, plus an independent recomputation of that month |
 | 3, classification | each planned change, the code, transcript samples | class A, B or C with evidence, and whether it needs a contract bump |
 
 Diff agent 1 against the draft. Where they disagree, keep both views in `.context/metrics-proposal-v1.md` and say which evidence decides.
 
-## 4. Drift per month
+## Drift per month
 
 Run gnomon once per calendar month:
 
@@ -40,14 +40,16 @@ Read per month:
 
 Split Codex rollouts by `session_meta.payload.originator` (`codex_exec` is a non-interactive run; interactive sessions show `codex_cli_rs` or `codex_vscode`) before reading any Codex trend. A metric that moves with the model mix and not with the developer's sessions is a class B suspect.
 
-## 5. Simulation
+## Simulation
 
 Copy `gnomon/scoring/aq.py` and `gnomon/scoring/gstack.py` into `$SCRATCH`. Apply each proposal with exact-match replacements that assert the old text exists once. Score every month's `stats.json` with the current and the patched module and tabulate the AQ, pillar and axis deltas. Write the spec of each patch before running it; blind agent 2 audits against that spec.
 
-## 6. Acceptance for class A fixes
+That gives corpus-level deltas only. For deltas per source, apply the same patch in a `git worktree` of the checkout, rerun the month command from it, and compare `profiles_by_source` with the unpatched run. Originator is not a scoring partition, so report it as drift evidence (session and signal counts per originator), not as a simulated delta.
+
+## Acceptance for class A fixes
 
 Before committing a fix, measure it on a real month: count the affected records with the base code and with the fix, in-process, using a probe that patches nothing but the measurement. Report both counts. A fix with green synthetic tests and no real-data movement is not accepted.
 
-## 7. Versioning
+## Versioning
 
 Any scoring change bumps the contract. Follow `CONTRIBUTING.md` and update `docs/metrics/scoring-reference.md`, `docs/data/metrics.json` and `docs/metrics/whats-new.md`.
