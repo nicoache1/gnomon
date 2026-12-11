@@ -63,7 +63,11 @@ class TestReviewCoverage(unittest.TestCase):
             "Bash", {}, "/home/u/.local/bin/tribunal-engine run --pr 12"))
         self.assertFalse(_is_review_call("Bash", {}, "tribunal-engine status"))
         self.assertFalse(_is_review_call("Bash", {}, "echo tribunal-engine run"))
+
+    def test_review_commands_match_their_first_token_by_basename(self):
         self.assertTrue(_is_review_call("Bash", {}, "/usr/local/bin/gh pr review 12"))
+        self.assertTrue(_is_review_call("Bash", {}, "./bin/codex review"))
+        self.assertFalse(_is_review_call("Bash", {}, "/usr/local/bin/gh pr view 12"))
 
     def test_review_skill_names_accept_the_plural_and_reject_pr_listing(self):
         self.assertTrue(_is_review_call("Skill", {"skill": "responding-to-pr-reviews"}))
