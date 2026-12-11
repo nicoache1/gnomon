@@ -117,6 +117,29 @@ class TestOrphanCodexExecWorkers(unittest.TestCase):
                     self.assertEqual(behavior["planning_skill_sessions"], expected)
                     self.assertEqual(behavior["planning_skill_eligible_sessions"], 1)
 
+    def test_empty_user_messages_are_not_genuine_prompts(self):
+        with tempfile.TemporaryDirectory() as root:
+            links = build_codex_exec_link_index(_write(root, {
+                "worker": _rollout("worker", ["machine prompt", ""]),
+                "silent": _rollout("silent", [""]),
+            }))
+        self.assertEqual(links.orphans, frozenset({"worker"}))
+
+    def test_orphan_with_a_replayed_session_meta_still_leaves_the_counts(self):
+        rows = _rollout("worker", ["machine prompt"])
+        rows.insert(1, {"type": "session_meta", "timestamp": rows[0]["timestamp"],
+                        "payload": {"id": "replayed-id", "cwd": "/repo",
+                                    "originator": "codex_exec"}})
+        with tempfile.TemporaryDirectory() as root:
+            sources = _write(root, {"worker": rows,
+                                    "chat": _rollout("chat", ["first ask", "follow-up"])})
+            preflight = _source_session_ids(sources, None, None, {})
+            stats, _ = _accumulate(sources, None, None, {}, False, verbose=False)
+        self.assertEqual(preflight["codex"], {"chat"})
+        self.assertEqual(stats["volume"]["total_sessions"], 1)
+        self.assertEqual(stats["behavior"]["eligible_change_sessions"], 1)
+        self.assertEqual(stats["volume"]["tool_calls_total"], 6)
+
 
 if __name__ == "__main__":
     unittest.main()

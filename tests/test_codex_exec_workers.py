@@ -251,6 +251,9 @@ class TestCodexExecWorkers(unittest.TestCase):
         rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-02T12:00:05Z",
                         "payload": {"id": "replayed-later-id", "cwd": ROOT_CWD,
                                     "originator": "codex_exec"}})
+        # A second genuine prompt keeps it a conversation, not an orphan worker.
+        rows.append({"type": "response_item", "timestamp": "2026-06-02T12:00:06Z",
+                     "payload": {"type": "message", "role": "user", "content": "follow-up"}})
         events = list(_codex_events_from_rows(rows, links=None))
         self.assertEqual({ev.get("sessionId") for ev in events}, {"replayed-later-id"})
         acc = self._run(codex=rows)  # outside the call window: unlinked
