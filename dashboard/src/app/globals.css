@@ -1,16 +1,19 @@
 @import "tailwindcss";
 
+/* Legacy palette for /cli-auth, which is styled with the Tailwind utilities
+   below (bg-paper, text-ink-60, border-hairline …). The names are kept so that
+   page does not change; the values now follow the landing's palette (slate
+   ink, Xmartlabs pink) so the sign-in screen matches the rest of the app. */
 :root {
-  --paper: #F6F1E6;     /* ground — cream stock */
-  --paper-2: #EFE8D8;   /* recessed panel / track wells */
-  --ink: #262016;       /* espresso ink — text, primary button, dark bars */
-  --ink-60: #6E655A;    /* secondary text */
-  --ink-30: #B4AA9A;    /* tertiary text / strong rule */
-  --hairline: #D8CFBC;  /* hairline rules — the primary structural device */
-  --accent: #B4451F;    /* terracotta — the one accent */
-  --gain: #4A6A45;      /* moss — positive deltas */
-  --loss: #9A3B22;      /* burnt — negative deltas */
-  --parch: #C9B99A;     /* parchment — 3rd chart series / older level bars */
+  --paper: #FFFFFF;     /* ground */
+  --paper-2: #F0F0F0;   /* recessed panel / track wells */
+  --ink: #222831;       /* text, primary button, dark bars */
+  --ink-60: #4D596B;    /* secondary text */
+  --ink-30: #C9CDD4;    /* tertiary text / strong rule */
+  --hairline: #E3E5E8;  /* hairline rules */
+  --gain: #15734A;      /* positive deltas */
+  --loss: #A23B2A;      /* negative deltas */
+  --parch: #FFBDD4;     /* 3rd chart series / older level bars */
 }
 
 /* Register the palette with Tailwind so the tokens are reachable as utilities
@@ -30,7 +33,7 @@
   --font-body: var(--font-body);
 }
 
-html { background: #E9E2D2; }  /* gutter outside the sheet */
+html { background: var(--paper-2); }
 body {
   background: var(--paper);
   color: var(--ink);
@@ -41,52 +44,53 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-.serif { font-family: var(--font-display), Georgia, serif; }
+.serif { font-family: var(--font-display), system-ui, sans-serif; }
 .num { font-variant-numeric: tabular-nums; }
 
-/* The UA default focus ring is low-contrast on cream paper, and this UI is
-   driven by keyboard from the sort headers and the unit toggle. */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 /* ============================================================================
-   gnomon design system v2 — the "instrument" direction (blue/grey, Archivo +
-   IBM Plex Mono, no cards). Scoped entirely to new custom-property names, so
-   nothing above this line (and nothing on /cli-auth, out of scope for this
-   redesign) changes. Ported verbatim from design_handoff_gnomon/design_system.
+   gnomon design system v3 — the landing's look (gnomon.xmartlabs.com): slate
+   ink on white cards over a light grey page, one Xmartlabs pink accent, Outfit
+   for text and Space Grotesk for display type and figures, rounded corners.
    ========================================================================= */
 
 :root {
-  /* ---- Base: neutrals. Cool, desaturated, printer-ink greys. ---- */
-  --grey-0: #FFFFFF;
-  --grey-25: #FBFBFB;
-  --grey-50: #F4F5F5;
-  --grey-100: #E9EAEA;
-  --grey-200: #D5D7D7;
-  --grey-300: #B4B7B7;
-  --grey-400: #8B8F8F;
-  --grey-500: #6A6E6E;
-  --grey-600: #4E5252;
-  --grey-700: #383B3B;
-  --grey-800: #232626;
-  --grey-900: #141616;
-  --grey-950: #0A0B0B;
+  /* ---- Base: neutrals. Cool slate, from the landing's #222831 ink. ---- */
+  --slate-0: #FFFFFF;
+  --slate-25: #FCFCFF;
+  --slate-50: #F0F0F0;
+  --slate-100: #E3E5E8;
+  --slate-200: #C9CDD4;
+  --slate-300: #A3AAB5;
+  --slate-400: #848D9A;
+  --slate-500: #5F6B7C;
+  --slate-600: #4D596B;
+  --slate-700: #39424F;
+  --slate-800: #2C333D;
+  --slate-900: #222831;
+  --slate-950: #161A20;
 
-  /* ---- Base: accent. Instrument blue, built around #2A78D6. --blue-500 is
+  /* ---- Base: accent. Xmartlabs pink, built around #EE1A64. --pink-500 is
      the brand hue and the chart fill. Anything that CARRIES TEXT (links,
-     primary buttons) uses --blue-600, which clears 4.5:1 against white. ---- */
-  --blue-50: #EBF2FC;
-  --blue-100: #CFE0F7;
-  --blue-200: #9EC2EF;
-  --blue-300: #6BA1E4;
-  --blue-400: #4189DC;
-  --blue-500: #2A78D6;
-  --blue-600: #1F60B0;
-  --blue-700: #17498A;
-  --blue-800: #103361;
-  --blue-900: #0A2242;
+     primary buttons, accent figures) uses --pink-600, which clears 4.5:1
+     against white and the grey page; #EE1A64 itself does not. ---- */
+  --pink-50: #FFF0F5;
+  --pink-100: #FFBDD4;
+  --pink-200: #F686AE;
+  --pink-300: #F4508A;
+  --pink-500: #EE1A64;
+  --pink-600: #B5174E;
+  --pink-700: #8F123D;
+  --pink-800: #5E0C28;
+  --pink-900: #3A0719;
+
+  /* ---- Brand mark. The two-triangle gnomon keeps its own blues, as on the landing. ---- */
+  --mark-light: #9EC2EF;
+  --mark-dark: #2A78D6;
 
   /* ---- Base: signal. Used only for status, never decoration. ---- */
   --moss-100: #DCEDE3;
@@ -99,38 +103,40 @@ body {
   --ochre-500: #8A6516;
 
   /* ---- Semantic: text ---- */
-  --text-primary: var(--grey-900);
-  --text-secondary: var(--grey-500);
-  --text-tertiary: #6E7272;
+  --text-primary: var(--slate-900);
+  --text-secondary: var(--slate-600);
+  --text-tertiary: var(--slate-500);
   /* Non-text only: aria-hidden marks, chevrons, hairline glyphs. Never words. */
-  --text-decorative: var(--grey-400);
-  --text-inverse: var(--grey-0);
-  --text-accent: var(--blue-600);
+  --text-decorative: var(--slate-300);
+  --text-inverse: var(--slate-0);
+  --text-accent: var(--pink-600);
 
-  /* ---- Semantic: surfaces ---- */
-  --surface-page: var(--grey-0);
-  --surface-raised: var(--grey-0);
-  --surface-sunken: var(--grey-50);
-  --surface-hover: var(--grey-50);
-  --surface-active: var(--grey-100);
-  --surface-inverse: var(--grey-900);
-  --surface-accent-subtle: var(--blue-50);
+  /* ---- Semantic: surfaces. The page is grey; content sits on white cards. ---- */
+  --surface-page: var(--slate-50);
+  --surface-raised: var(--slate-0);
+  --surface-sunken: var(--slate-50);
+  --surface-hover: var(--slate-50);
+  --surface-active: var(--slate-100);
+  --surface-inverse: var(--slate-900);
+  --surface-accent-subtle: var(--pink-50);
+  /* The dark band the header sits on — the landing's hero colour. */
+  --surface-band: var(--slate-900);
+  --surface-footer: #14181E;
 
-  /* ---- Semantic: rules. Three weights, nothing else. ---- */
-  --rule-strong: var(--grey-900);
-  --rule-default: var(--grey-200);
-  --rule-subtle: var(--grey-100);
+  /* ---- Semantic: rules ---- */
+  --rule-strong: var(--slate-900);
+  --rule-default: var(--slate-100);
+  --rule-subtle: var(--slate-100);
 
   /* ---- Semantic: accent ---- */
-  --accent: var(--blue-600);
-  --accent-hover: var(--blue-700);
-  --accent-pressed: var(--blue-800);
-  --accent-on: var(--grey-0);
-  --accent-subtle: var(--blue-50);
-  /* Brand hue for fills that never carry text: chart series, the mark's darker triangle. */
-  --accent-mark: var(--blue-500);
-  /* The mark's lighter, secondary triangle. */
-  --accent-mark-shadow: var(--blue-200);
+  --accent: var(--pink-600);
+  --accent-hover: var(--pink-700);
+  --accent-pressed: var(--pink-800);
+  --accent-on: var(--slate-0);
+  --accent-subtle: var(--pink-50);
+  /* Brand hue for fills that never carry text: chart series. */
+  --accent-mark: var(--pink-500);
+  --accent-mark-shadow: var(--pink-100);
 
   /* ---- Semantic: status. Always paired with a glyph or word, never colour alone. ---- */
   --positive: var(--moss-500);
@@ -139,65 +145,81 @@ body {
   --negative-subtle: var(--clay-100);
   --warning: var(--ochre-500);
   --warning-subtle: var(--ochre-100);
-  --neutral: var(--grey-400);
+  --neutral: var(--slate-500);
 
-  /* ---- Semantic: data. A single blue ramp plus grey. Ordered, not categorical. ---- */
-  --chart-1: var(--blue-500);
-  --chart-2: var(--blue-300);
-  --chart-3: var(--blue-100);
-  --chart-4: var(--grey-300);
-  --chart-track: var(--grey-100);
-  --chart-grid: var(--grey-200);
+  /* ---- Semantic: data. A single pink ramp plus slate. Ordered, not categorical. ---- */
+  --chart-1: var(--pink-500);
+  --chart-2: var(--pink-200);
+  --chart-3: var(--pink-100);
+  --chart-4: var(--slate-200);
+  --chart-track: var(--slate-50);
+  --chart-grid: var(--slate-100);
+
+  /* ---- Semantic: AQ tiers. The landing's six-level ladder, Novice to Elite. ---- */
+  --tier-novice: var(--slate-100);
+  --tier-apprentice: var(--pink-100);
+  --tier-adequate: var(--pink-200);
+  --tier-proficient: var(--pink-300);
+  --tier-advanced: var(--pink-500);
+  --tier-elite: var(--pink-600);
 
   /* ---- Semantic: focus ---- */
-  --focus-ring: var(--blue-500);
+  --focus-ring: var(--pink-200);
 
   /* ---- Typography ---- */
   --font-ui: var(--font-body), "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-figure: var(--font-mono-gn), ui-monospace, "SF Mono", Menlo, monospace;
+  /* Space Grotesk is the landing's display face: page and section titles and
+     the few hero figures (the AQ, a card's lead number). Everything else,
+     data in tables and bars included, is set in Outfit, as on the landing. */
+  --font-display-gn: var(--font-display), var(--font-ui);
+  --font-hero: var(--font-display), var(--font-ui);
+  --font-figure: var(--font-ui);
+  --font-label: var(--font-ui);
 
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
 
-  --size-metric-xl: 88px;
+  --size-metric-xl: 72px;
   --size-metric-lg: 64px;
   --size-metric-md: 40px;
   --size-metric-sm: 28px;
   --size-metric-xs: 20px;
 
+  --size-display: 56px;
   --size-title-lg: 32px;
-  --size-title-md: 24px;
+  --size-title-md: 22px;
   --size-title-sm: 19px;
 
   --size-body-lg: 16px;
   --size-body: 15px;
   --size-body-sm: 13px;
 
-  --size-label: 11px;
+  --size-label: 12px;
   --size-label-lg: 12px;
 
-  --leading-metric: 0.88;
-  --leading-tight: 1.15;
+  --leading-metric: 1;
+  --leading-tight: 1.1;
   --leading-snug: 1.3;
   --leading-body: 1.5;
 
-  --tracking-metric: -0.025em;
-  --tracking-title: -0.015em;
+  --tracking-metric: -0.02em;
+  --tracking-title: -0.01em;
   --tracking-body: 0;
-  --tracking-label: 0.1em;
+  --tracking-label: 0.12em;
 
-  --type-metric-xl: var(--weight-medium) var(--size-metric-xl) / var(--leading-metric) var(--font-figure);
-  --type-metric-lg: var(--weight-medium) var(--size-metric-lg) / var(--leading-metric) var(--font-figure);
-  --type-metric-md: var(--weight-medium) var(--size-metric-md) / var(--leading-metric) var(--font-figure);
-  --type-metric-sm: var(--weight-medium) var(--size-metric-sm) / var(--leading-tight) var(--font-figure);
-  --type-title-lg: var(--weight-semibold) var(--size-title-lg) / var(--leading-tight) var(--font-ui);
-  --type-title-md: var(--weight-semibold) var(--size-title-md) / var(--leading-tight) var(--font-ui);
+  --type-metric-xl: var(--weight-bold) var(--size-metric-xl) / var(--leading-metric) var(--font-hero);
+  --type-metric-lg: var(--weight-bold) var(--size-metric-lg) / var(--leading-metric) var(--font-hero);
+  --type-metric-md: var(--weight-bold) var(--size-metric-md) / var(--leading-metric) var(--font-hero);
+  --type-metric-sm: var(--weight-bold) var(--size-metric-sm) / var(--leading-tight) var(--font-hero);
+  --type-title-lg: var(--weight-bold) var(--size-title-lg) / var(--leading-tight) var(--font-display-gn);
+  --type-title-md: var(--weight-bold) var(--size-title-md) / var(--leading-tight) var(--font-display-gn);
   --type-title-sm: var(--weight-semibold) var(--size-title-sm) / var(--leading-snug) var(--font-ui);
+  --type-body-lg: var(--weight-regular) var(--size-body-lg) / var(--leading-body) var(--font-ui);
   --type-body: var(--weight-regular) var(--size-body) / var(--leading-body) var(--font-ui);
   --type-body-sm: var(--weight-regular) var(--size-body-sm) / var(--leading-body) var(--font-ui);
-  --type-label: var(--weight-medium) var(--size-label) / 1.2 var(--font-figure);
+  --type-label: var(--weight-semibold) var(--size-label) / 1.2 var(--font-label);
 
   /* ---- Spacing. 4px base, 2 and 6 reserved for optical work in controls. ---- */
   --space-0: 0;
@@ -216,10 +238,11 @@ body {
   --space-13: 80px;
   --space-14: 96px;
 
-  --layout-max: 1180px;
+  --layout-max: 1240px;
+  --card-pad-lg: var(--space-11);
   --layout-gutter: var(--space-9);
   --layout-column-gap: var(--space-10);
-  --layout-section-gap: var(--space-11);
+  --layout-section-gap: var(--space-8);
   --layout-block-gap: var(--space-8);
 
   --control-sm: 32px;
@@ -231,15 +254,20 @@ body {
   --rule-width-strong: 2px;
 
   --radius-none: 0;
-  --radius-sm: 2px;
-  --radius-md: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-full: 999px;
 
   --shadow-none: none;
-  --shadow-overlay: 0 1px 2px rgba(10, 11, 11, 0.06), 0 8px 24px rgba(10, 11, 11, 0.10);
+  --shadow-card: none;
+  /* The landing's hero card: a white panel lifted off the dark band. */
+  --shadow-hero: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 1px 2px rgba(34, 40, 49, 0.06), 0 12px 32px rgba(34, 40, 49, 0.14);
 
-  --focus-ring-width: 2px;
-  --focus-ring-offset: 2px;
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 3px;
 
   /* ---- Motion. Confirmation, never entertainment — nothing bounces. ---- */
   --duration-instant: 80ms;
@@ -254,32 +282,34 @@ body {
 }
 
 [data-theme="dark"] {
-  --text-primary: var(--grey-50);
-  --text-secondary: var(--grey-400);
-  --text-tertiary: #9AA0A0;
-  --text-decorative: var(--grey-500);
-  --text-inverse: var(--grey-950);
-  --text-accent: var(--blue-200);
+  --text-primary: var(--slate-0);
+  --text-secondary: var(--slate-200);
+  --text-tertiary: var(--slate-300);
+  --text-decorative: var(--slate-600);
+  --text-inverse: var(--slate-900);
+  --text-accent: var(--pink-200);
 
-  --surface-page: var(--grey-950);
-  --surface-raised: var(--grey-900);
-  --surface-sunken: var(--grey-900);
-  --surface-hover: var(--grey-800);
-  --surface-active: var(--grey-700);
-  --surface-inverse: var(--grey-50);
-  --surface-accent-subtle: var(--blue-900);
+  --surface-page: var(--slate-950);
+  --surface-raised: var(--slate-900);
+  --surface-sunken: var(--slate-800);
+  --surface-hover: var(--slate-800);
+  --surface-active: var(--slate-700);
+  --surface-inverse: var(--slate-50);
+  --surface-accent-subtle: var(--pink-900);
+  --surface-band: #0E1115;
+  --surface-footer: #08090B;
 
-  --rule-strong: var(--grey-300);
-  --rule-default: var(--grey-700);
-  --rule-subtle: var(--grey-800);
+  --rule-strong: var(--slate-200);
+  --rule-default: var(--slate-700);
+  --rule-subtle: var(--slate-800);
 
-  --accent: var(--blue-300);
-  --accent-hover: var(--blue-200);
-  --accent-pressed: var(--blue-100);
-  --accent-on: var(--grey-950);
-  --accent-subtle: var(--blue-900);
-  --accent-mark: var(--blue-300);
-  --accent-mark-shadow: var(--blue-700);
+  --accent: var(--pink-200);
+  --accent-hover: var(--pink-100);
+  --accent-pressed: var(--pink-50);
+  --accent-on: var(--slate-900);
+  --accent-subtle: var(--pink-900);
+  --accent-mark: var(--pink-300);
+  --accent-mark-shadow: var(--pink-700);
 
   --positive: #7FC79E;
   --positive-subtle: #0E2E1E;
@@ -287,17 +317,67 @@ body {
   --negative-subtle: #3A1C15;
   --warning: #D6AC5C;
   --warning-subtle: #33280F;
-  --neutral: var(--grey-500);
+  --neutral: var(--slate-300);
 
-  --chart-1: var(--blue-300);
-  --chart-2: var(--blue-500);
-  --chart-3: var(--blue-800);
-  --chart-4: var(--grey-600);
-  --chart-track: var(--grey-800);
-  --chart-grid: var(--grey-700);
+  --chart-1: var(--pink-300);
+  --chart-2: var(--pink-500);
+  --chart-3: var(--pink-700);
+  --chart-4: var(--slate-600);
+  --chart-track: var(--slate-800);
+  --chart-grid: var(--slate-700);
 
-  --focus-ring: var(--blue-300);
-  --shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.6);
+  --focus-ring: var(--pink-200);
+  --shadow-overlay: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+
+/* Text and controls set directly on the dark band (header, hero copy). A card
+   placed on the band does NOT take this class, so it keeps the page tokens. */
+.gn-band {
+  color-scheme: dark;
+  --text-primary: var(--slate-0);
+  --text-secondary: var(--slate-100);
+  --text-tertiary: var(--slate-200);
+  --text-accent: var(--pink-200);
+  --positive: #7FC79E;
+  --negative: #F0A08C;
+  --neutral: var(--slate-200);
+  --chart-track: var(--slate-700);
+  --text-decorative: var(--slate-300);
+  --surface-raised: var(--slate-900);
+  --surface-hover: var(--slate-800);
+  --surface-active: var(--slate-700);
+  --rule-strong: var(--slate-200);
+  --rule-default: var(--slate-600);
+  --accent: var(--pink-200);
+  --accent-hover: var(--pink-100);
+}
+
+/* Phones: tighter gutter and display size, the landing's smaller dark-card
+   padding, and a header whose month control keeps its label for screen
+   readers only. */
+@media (max-width: 640px) {
+  :root {
+    --layout-gutter: var(--space-7);
+    --size-display: 40px;
+    --card-pad-lg: 28px;
+  }
+  /* The tier ladder becomes one row per tier instead of a sideways scroll. */
+  .gn-ladder {
+    flex-direction: column;
+    gap: var(--space-7) !important;
+    min-width: 0 !important;
+  }
+  .gn-ladder > li {
+    flex: none !important;
+  }
+  .gn-label-wide {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -309,10 +389,8 @@ body {
   }
 }
 
-/* Scoped base layer — everything under the new dashboard's root wrapper
-   (.gn-app, set in app/(dashboard)/layout.tsx). Deliberately NOT applied to
-   the bare `body`/`a`/`:focus-visible` selectors above, which /cli-auth still
-   depends on unchanged. */
+/* Scoped base layer — everything under the dashboard's root wrapper
+   (.gn-app, set in app/(dashboard)/layout.tsx). */
 .gn-app {
   font: var(--type-body);
   letter-spacing: var(--tracking-body);
@@ -329,7 +407,7 @@ body {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
-.gn-app ::selection { background: var(--accent-subtle); }
+.gn-app ::selection { background: var(--pink-100); color: var(--slate-900); }
 .gn-app table { border-collapse: collapse; }
 .gn-app .gn-figure, .gn-app [data-figure] {
   font-family: var(--font-figure);

@@ -48,7 +48,7 @@ export function Select({
           background: inline ? "transparent" : "var(--surface-raised)",
           border: inline ? 0 : `var(--rule-width) solid ${focus ? "var(--accent)" : "var(--rule-default)"}`,
           borderBottom: `var(--rule-width) solid ${focus ? "var(--accent)" : inline ? "var(--rule-strong)" : "var(--rule-default)"}`,
-          borderRadius: inline ? 0 : "var(--radius-sm)",
+          borderRadius: inline ? 0 : "var(--radius-md)",
           cursor: "pointer",
           outline: "none",
           transition: "var(--transition-control)",
@@ -85,9 +85,9 @@ export function Select({
   return (
     <label
       htmlFor={selectId}
-      style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", font: "var(--type-body-sm)", color: "var(--text-secondary)" }}
+      style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", font: "var(--type-body)", color: "var(--text-secondary)" }}
     >
-      <span>{label}</span>
+      <span className="gn-label-wide">{label}</span>
       {control}
     </label>
   );

@@ -54,6 +54,19 @@ test.describe("Flow 4 · reading the team board", () => {
     await page.screenshot(shot("04-donut-hover"));
   });
 
+  test("the board opens light even when the OS is dark, like the landing; a saved choice still wins", async ({ browser }) => {
+    const context = await browser.newContext({ colorScheme: "dark" });
+    const page = await context.newPage();
+    await page.goto(SEEDED);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await context.close();
+  });
+
   test("the theme toggle flips data-theme on <html> and the icon swaps", async ({ page }) => {
     await page.goto(SEEDED);
     const html = page.locator("html");
