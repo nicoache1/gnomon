@@ -14,7 +14,7 @@ requires-python = ">=3.8"
 dependencies = []
 
 [project.urls]
-Homepage = "https://xmartlabs.github.io/gnomon/"
+Homepage = "https://gnomon.xmartlabs.com/"
 Documentation = "https://xmartlabs.github.io/gnomon/get-started/install/"
 Source = "https://github.com/xmartlabs/gnomon"
 Issues = "https://github.com/xmartlabs/gnomon/issues"

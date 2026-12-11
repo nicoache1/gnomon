@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://xmartlabs.github.io/gnomon/"><b>Documentation</b></a> ·
+  <a href="https://xmartlabs.github.io/gnomon/get-started/why-gnomon/"><b>Documentation</b></a> ·
   <a href="https://xmartlabs.github.io/gnomon/get-started/install/">Install</a> ·
   <a href="https://xmartlabs.github.io/gnomon/metrics/how-scoring-works/">How scoring works</a> ·
   <a href="https://xmartlabs.github.io/gnomon/project/privacy/">Privacy</a>
@@ -63,7 +63,7 @@ default server and follow your profile over time, or point
 
 ## Documentation
 
-The full documentation lives at **[xmartlabs.github.io/gnomon](https://xmartlabs.github.io/gnomon/)**:
+The full documentation lives at **[xmartlabs.github.io/gnomon](https://xmartlabs.github.io/gnomon/get-started/why-gnomon/)**:
 
 - [How scoring works](https://xmartlabs.github.io/gnomon/metrics/how-scoring-works/): the AQ, its pillars and levels
 - [What each source measures](https://xmartlabs.github.io/gnomon/sources/coverage/): which tool feeds which axis
