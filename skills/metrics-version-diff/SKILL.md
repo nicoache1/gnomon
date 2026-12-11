@@ -18,7 +18,7 @@ Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shi
 - Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
 - Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
 - Never report a number the scripts did not produce in this run.
-- Keep `--out` outside the repository. Never commit or share anything under it: besides the measure files it holds gnomon's full local output, prompts and quotes included.
+- Keep `--out` outside the repository. Never commit or share anything under it except `diff.json`: it also holds gnomon's full local output, prompts and quotes included.
 
 ## Decision Gates
 
@@ -34,14 +34,14 @@ An axis can carry two classes: the delta is a measurement change and the new lev
 
 1. Pick the versions: base is what the developer had (for example `gnomon-cli==0.5.0`), head is the new one (a branch, tag, pin or path).
 2. Run `python3 skills/metrics-version-diff/scripts/compare.py --base <base> --head <head> --since <date> --until <date> --out "$(mktemp -d)"`.
-3. Read `<out>/diff.md`, then `diff.json` for exact signals. Check that `sessions` moved only where a note explains it.
+3. Read `<out>/diff.md`, then `diff.json` for exact signals. Start with the "By source" table: check that sessions moved only where a note explains it, and in which source.
 4. Classify every moved axis with `references/classification.md`, largest `aq_impact` first.
 5. For each practice gap, read the axis `improve` text in `docs/data/metrics.json` and its formula.
 6. Write the report with `assets/report-template.md`.
 
 ## Output Contract
 
-Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any.
+Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any. `diff.json` holds only counts, scores and axis names, so the developer may share it; nothing else under `--out` leaves their machine.
 
 ## References
 

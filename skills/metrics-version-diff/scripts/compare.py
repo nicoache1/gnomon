@@ -83,6 +83,13 @@ def _axis_rows(measure):
     return rows
 
 
+def _source_sessions(base, head):
+    b, h = base.get("source_sessions") or {}, head.get("source_sessions") or {}
+    return {src: {field: _pair((b.get(src) or {}).get(field), (h.get(src) or {}).get(field))
+                  for field in ("sessions", "change_sessions")}
+            for src in sorted(set(b) | set(h))}
+
+
 def diff_measures(base, head):
     """Line two measure.json results up by pillar and axis name."""
     base_axes, head_axes = _axis_rows(base), _axis_rows(head)
@@ -132,6 +139,7 @@ def diff_measures(base, head):
         "axes": axes,
         "gstack": keyed("gstack"),
         "by_source": keyed("by_source"),
+        "source_sessions": _source_sessions(base, head),
     }
 
 
@@ -184,10 +192,17 @@ def render_markdown(diff):
                  + ["{}: gone (was {})".format(k, v) for k, v in signals["removed"].items()])
         lines.append("- **{} / {}**: {}{}".format(axis["pillar"], axis["name"],
                                                    "; ".join(parts) or "no signal change", suffix))
-    for title, block in (("GStack", diff["gstack"]), ("AQ by source", diff["by_source"])):
-        lines += ["", "## " + title, "", "| Name | Base | Head | Delta |", "|---|---|---|---|"]
-        lines += ["| {} | {} | {} | {} |".format(k, v["base"], v["head"], _signed(v["delta"]))
-                  for k, v in block.items()]
+    lines += ["", "## GStack", "", "| Name | Base | Head | Delta |", "|---|---|---|---|"]
+    lines += ["| {} | {} | {} | {} |".format(k, v["base"], v["head"], _signed(v["delta"]))
+              for k, v in diff["gstack"].items()]
+    sessions = diff.get("source_sessions") or {}
+    lines += ["", "## By source", "", "| Source | AQ | Sessions | Change sessions |",
+              "|---|---|---|---|"]
+    for src in sorted(set(diff["by_source"]) | set(sessions)):
+        counts = sessions.get(src) or {}
+        lines.append("| {} | {} | {} | {} |".format(
+            src, _arrow(diff["by_source"].get(src) or {}), _arrow(counts.get("sessions") or {}),
+            _arrow(counts.get("change_sessions") or {})))
     return "\n".join(lines) + "\n"
 
 

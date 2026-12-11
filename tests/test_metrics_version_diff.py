@@ -169,6 +169,23 @@ class DiffTest(unittest.TestCase):
         self.assertEqual(self.diff["by_source"]["codex"], {"base": 70, "head": None, "delta": None})
         self.assertEqual(self.diff["by_source"]["gemini"], {"base": None, "head": 60, "delta": None})
 
+    def test_sessions_per_source_line_up_so_a_drop_points_at_its_source(self):
+        compare = _load()
+        base = dict(BASE, source_sessions={
+            "claude": {"sessions": 372, "change_sessions": 53},
+            "codex": {"sessions": 59, "change_sessions": 34}})
+        head = dict(HEAD, by_source={"claude": 86, "codex": 84}, source_sessions={
+            "claude": {"sessions": 372, "change_sessions": 53},
+            "codex": {"sessions": 14, "change_sessions": 1}})
+        diff = compare.diff_measures(base, head)
+        self.assertEqual(diff["source_sessions"]["codex"]["sessions"],
+                         {"base": 59, "head": 14, "delta": -45})
+        self.assertEqual(diff["source_sessions"]["claude"]["change_sessions"],
+                         {"base": 53, "head": 53, "delta": 0})
+        text = compare.render_markdown(diff)
+        self.assertIn("| codex | 70 -> 84 | 59 -> 14 | 34 -> 1 |", text)
+        self.assertIn("| claude | 84 -> 86 | 372 -> 372 | 53 -> 53 |", text)
+
     def test_markdown_names_both_contracts_and_every_moved_axis(self):
         text = _load().render_markdown(self.diff)
         self.assertIn("19:19:19 -> 21:21:21", text)
@@ -286,6 +303,11 @@ class MeasureTest(unittest.TestCase):
             },
             "stack": {"skills_all": [], "top_skills": [], "models": []},
             "tools": {},
+            "scoring_inputs_by_source": {
+                "claude": {"window": {"volume": {"total_sessions": 2},
+                                      "behavior": {"eligible_change_sessions": 1}}},
+                "codex": {"window": {"volume": {"total_sessions": 1}, "behavior": {}}},
+            },
         }
         summary = {"profiles_by_source": {"by_source": {
             "claude": {"aq": {"aq_0_100": 81}}, "codex": {"aq": {"aq_0_100": 64}}}}}
@@ -295,6 +317,9 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(result["contract"], aq["score_contract_id"])
         self.assertEqual(result["sessions"], 3)
         self.assertEqual(result["by_source"], {"claude": 81, "codex": 64})
+        self.assertEqual(result["source_sessions"], {
+            "claude": {"sessions": 2, "change_sessions": 1},
+            "codex": {"sessions": 1, "change_sessions": None}})
         self.assertEqual(result["window"], {"since": "2026-11-01", "until": "2026-11-30"})
         expected = [(p["name"], a["name"], a["weight"], a["score"], a["normalized_score"])
                     for p in aq["pillars"] for a in p["axes"]]

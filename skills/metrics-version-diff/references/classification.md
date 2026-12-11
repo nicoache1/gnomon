@@ -25,7 +25,7 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 | 20 to 21 | Verification | `review_skills_per_call` removed; `review_coverage` added (sessions with a review after the last code write) | Either: up for developers who review each change, down for those who review rarely |
 | 20 to 21 | Grounding | Axis removed from Craft; Craft renormalizes over the rest | Either: down if Grounding was high, up if it was low |
 | 20 to 21 | Discipline | Planning share uses change sessions only; `odd/tasks/*.md` counts as a plan | Usually up |
-| 20 to 21 | Any session-share axis | Orphan single-prompt `codex_exec` workers leave denominators | Small, either |
+| 20 to 21 | Every session-share axis (Verification, Discipline, Orchestration, Context intelligence) | Orphan single-prompt `codex_exec` workers leave the session counts and the change-session denominators | Size scales with how much work the developer sends to `codex exec`: none for a developer who never does, most of the Codex sessions for one who delegates through it. Usually up, since workers rarely test or review |
 
 ## Telling the classes apart
 
@@ -34,6 +34,10 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 - **Practice gap.** Independent of the delta: the head value sits below the axis target and the head measurement looks faithful (no open suspect on that axis). Advice comes from the axis `improve` text in `docs/data/metrics.json` and names one habit, such as reviewing a change before ending the session. Never advise an action whose only effect is the number, such as loading a review skill without reviewing.
 
 ## Per-source moves
+
+Read the "By source" table before any axis. It lines up AQ, sessions and change sessions per source. When one source loses sessions and another keeps its counts, the drop is that source's attribution change (for example Codex workers leaving the count), and the moves of every session-share axis come from that same denominator.
+
+A source left with fewer than 5 eligible sessions (`MIN_ELIGIBLE_SESSIONS`) drops its session-share terms and renormalizes the rest, so its per-source AQ can jump without describing real use of that tool. Say so instead of reading it as a gain.
 
 `by_source` compares per-source AQ. A source present on one side only means one version could not read it or dropped it under its volume floor; `measure.py` passes `--include-low-volume`, so a missing source is a suspect measurement. A source that moved far more than the combined AQ points at that source's parser: check the version notes for that source first.
 

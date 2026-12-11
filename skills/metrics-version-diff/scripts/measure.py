@@ -32,6 +32,19 @@ def _by_source(summary):
     return result
 
 
+def _source_sessions(stats):
+    """Sessions and change sessions per source: a version change that drops sessions
+    (workers leaving the count) shows up in the source it came from."""
+    result = {}
+    for source, inputs in (stats.get("scoring_inputs_by_source") or {}).items():
+        window = (inputs or {}).get("window") or {}
+        result[source] = {
+            "sessions": (window.get("volume") or {}).get("total_sessions"),
+            "change_sessions": (window.get("behavior") or {}).get("eligible_change_sessions"),
+        }
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--since", required=True)
@@ -95,6 +108,7 @@ def build(stats, summary, since, until):
         } for pillar in aq.get("pillars") or []],
         "gstack": compute_scores(stats),
         "by_source": _by_source(summary),
+        "source_sessions": _source_sessions(stats),
         "sessions": (stats.get("volume") or {}).get("total_sessions"),
     }
 
