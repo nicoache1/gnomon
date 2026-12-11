@@ -748,18 +748,20 @@ class Accumulator:
         The worker's tool results come along so the parent bucket resolves test outcomes
         exactly as the corpus does. Planning signals do not: a worker is a child session
         and `_record_planning_skill_signal` never credits a child's planning marker."""
-        children = set(getattr(self.codex_exec_links, "children", ()) or ())
         for key, facts in worker_partition.session_ordered_tools.items():
             if key[0] == "claude":
                 self.session_ordered_tools[key].extend(facts)
+                # Only an adopted untimed fact (order inf, see the ordered-fact literal)
+                # makes this slice incomplete; other Codex sessions stay in theirs.
+                if any(fact.get("order") == float("inf") for fact in facts):
+                    self.ordered_facts_complete = False
         for month, ordered in worker_partition.month_session_ordered_tools.items():
             for key, facts in ordered.items():
                 if key[0] == "claude":
                     self.month_session_ordered_tools[month][key].extend(facts)
-        if not worker_partition.ordered_facts_complete:
-            self.ordered_facts_complete = False
         for result_key, is_error in worker_partition._tool_result_is_error.items():
-            if result_key[0] == "codex" and result_key[1] in children:
+            if (result_key[0] == "codex"
+                    and result_key[1] in self._linked_codex_exec_children):
                 # Same rule as observe(): an error result is sticky, so a later success
                 # for a reused tool id never hides it.
                 if self._tool_result_is_error.get(result_key) is not True:
