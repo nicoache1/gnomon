@@ -80,7 +80,6 @@ nav:
       - Craft:
           - metrics/craft/index.md
           - Verification: metrics/craft/verification.md
-          - Grounding: metrics/craft/grounding.md
           - Context intelligence: metrics/craft/context-intelligence.md
           - Compounding: metrics/craft/compounding.md
       - Efficiency:
