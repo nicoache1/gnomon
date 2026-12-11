@@ -187,9 +187,6 @@ CALIBRATION_FINGERPRINTS = {
     "21:21:21": "060e95a0e111b665",
 }
 
-# v21 review-coverage change removes REVIEW_SKILLS_PER_CALL_TARGET from the scored set,
-# yielding the new fingerprint above. This is a real calibration delta.
-#
 # Contract IDs whose fingerprint is a DOCUMENTED, deliberate duplicate of the contract
 # they immediately followed: the bump was score-affecting through a derivation/taxonomy
 # change (H10 active_hours union, WU4 ORCHESTRATION_TOOLS gate, v18's PowerShell shell

@@ -226,7 +226,7 @@ class TestV20CalibrationGovernanceContract(unittest.TestCase):
     def test_twenty_is_a_zero_calibration_delta_contract(self):
         self.assertIn(self.CONTRACT_ID, ZERO_CALIBRATION_DELTA_CONTRACT_IDS)
 
-    def test_twenty_is_the_current_contract(self):
+    def test_twenty_is_no_longer_the_current_contract(self):
         self.assertNotEqual(SCORE_CONTRACT_ID, self.CONTRACT_ID)
 
 
