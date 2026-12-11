@@ -197,18 +197,16 @@ class DocsMetricsSyncTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             macros.term_credit({"kind": "fractoin", "name": "typo"}, 0.5)
 
-    def test_landing_links_point_at_existing_pages(self):
+    def test_docs_home_redirects_to_the_landing(self):
+        # The product landing lives at gnomon.xmartlabs.com; the docs home only sends people there.
         html = (ROOT / "overrides" / "home.html").read_text(encoding="utf-8")
-        hrefs = set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html))
-        self.assertGreaterEqual(len([h for h in hrefs if h.startswith("metrics/")]), 17)
-        for href in hrefs:
-            with self.subTest(href=href):
-                target = ROOT / "docs" / href.rstrip("/")
-                if target.suffix:  # an asset such as landing.css
-                    self.assertTrue(target.is_file(), f"no asset for {href}")
-                else:
-                    self.assertTrue(target.with_suffix(".md").is_file() or (target / "index.md").is_file(),
-                                    f"no page for {href}")
+        landing = "https://gnomon.xmartlabs.com/"
+        self.assertIn(f'<meta http-equiv="refresh" content="0; url={landing}">', html)
+        self.assertIn(f'<link rel="canonical" href="{landing}">', html)
+        self.assertIn(f'<a href="{landing}">', html)  # for anyone whose browser ignores the refresh
+        self.assertNotIn("landing.js", html)
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.js").exists())
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.css").exists())
 
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()
