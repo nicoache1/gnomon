@@ -608,7 +608,7 @@
             {
               "name": "Review coverage",
               "share": 0.5,
-              "definition": "Share of eligible change sessions with a review after the last code write: a review skill, review subagent, or gentle-ai review / Codex review / GitHub PR review lifecycle command.",
+              "definition": "Share of eligible change sessions with a review after the last code write: a review skill (called by the agent or typed as a slash command), review subagent, or gentle-ai review / Codex review / GitHub PR review lifecycle command.",
               "target_label": "full credit at 100%",
               "requires": [
                 "skill_reads"
@@ -669,7 +669,7 @@
           },
           "counts": [
             "A test command that runs after the first code edit of the session and finishes without an error: pytest, unittest, tox, jest, vitest, playwright test, go test, cargo test, rspec, phpunit and other common runners.",
-            "Reviews after the last code write: a review skill (code-review, requesting-code-review, security-review, any skill named *-review or review-*, verify and judgment-day), a review subagent (a subagent type with a word starting review, verif, refut or judge), or a review command (gentle-ai review start, capture-result, capture-validation, capture-correction-plan or acknowledge-approved; codex review; gh pr review). Status, assess and mode commands do not count."
+            "Reviews after the last code write: a review skill (code-review, requesting-code-review, security-review, any skill named *-review or review-*, verify and judgment-day), called by the agent or typed as a slash command, a review subagent (a subagent type with a word starting review, verif, refut or judge), or a review command (gentle-ai review start, capture-result, capture-validation, capture-correction-plan or acknowledge-approved; codex review; gh pr review). Status, assess and mode commands do not count."
           ],
           "excluded": [
             "A test run that fails, or one that ran before the first code edit of the session.",

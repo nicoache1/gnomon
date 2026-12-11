@@ -12,7 +12,7 @@ Scores from gnomon 0.5.0 carry contract `19:19:19`. This page describes contract
 
 Verification used to score review skills per tool call against a fixed rate. Newer models make many more tool calls per session, so the same review habit scored lower each time the models got busier.
 
-Verification now asks a per-session question, the same way it already did for tests: of the sessions that changed code, how many ended with a review after the last code write? A review is a review skill, a review subagent, or a review lifecycle command such as `gentle-ai review`, `codex review` or `gh pr review`. Verification is half test coverage and half review coverage. See [Verification](craft/verification.md).
+Verification now asks a per-session question, the same way it already did for tests: of the sessions that changed code, how many ended with a review after the last code write? A review is a review skill, whether the agent calls it or you type it as a slash command such as `/code-review`, a review subagent, or a review lifecycle command such as `gentle-ai review`, `codex review` or `gh pr review`. Verification is half test coverage and half review coverage. See [Verification](craft/verification.md).
 
 ### Grounding is reported but no longer scored
 

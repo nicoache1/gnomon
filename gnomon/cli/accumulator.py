@@ -1288,7 +1288,12 @@ class Accumulator:
                                     _file_class != "other"
                                     and is_plan_file_target(_classify_target)),
                                 "plan_skill": self._fact_plan_skill(name, inp, ev),
-                                "review": _is_review_call(name, inp, _bash_cmd),
+                                # A review skill the developer TYPES (`/code-review`) makes
+                                # no Skill call: Claude Code tags the turns it drives with
+                                # attributionSkill instead, so read that too, the same way
+                                # _fact_plan_skill reads it for planning.
+                                "review": (_is_review_call(name, inp, _bash_cmd)
+                                           or _is_review_skill_name(ev.get("attributionSkill"))),
                                 # v17 — per-session Verification COVERAGE numerator: mark a
                                 # Bash fact that ran a shell test (bash_runs_tests), so
                                 # derive_session_ordered_facts/aggregate_ordered can count the
