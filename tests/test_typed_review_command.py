@@ -71,7 +71,7 @@ def _session(skill, review_before_last_write=False, fix=False):
         3, skill, fix=fix)
 
 
-class TestTypedReviewCommand(unittest.TestCase):
+class _Behavior:
     def _behavior(self, rows):
         with tempfile.TemporaryDirectory() as root:
             path = os.path.join(root, "claude.jsonl")
@@ -81,6 +81,8 @@ class TestTypedReviewCommand(unittest.TestCase):
                                    verbose=False)
         return stats["behavior"]
 
+
+class TestTypedReviewCommand(_Behavior, unittest.TestCase):
     def test_a_typed_review_skill_after_the_last_write_covers_the_session(self):
         behavior = self._behavior(_session("code-review"))
         self.assertEqual(behavior["eligible_change_sessions"], 1)
@@ -109,7 +111,7 @@ class TestTypedReviewCommand(unittest.TestCase):
         self.assertEqual(behavior["review_covered_change_sessions"], 1)
 
 
-class TestTypedReviewWithRealInterleaving(TestTypedReviewCommand):
+class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
     """Real transcripts put a tool_result user row after every tool call, and the
     developer can reply in the middle of a review span."""
 

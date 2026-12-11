@@ -1092,10 +1092,9 @@ class Accumulator:
                 if text is not None:
                     # Any user text ends an attributed review span: the next typed review
                     # starts a new one.
-                    _parent = (self.codex_exec_links.children.get(sid)
-                               if self.codex_exec_links is not None else None)
-                    self._review_attribution.pop(
-                        ("claude", _parent[0]) if _parent else (self._cur_src, sid), None)
+                    # Keyed by this row's own session, never a linked parent: the prompt
+                    # Claude hands a codex exec worker must not end the parent's span.
+                    self._review_attribution.pop((self._cur_src, sid), None)
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
