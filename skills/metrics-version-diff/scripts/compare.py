@@ -83,7 +83,7 @@ def _axis_rows(measure):
     return rows
 
 
-def _source_sessions(base, head):
+def _pair_source_sessions(base, head):
     b, h = base.get("source_sessions") or {}, head.get("source_sessions") or {}
     return {src: {field: _pair((b.get(src) or {}).get(field), (h.get(src) or {}).get(field))
                   for field in ("sessions", "change_sessions")}
@@ -139,7 +139,7 @@ def diff_measures(base, head):
         "axes": axes,
         "gstack": keyed("gstack"),
         "by_source": keyed("by_source"),
-        "source_sessions": _source_sessions(base, head),
+        "source_sessions": _pair_source_sessions(base, head),
     }
 
 
@@ -196,13 +196,13 @@ def render_markdown(diff):
     lines += ["| {} | {} | {} | {} |".format(k, v["base"], v["head"], _signed(v["delta"]))
               for k, v in diff["gstack"].items()]
     sessions = diff.get("source_sessions") or {}
-    lines += ["", "## By source", "", "| Source | AQ | Sessions | Change sessions |",
-              "|---|---|---|---|"]
+    lines += ["", "## By source", "",
+              "| Source | AQ | AQ delta | Sessions | Change sessions |", "|---|---|---|---|---|"]
     for src in sorted(set(diff["by_source"]) | set(sessions)):
-        counts = sessions.get(src) or {}
-        lines.append("| {} | {} | {} | {} |".format(
-            src, _arrow(diff["by_source"].get(src) or {}), _arrow(counts.get("sessions") or {}),
-            _arrow(counts.get("change_sessions") or {})))
+        aq_pair, counts = diff["by_source"].get(src) or {}, sessions.get(src) or {}
+        lines.append("| {} | {} | {} | {} | {} |".format(
+            src, _arrow(aq_pair), _signed(aq_pair.get("delta")),
+            _arrow(counts.get("sessions") or {}), _arrow(counts.get("change_sessions") or {})))
     return "\n".join(lines) + "\n"
 
 

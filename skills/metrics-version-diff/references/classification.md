@@ -37,7 +37,7 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 
 Read the "By source" table before any axis. It lines up AQ, sessions and change sessions per source. When one source loses sessions and another keeps its counts, the drop is that source's attribution change (for example Codex workers leaving the count), and the moves of every session-share axis come from that same denominator.
 
-A source left with fewer than 5 eligible sessions (`MIN_ELIGIBLE_SESSIONS`) drops its session-share terms and renormalizes the rest, so its per-source AQ can jump without describing real use of that tool. Say so instead of reading it as a gain.
+A source left below the eligible-session floor (`MIN_ELIGIBLE_SESSIONS` in `gnomon/scoring/aq.py`) drops its session-share terms and renormalizes the rest, so its per-source AQ can jump without describing real use of that tool. Say so instead of reading it as a gain.
 
 `by_source` compares per-source AQ. A source present on one side only means one version could not read it or dropped it under its volume floor; `measure.py` passes `--include-low-volume`, so a missing source is a suspect measurement. A source that moved far more than the combined AQ points at that source's parser: check the version notes for that source first.
 

@@ -18,7 +18,7 @@ Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shi
 - Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
 - Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
 - Never report a number the scripts did not produce in this run.
-- Keep `--out` outside the repository. Never commit or share anything under it except `diff.json`: it also holds gnomon's full local output, prompts and quotes included.
+- Keep `--out` outside the repository. Only `diff.json` may leave the machine: it holds contract IDs, the window, scores, axis and signal names with their numbers, and per-source AQ and session counts, never text from a session. Everything else under `--out` holds gnomon's full local output, prompts and quotes included. A new field in `diff.json` must keep that promise.
 
 ## Decision Gates
 
@@ -41,7 +41,7 @@ An axis can carry two classes: the delta is a measurement change and the new lev
 
 ## Output Contract
 
-Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any. `diff.json` holds only counts, scores and axis names, so the developer may share it; nothing else under `--out` leaves their machine.
+Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any. The developer may share `diff.json` (see Hard Rules) and nothing else.
 
 ## References
 

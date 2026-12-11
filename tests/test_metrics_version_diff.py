@@ -183,8 +183,17 @@ class DiffTest(unittest.TestCase):
         self.assertEqual(diff["source_sessions"]["claude"]["change_sessions"],
                          {"base": 53, "head": 53, "delta": 0})
         text = compare.render_markdown(diff)
-        self.assertIn("| codex | 70 -> 84 | 59 -> 14 | 34 -> 1 |", text)
-        self.assertIn("| claude | 84 -> 86 | 372 -> 372 | 53 -> 53 |", text)
+        self.assertIn("| codex | 70 -> 84 | +14 | 59 -> 14 | 34 -> 1 |", text)
+        self.assertIn("| claude | 84 -> 86 | +2 | 372 -> 372 | 53 -> 53 |", text)
+
+    def test_a_source_on_one_side_or_without_counts_still_gets_a_row(self):
+        compare = _load()
+        # An older base may carry no per-source counts at all.
+        head = dict(HEAD, source_sessions={"claude": {"sessions": 372, "change_sessions": 53}})
+        text = compare.render_markdown(compare.diff_measures(BASE, head))
+        self.assertIn("| claude | 84 -> 87 | +3 | - -> 372 | - -> 53 |", text)
+        self.assertIn("| codex | 70 -> - | - | - -> - | - -> - |", text)
+        self.assertIn("| gemini | - -> 60 | - | - -> - | - -> - |", text)
 
     def test_markdown_names_both_contracts_and_every_moved_axis(self):
         text = _load().render_markdown(self.diff)
