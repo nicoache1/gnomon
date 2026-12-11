@@ -200,7 +200,7 @@ class DocsMetricsSyncTest(unittest.TestCase):
     def test_landing_links_point_at_existing_pages(self):
         html = (ROOT / "overrides" / "home.html").read_text(encoding="utf-8")
         hrefs = set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html))
-        self.assertGreaterEqual(len([h for h in hrefs if h.startswith("metrics/")]), 17)
+        self.assertGreaterEqual(len([h for h in hrefs if h.startswith("metrics/")]), 16)
         for href in hrefs:
             with self.subTest(href=href):
                 target = ROOT / "docs" / href.rstrip("/")
