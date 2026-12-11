@@ -35,12 +35,11 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // Relative on purpose: the standalone server binds 0.0.0.0, and behind a
+  // platform proxy req.url carries that address, not the host the browser used.
   const backToForm = (error: string) => {
-    const back = new URL("/cli-auth", req.url);
-    back.searchParams.set("error", error);
-    back.searchParams.set("redirect_uri", redirectUri);
-    back.searchParams.set("count", String(count));
-    return NextResponse.redirect(back, 303);
+    const back = new URLSearchParams({ error, redirect_uri: redirectUri, count: String(count) });
+    return new NextResponse(null, { status: 303, headers: { Location: `/cli-auth?${back}` } });
   };
 
   if (!checkTeamToken(teamToken)) {

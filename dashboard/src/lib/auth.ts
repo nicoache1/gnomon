@@ -38,14 +38,17 @@ function persistedSecret(): string {
   return fs.readFileSync(file, "utf-8").trim();
 }
 
+/** The server's signing secret: JWT_SECRET when set, else the persisted one. */
+export function signingSecret(): string {
+  // `||`, not `??`: an empty JWT_SECRET is an unset one. Treating "" as an
+  // explicit secret makes jose refuse to sign with a zero-length HS256 key.
+  return process.env.JWT_SECRET || persistedSecret();
+}
+
 // Imported once as a KeyObject: passing raw bytes makes jose re-run
 // crypto.subtle.importKey on every sign and verify.
 function jwtKey(): crypto.KeyObject {
-  if (!_key) {
-    // `||`, not `??`: an empty JWT_SECRET is an unset one. Treating "" as an
-    // explicit secret makes jose refuse to sign with a zero-length HS256 key.
-    _key = crypto.createSecretKey(Buffer.from(process.env.JWT_SECRET || persistedSecret(), "utf8"));
-  }
+  if (!_key) _key = crypto.createSecretKey(Buffer.from(signingSecret(), "utf8"));
   return _key;
 }
 

@@ -7,6 +7,8 @@ export const SEEDED = "http://127.0.0.1:3210";
 export const EMPTY = "http://127.0.0.1:3211";
 
 const RUN_DIR = path.join(process.cwd(), "test-results", "run");
+/** The signed-in browser state every flow starts from (written by e2e/auth.setup.ts). */
+export const VIEWER_STATE = path.join(RUN_DIR, "viewer.json");
 const env = (db: string, port: string) => ({
   GNOMON_DB_PATH: path.join(RUN_DIR, db),
   DATA_DIR: RUN_DIR,
@@ -27,6 +29,16 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
+  projects: [
+    // Signs in once through the real /login form. Cookies ignore ports, so the
+    // one session covers both servers, which share TEAM_TOKEN and JWT_SECRET.
+    { name: "sign-in", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "flows",
+      dependencies: ["sign-in"],
+      use: { storageState: VIEWER_STATE },
+    },
+  ],
   webServer: [
     {
       // The standalone server is what the Docker image runs, so the suite

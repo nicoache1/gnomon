@@ -46,12 +46,25 @@ REPORT=$(curl -fsS -X POST "$BASE/api/gnomon/ingest" \
   | python3 -c "import sys, json; print(json.load(sys.stdin)['reportUrl'])")
 pass "ingested, report at $REPORT"
 
-echo "5. the report and the board render that upload"
-curl -fsS "$BASE$REPORT" | grep -q "Smoke Tester"
-curl -fsS "$BASE/" | grep -q "Smoke Tester"
+echo "5. the pages refuse a browser that has not signed in"
+LOGIN=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE/")
+case "$LOGIN" in
+  "307 "*/login\?next=*) ;;
+  *) echo "expected a 307 to /login, got: $LOGIN" >&2; exit 1 ;;
+esac
+pass "the board redirects to /login"
+
+echo "6. the report and the board render that upload once signed in"
+JAR=$(mktemp)
+trap 'rm -f "$JAR"' EXIT
+code=$(curl -sS -o /dev/null -w '%{http_code}' -c "$JAR" -X POST "$BASE/api/login" \
+  --data-urlencode "team_token=$TEAM_TOKEN" --data-urlencode "next=/")
+[ "$code" = "303" ] || { echo "expected 303 after page sign-in, got $code" >&2; exit 1; }
+curl -fsS -b "$JAR" "$BASE$REPORT" | grep -q "Smoke Tester"
+curl -fsS -b "$JAR" "$BASE/" | grep -q "Smoke Tester"
 pass "profile and team board both show the new person"
 
-echo "6. an unauthenticated upload is rejected"
+echo "7. an unauthenticated upload is rejected"
 code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE/api/gnomon/ingest" \
   -H "Content-Type: application/json" -d '{}')
 [ "$code" = "401" ] || { echo "expected 401, got $code" >&2; exit 1; }

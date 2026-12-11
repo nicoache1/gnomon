@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getDb } from "@/lib/db";
+import { requireViewer } from "@/lib/viewer";
 import { buildTeamOverview } from "@/lib/metrics";
 import { coachEnabled } from "@/lib/coach";
 import { fmtTokens, fmtUsd, fmtMonthLabel, fmtMonthShort } from "@/lib/format";
@@ -23,6 +24,7 @@ export default async function TeamDashboardPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  await requireViewer();
   const { month } = await searchParams;
   const db = getDb();
   const o = buildTeamOverview(db, month);
