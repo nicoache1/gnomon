@@ -52,7 +52,7 @@ from gnomon.scoring.aq import (
 )
 from gnomon.scoring.inputs import build_monthly_scoring_stats
 from gnomon.output.summary import _build_monthly_noticed_stats
-from gnomon.analysis.quotes import _POLITE_RE
+from gnomon.analysis.quotes import _POLITE_RE, fun_words
 
 GAP_CAP_S = 600                   # cap idle gaps at 10 min when summing active time
 BURST_GAP_S = 1800                # a gap > 30 min ends a contiguous work "run"
@@ -266,6 +266,7 @@ class Accumulator:
         self.month_recovered_errors = Counter()
         self.month_edits_per_file = defaultdict(list)
         self.month_polite = Counter()
+        self.month_words = defaultdict(Counter)
         self.month_questions = Counter()
         self.month_delegate = Counter()
         self.month_planning_dispatch_calls = Counter()
@@ -1009,6 +1010,8 @@ class Accumulator:
                             self.polite_prompts += 1
                             if mkey:
                                 self.month_polite[mkey] += 1
+                        if mkey:
+                            self.month_words[mkey].update(fun_words(cleaned))
                         if is_command:
                             self.command_invocations += 1
                         # Narrative quote candidates (opening/longest/cryptic/crash-out)
@@ -1896,6 +1899,7 @@ class Accumulator:
             month_edits_per_file=self.month_edits_per_file,
             month_polite=self.month_polite,
             month_questions=self.month_questions,
+            month_words=self.month_words,
             month_delegate=self.month_delegate,
             month_background=self.month_background,
             month_scheduled=self.month_scheduled,
