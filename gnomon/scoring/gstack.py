@@ -77,7 +77,7 @@ AQ_AXIS_NOTES = {
                   "building) and ordered planning (whether that plan came before your first edit).",
     "Verification": "Whether work gets checked: per-session test coverage (the share of "
                     "eligible change-sessions with a successful test run after the change) "
-                    "and per-session review coverage (the share with a review after the last "
+                    "and per-session review coverage (the share with a review after the first "
                     "code write: a review skill, a review subagent, or a review lifecycle command).",
     "Context Intelligence": "Consulting external context before you write. We count the share of "
                             "eligible change sessions where a knowledge-MCP call or an explore-class "

@@ -151,9 +151,11 @@ _PLANNING_REVIEW_TAILS = frozenset((
 # skills but evaluate people, not code. A session gate (count `review-*` only beside a code
 # write) was measured and rejected: it dropped ~90% of these AND ~90% of real code reviews,
 # because reviewing a PR or triaging findings rarely edits code in the same session.
+# `ready-for-review` only lists PRs waiting for review; it reviews nothing.
 _NON_CODE_REVIEW_TAILS = frozenset((
     "review-comments", "review-finalization", "review-ingest", "review-plan",
     "review-reading", "review-retro", "review-walkthrough",
+    "performance-reviews", "ready-for-review",
 ))
 
 
@@ -177,7 +179,8 @@ def _is_review_skill_name(name):
         return False
     if tail.startswith("review-") or tail.startswith("judgment") or tail.startswith("jd-judge"):
         return True
-    if tail == "review" or tail.endswith("-review"):
+    # The plural counts too: `responding-to-pr-reviews` works through a PR's review.
+    if tail == "review" or tail.endswith("-review") or tail.endswith("-reviews"):
         return True
     # `verif*` must LEAD the tail, or terminate it as `-verify`. That admits every real
     # verification skill measured in production -- `verify`, `sdd-verify`,

@@ -61,14 +61,26 @@ def _review(second, skill, fix=False):
     return rows
 
 
-def _session(skill, review_before_last_write=False, fix=False):
+def _session(skill, review_between_writes=False, fix=False):
     opening = [_row("2026-06-01T12:00:00Z", "fix the parser", role="user"),
                _edit("2026-06-01T12:00:01Z", "edit-1", "/repo/src/a.py")]
-    if review_before_last_write:
+    if review_between_writes:
         return opening + _review(2, skill) + [
             _edit("2026-06-01T12:00:10Z", "edit-2", "/repo/src/b.py")]
     return opening + [_edit("2026-06-01T12:00:02Z", "edit-2", "/repo/src/b.py")] + _review(
         3, skill, fix=fix)
+
+
+def _review_first(skill):
+    """A typed review that runs before any code exists, then edits code and runs on inside
+    the same attributed span."""
+    return [_row("2026-06-01T12:00:00Z", "review and fix", role="user")] + _review(
+        1, skill, fix=True) + [
+        _row("2026-06-01T12:00:05Z", [{"type": "tool_use", "id": "fix-2", "name": "Edit",
+                                        "input": {"file_path": "/repo/src/b.py",
+                                                  "old_string": "b", "new_string": "c"}}],
+             attributionSkill=skill),
+        _attributed_read("2026-06-01T12:00:06Z", "after-fix-2", skill)]
 
 
 class _Behavior:
@@ -93,22 +105,22 @@ class TestTypedReviewCommand(_Behavior, unittest.TestCase):
         self.assertEqual(behavior["eligible_change_sessions"], 1)
         self.assertEqual(behavior["review_covered_change_sessions"], 0)
 
-    def test_a_typed_review_before_the_last_write_still_does_not(self):
-        behavior = self._behavior(_session("code-review", review_before_last_write=True))
+    def test_a_typed_review_between_writes_covers_the_session(self):
+        behavior = self._behavior(_session("code-review", review_between_writes=True))
         self.assertEqual(behavior["eligible_change_sessions"], 1)
-        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+        self.assertEqual(behavior["review_covered_change_sessions"], 1)
 
-    def test_fixes_inside_a_typed_review_need_a_second_review(self):
-        # The review span that edits code and runs on is still one review, at its start.
+    def test_fixes_inside_a_typed_review_keep_the_session_covered(self):
         behavior = self._behavior(_session("code-review", fix=True))
         self.assertEqual(behavior["eligible_change_sessions"], 1)
-        self.assertEqual(behavior["review_covered_change_sessions"], 0)
-
-    def test_a_second_typed_review_after_the_fixes_covers_the_session(self):
-        rows = _session("code-review", fix=True) + [
-            _row("2026-06-01T12:00:20Z", "thanks", role="user")] + _review(21, "code-review")
-        behavior = self._behavior(rows)
         self.assertEqual(behavior["review_covered_change_sessions"], 1)
+
+    def test_a_typed_review_before_any_code_does_not_cover_what_it_then_writes(self):
+        # The span counts once, where it starts: before the first write, so the code its
+        # own turns write afterwards stays unreviewed.
+        behavior = self._behavior(_review_first("code-review"))
+        self.assertEqual(behavior["eligible_change_sessions"], 1)
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
 
 
 class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
@@ -117,7 +129,7 @@ class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
 
     def test_tool_results_inside_the_span_do_not_restart_the_review(self):
         rows = []
-        for row in _session("code-review", fix=True):
+        for row in _review_first("code-review"):
             rows.append(row)
             for block in (row["message"]["content"] if row["type"] == "assistant" else []):
                 rows.append(_row(row["timestamp"], [{"type": "tool_result",
@@ -126,16 +138,12 @@ class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
         behavior = self._behavior(rows)
         self.assertEqual(behavior["review_covered_change_sessions"], 0)
 
-    def test_a_reply_that_asks_for_the_fixes_leaves_them_unreviewed(self):
-        rows = _session("code-review") + [
-            _row("2026-06-01T12:00:30Z", "apply the fixes", role="user"),
-            _row("2026-06-01T12:00:31Z", [{"type": "tool_use", "id": "fix-2", "name": "Edit",
-                                            "input": {"file_path": "/repo/src/a.py",
-                                                      "old_string": "b", "new_string": "c"}}],
-                 attributionSkill="code-review"),
-            _attributed_read("2026-06-01T12:00:32Z", "after-fix-2", "code-review")]
+    def test_a_reply_starts_a_new_review_span(self):
+        rows = _review_first("code-review") + [
+            _row("2026-06-01T12:00:30Z", "review it again", role="user"),
+            _attributed_read("2026-06-01T12:00:31Z", "again-1", "code-review")]
         behavior = self._behavior(rows)
-        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+        self.assertEqual(behavior["review_covered_change_sessions"], 1)
 
 
 if __name__ == "__main__":

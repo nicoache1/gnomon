@@ -2430,7 +2430,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
     code_written, substantive, orchestration_substantive, seen_reads = set(), 0, 0, set()
     code_churn = 0
     first_code_write = None
-    last_code_write = None
     first_write_order = None
     first_write_cwd = None
     evidence_before = False
@@ -2464,7 +2463,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         is_write = name in _WRITE_TOOLS_V5
         file_class = event.get("file_class")
         if is_write and file_class == "code":
-            last_code_write = index
             if first_code_write is None:
                 first_code_write = index
                 first_write_order = event.get("order")
@@ -2538,8 +2536,11 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         "odd_doc_before_first_write": odd_doc_before_first_write,
         "evidence": eligible and evidence_before,
         "ran_test": ran_test,
-        "reviewed": bool(last_code_write is not None and any(
-            event.get("review") for event in events[last_code_write + 1:])),
+        # A review anywhere after the first code write reviewed this session's code. Gating
+        # on the LAST write instead made a review that found something score worse than one
+        # that found nothing: its fix became the last write and the session went unreviewed.
+        "reviewed": bool(first_code_write is not None and any(
+            event.get("review") for event in events[first_code_write + 1:])),
         "first_write_order": first_write_order,
         "cwd": first_write_cwd,
         "plan_artifacts": plan_artifacts,

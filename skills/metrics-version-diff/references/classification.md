@@ -25,7 +25,7 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 | 19 to 20 | Grounding | Read-only shell commands count as explore: `planning_ratio` up | Up |
 | 19 to 20 | Skill fluency, Discipline | HR review skills stop counting; Codex shell skill reads count once per session and skill | Down for heavy Codex skill readers |
 | 19 to 20 | Model mix | Fable ranks above Opus in linked routing | Either |
-| 20 to 21 | Verification | `review_skills_per_call` removed; `review_coverage` added (sessions with a review after the last code write) | Either: up for developers who review each change, down for those who review rarely |
+| 20 to 21 | Verification | `review_skills_per_call` removed; `review_coverage` added (sessions with a review after the first code write) | Either: up for developers who review each change, down for those who review rarely |
 | 20 to 21 | Grounding | Axis removed from Craft; Craft renormalizes over the rest | Either: down if Grounding was high, up if it was low |
 | 20 to 21 | Discipline | Planning share uses change sessions only; `odd/tasks/*.md` counts as a plan | Usually up |
 | 20 to 21 | Every session-share axis (Verification, Discipline, Orchestration, Context intelligence) | Orphan single-prompt `codex_exec` workers leave the session counts and the change-session denominators | Size scales with how much work the developer sends to `codex exec`: none for a developer who never does, most of the Codex sessions for one who delegates through it. Usually up, since workers rarely test or review |

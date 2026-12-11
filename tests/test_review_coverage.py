@@ -25,8 +25,15 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertEqual(result["eligible"], 1)
         self.assertEqual(result["review_covered"], 1)
 
-    def test_review_before_last_code_write_does_not_cover_session(self):
+    def test_review_between_code_writes_covers_session(self):
+        # A review that leads to a fix still reviewed the session's code: the fix after it
+        # must not turn the session unreviewed.
         result = aggregate_ordered([_change_facts(review_order=1.5)])
+
+        self.assertEqual(result["review_covered"], 1)
+
+    def test_review_before_first_code_write_does_not_cover_session(self):
+        result = aggregate_ordered([_change_facts(review_order=0.5)])
 
         self.assertEqual(result["review_covered"], 0)
 
@@ -49,6 +56,13 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertFalse(_is_review_call("Agent", {"subagent_type": "general-purpose"}))
         self.assertTrue(_is_review_call("Skill", {"skill": "security-review"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-review"}))
+
+    def test_review_skill_names_accept_the_plural_and_reject_pr_listing(self):
+        self.assertTrue(_is_review_call("Skill", {"skill": "responding-to-pr-reviews"}))
+        self.assertTrue(_is_review_call("Skill", {"skill": "full-pr-review"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "ready-for-review"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "performance-reviews"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-reviews"}))
 
     def test_absent_review_coverage_keeps_test_coverage_unrenormalized(self):
         stats = _sample_stats()
