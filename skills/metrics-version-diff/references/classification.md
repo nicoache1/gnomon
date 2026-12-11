@@ -19,7 +19,7 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 |---|---|---|---|
 | 19 to 20 | Verification | Codex shell test runs now resolve: `test_coverage` up for Codex users | Up |
 | 19 to 20 | Recovery, GStack Engineering | Codex shell failures now resolve: the Codex `error_rate_per_100_tools` goes from 0 to its real value, and the Recovery signal `recovery_ratio` (stats field `error_recovery_ratio`) counts its recoveries | Either, usually small |
-| 19 to 20 | Every axis with a per-call rate (Skill fluency, Compounding, Tool command, Token economy) | Shell calls inside template-literal `exec` scripts now count, so the shared `tool_calls` signal rises slightly for Codex users | Rates per call: slightly down |
+| 19 to 20 | Every axis with a per-call rate (Skill fluency, Compounding, Tool command, Token economy) | Shell calls inside template-literal `exec` scripts now count, so the shared `tool_calls` signal rises slightly for Codex users | `tool_calls`: slightly up; per-call rates on those axes: slightly down |
 | 19 to 20 | Orchestration | Codex workers and `send_message` count as delegation | Up |
 | 19 to 20 | Grounding | Read-only shell commands count as explore: `planning_ratio` up | Up |
 | 19 to 20 | Skill fluency, Discipline | HR review skills stop counting; Codex shell skill reads count once per session and skill | Down for heavy Codex skill readers |
