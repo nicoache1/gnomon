@@ -646,14 +646,16 @@ def _codex_events(fp, codex_exec_links=None):
             except Exception:
                 pass
     # A codex_exec rollout linked to the Claude Bash call that launched it is that call's
-    # child. The pre-scan keys it by its FIRST session_meta id (a forked rollout replays
-    # later metas), so a linked child keeps that id; every other rollout, linked or not,
+    # child. The pre-scan keys it and an orphan worker by its FIRST session_meta id (a
+    # forked rollout replays later metas), so both keep that id; every other rollout
     # keeps the last-meta id it always had.
     if originator == "codex_exec" and codex_exec_links is not None:
         linked_parent = codex_exec_links.children.get(first_meta_id)
         if linked_parent:
             sid = first_meta_id
             parent_tid = linked_parent[0]
+        elif first_meta_id in getattr(codex_exec_links, "orphans", ()):
+            sid = first_meta_id
     base = {"sessionId": sid, "cwd": cwd,
             "isSidechain": (
                 None if child_identity_invalid else bool(parent_tid or guardian_child))}

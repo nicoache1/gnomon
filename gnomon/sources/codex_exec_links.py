@@ -377,7 +377,8 @@ def _scan_codex(fp):
                 else:
                     continue
                 # Codex injects AGENTS.md / environment context as user messages first.
-                if _codex_is_injected(text):
+                # Empty text is no prompt: the adapter emits no user event for it either.
+                if not text or _codex_is_injected(text):
                     continue
                 user_messages += 1
                 if user_messages == 1:
