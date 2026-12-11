@@ -59,11 +59,13 @@ STUB
 
   cat > "$box/bin/curl" <<'STUB'
 #!/usr/bin/env bash
+echo "$*" >> "$CURL_LOG"
 exit "${FAKE_CURL_RC:-0}"
 STUB
 
   chmod +x "$box/bin/docker" "$box/bin/curl"
   export DOCKER_LOG="$box/docker.log"
+  export CURL_LOG="$box/curl.log"
   : > "$DOCKER_LOG"
   rm -f "$DOCKER_LOG.upfailed"
   # Every scenario starts clean. The stubs read these from the environment, so
@@ -176,6 +178,9 @@ run_deploy abc123
 log="$(cat "$DOCKER_LOG")"
 assert_contains "$log" "compose up -d --remove-orphans" "the service is started detached"
 assert_contains "$out" "healthy" "a passing health gate says so"
+# The pages redirect to /login before touching the database, so polling / would
+# pass on a box whose data/ is broken; /api/health opens the database.
+assert_contains "$(cat "$CURL_LOG")" "/api/health" "the health gate polls /api/health"
 
 new_box
 export FAKE_CURL_RC=1

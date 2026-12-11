@@ -86,7 +86,7 @@ load_image() {
 healthy() {
   local deadline=$((SECONDS + HEALTH_TIMEOUT))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    if curl -fsS -o /dev/null "http://127.0.0.1:$HTTP_PORT/"; then
+    if curl -fsS -o /dev/null "http://127.0.0.1:$HTTP_PORT/api/health"; then
       return 0
     fi
     sleep "$HEALTH_INTERVAL"
