@@ -42,7 +42,7 @@ export function Badge({
         whiteSpace: "nowrap",
       }}
     >
-      {dot && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: dot, flex: "none" }} />}
+      {dot && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: dot, boxShadow: "inset 0 0 0 1px rgb(0 0 0 / 0.2)", flex: "none" }} />}
       {children}
     </span>
   );

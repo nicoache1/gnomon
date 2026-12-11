@@ -16,7 +16,7 @@ export const TIER_COLOR: Record<string, string> = Object.fromEntries(LADDER.map(
 
 /**
  * The landing's "Six levels, Novice to Elite" card, carrying this month's
- * headcount on each rung. Tiers nobody reached stay on the ladder, dimmed —
+ * headcount on each rung. Tiers nobody reached stay on the ladder with a dimmed swatch —
  * the shape never changes, and an empty rung is itself information.
  */
 export function TierSplit({
@@ -60,7 +60,7 @@ export function TierSplit({
           {LADDER.map((t) => {
             const n = byTier.get(t.tier) ?? 0;
             return (
-              <li key={t.tier} style={{ flex: `${t.span} 1 0`, minWidth: 0, opacity: n === 0 ? 0.45 : 1 }}>
+              <li key={t.tier} style={{ flex: `${t.span} 1 0`, minWidth: 0 }}>
                 <div
                   style={{
                     fontFamily: "var(--font-hero)",
@@ -75,7 +75,7 @@ export function TierSplit({
                 <div style={{ marginTop: "var(--space-1)", fontSize: 13, color: "var(--text-secondary)" }}>
                   {n === 1 ? "person" : "people"}
                 </div>
-                <div aria-hidden="true" style={{ height: 16, marginTop: "var(--space-5)", borderRadius: 2, background: t.color }} />
+                <div aria-hidden="true" style={{ height: 16, marginTop: "var(--space-5)", borderRadius: 2, background: t.color, opacity: n === 0 ? 0.35 : 1 }} />
                 <div style={{ marginTop: "var(--space-5)", fontSize: 13, fontWeight: "var(--weight-bold)", letterSpacing: "0.08em", textTransform: "uppercase" }}>
                   {t.tier}
                 </div>

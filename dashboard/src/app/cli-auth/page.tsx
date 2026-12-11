@@ -62,7 +62,7 @@ export default async function CliAuthPage({
               />
               <button
                 type="submit"
-                className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-accent text-base font-bold text-paper transition-colors hover:bg-[var(--accent-hover)]"
+                className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-[var(--pink-600)] text-base font-bold text-paper transition-colors hover:bg-[var(--pink-700)]"
               >
                 Authorize
               </button>

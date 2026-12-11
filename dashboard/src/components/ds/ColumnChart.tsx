@@ -1,3 +1,5 @@
+import { columnFocus } from "@/lib/chart";
+
 export type ColumnDatum = { label: string; value: number; emphasis?: boolean };
 
 /**
@@ -20,8 +22,7 @@ export function ColumnChart({
   ariaLabel?: string;
 }) {
   const top = max ?? Math.max(...data.map((d) => d.value), 1);
-  const emphasisIndex = data.findIndex((d) => d.emphasis);
-  const focus = emphasisIndex === -1 ? data.length - 1 : emphasisIndex;
+  const focus = columnFocus(data);
   const barArea = height - 22; // room for the caption
 
   const fill = (i: number) => (i === focus ? "var(--chart-1)" : i === focus - 1 ? "var(--chart-prev)" : "var(--chart-3)");
