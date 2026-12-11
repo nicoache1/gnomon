@@ -59,16 +59,21 @@ def _codex_rows():
 
 
 class TestLinkedWorkerCoverage(unittest.TestCase):
-    def _run(self, claude=None, codex=None):
+    def _run(self, claude=None, codex=None, extra_codex=None):
         claude = _claude_events() if claude is None else claude
         codex = _codex_rows() if codex is None else codex
         with tempfile.TemporaryDirectory() as root:
             cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
-            for path, rows in ((cpath, claude), (xpath, codex)):
+            sources = [("claude", cpath, "claude"), ("codex", xpath, "codex")]
+            files = [(cpath, claude), (xpath, codex)]
+            for name, rows in (extra_codex or {}).items():
+                path = os.path.join(root, name + ".jsonl")
+                files.append((path, rows))
+                sources.append(("codex", path, "codex"))
+            for path, rows in files:
                 with open(path, "w", encoding="utf-8") as fh:
                     fh.writelines(json.dumps(row) + "\n" for row in rows)
-            return _accumulate([("claude", cpath, "claude"), ("codex", xpath, "codex")],
-                               None, None, None, False, verbose=False)
+            return _accumulate(sources, None, None, None, False, verbose=False)
 
     def test_parent_change_session_gains_worker_tests_and_parent_review(self):
         stats, narrative = self._run()
@@ -114,6 +119,35 @@ class TestLinkedWorkerCoverage(unittest.TestCase):
         for behavior in (stats["behavior"], claude_slice["behavior"], *months):
             self.assertEqual((behavior["planning_skill_sessions"],
                               behavior["planning_skill_eligible_sessions"]), (0, 1))
+
+    def test_unrelated_untimed_codex_fact_leaves_the_claude_slice_measured(self):
+        # An unlinked Codex session with an untimed tool call makes only the Codex slice
+        # incomplete; the Claude slice adopts linked worker facts, not that flag.
+        other = [
+            {"type": "session_meta", "timestamp": "2026-06-01T13:00:00Z",
+             "payload": {"id": "other", "cwd": CWD, "originator": "codex_cli_rs"}},
+            {"type": "response_item", "timestamp": "2026-06-01T13:00:00Z", "payload": {
+                "type": "message", "role": "user", "content": "look around"}},
+            {"type": "turn_context", "timestamp": "2026-06-01T13:00:00Z",
+             "payload": {"model": "gpt-5", "turn_id": "turn-9"}},
+            {"type": "response_item", "payload": {
+                "type": "function_call", "name": "exec_command", "call_id": "untimed",
+                "arguments": json.dumps({"cmd": "ls"})}},
+        ]
+        _, narrative = self._run(extra_codex={"other": other})
+        by_source = narrative["_per_source_stats"]
+        self.assertEqual(by_source["codex"]["behavior"]["ordered_facts_state"], "unmeasured")
+        self.assertEqual(by_source["claude"]["behavior"]["ordered_facts_state"], "measured")
+
+    def test_untimed_linked_worker_fact_marks_the_claude_slice_incomplete(self):
+        codex = _codex_rows()
+        codex.insert(4, {"type": "response_item", "payload": {
+            "type": "function_call", "name": "exec_command", "call_id": "untimed",
+            "arguments": json.dumps({"cmd": "ls"})}})
+        _, narrative = self._run(codex=codex)
+        self.assertEqual(
+            narrative["_per_source_stats"]["claude"]["behavior"]["ordered_facts_state"],
+            "unmeasured")
 
 
 if __name__ == "__main__":
