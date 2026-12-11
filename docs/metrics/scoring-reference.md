@@ -99,6 +99,7 @@ Source: `gnomon/taxonomy.py`, `gnomon/cli/accumulator.py`, `gnomon/scoring/aq.py
 - its counter definitions (`scoring_inputs_version`) fall outside the range the live code can read;
 - its `actions_per_prompt` basis predates `TOP_LEVEL_ACTIONS_INPUTS_VERSION`;
 - its inputs predate `MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION` (v20), so the monthly category breakdown and linked Codex worker counts mean something else. Every v8 to v19 payload is refused here;
+- its inputs predate `CHANGE_SESSION_COVERAGE_INPUTS_VERSION` (v21), so it carries no change-session review coverage, no measured / unmeasured planning split and no descriptive grounding inputs. Every v20 payload is refused here;
 - it declares a scoring window other than the calibrated one-month window, including `null`.
 
 Replay returns `aq_exactness`. Single-source payloads are `exact`. Multi-source payloads are approximate: `approximate_weighted_mean_unblended` for every current payload, and `approximate_weighted_mean` only for payloads from before version 11 that still carry a recency bucket. `profiles_by_source_status` independently reports whether per-source profiles are `exact` or `not_replayable_by_source_bucket_trimmed`. Consumers must branch on these fields.
