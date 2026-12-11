@@ -207,6 +207,14 @@ class DocsMetricsSyncTest(unittest.TestCase):
         self.assertNotIn("landing.js", html)
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.js").exists())
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.css").exists())
+        for href in set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html)):
+            with self.subTest(href=href):
+                target = ROOT / "docs" / href.rstrip("/")
+                if target.suffix:  # an asset such as the favicon
+                    self.assertTrue(target.is_file(), f"no asset for {href}")
+                else:
+                    self.assertTrue(target.with_suffix(".md").is_file() or (target / "index.md").is_file(),
+                                    f"no page for {href}")
 
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()

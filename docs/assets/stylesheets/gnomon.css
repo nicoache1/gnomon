@@ -193,7 +193,7 @@ code, kbd, pre { font-family: var(--font-code); }
 .gn-scale__ticks i.cut { height: 22px; width: 2px; background: var(--rule-strong); }
 .gn-scale__ticks b { position: absolute; top: 2px; transform: translateX(6px); font: 500 10px var(--font-figure); color: var(--text-secondary); }
 .gn-scale__track { display: flex; height: 10px; background: var(--chart-track); border-radius: 999px; overflow: hidden; }
-.gn-scale__track span { display: block; height: 100%; border-right: 2px solid var(--md-default-bg-color); }
+.gn-scale__track span { display: block; height: 100%; border-right: 2px solid var(--surface-raised); }
 .gn-scale__track span:last-child { border-right: 0; }
 .gn-scale__bands { display: flex; margin-top: 0.2rem; }
 .gn-band { flex: 1 1 0; padding: 0.7rem 0.5rem 0 0.5rem; border-left: var(--rule-width) solid var(--rule-default); min-width: 0; hyphens: auto; }

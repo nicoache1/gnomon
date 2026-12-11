@@ -8,7 +8,7 @@ copyright: MIT License · Built by Xmartlabs
 
 docs_dir: docs
 
-# The landing (index.md) is reached through the logo, not the sidebar.
+# The home (index.md) only forwards to the landing at gnomon.xmartlabs.com.
 not_in_nav: |
   /index.md
 
