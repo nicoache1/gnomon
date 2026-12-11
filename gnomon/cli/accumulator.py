@@ -2352,6 +2352,9 @@ _REVIEW_COMMAND_PREFIXES = (
     ("gentle-ai", "review", "capture-correction-plan"),
     ("gentle-ai", "review", "acknowledge-approved"),
     ("codex", "review"), ("gh", "pr", "review"),
+    # Tribunal's engine, as unattended sessions run it (`/goal`, scheduled reviewers);
+    # interactively it starts as the `tribunal:review-pr` skill instead.
+    ("tribunal-engine", "run"),
 )
 
 
@@ -2376,6 +2379,8 @@ def _is_review_call(name, inp, command=""):
     # Same quote-aware shell splitting and launch-prefix stripping as codex exec linking.
     for segment in _shell_commands(command):
         tokens = tuple(_strip_launch_prefix(segment))
+        # A tool called by its full path (`/usr/local/bin/gh pr review`) is the same tool.
+        tokens = (os.path.basename(tokens[0]),) + tokens[1:] if tokens else tokens
         if any(tokens[:len(prefix)] == prefix for prefix in _REVIEW_COMMAND_PREFIXES):
             return True
     return False

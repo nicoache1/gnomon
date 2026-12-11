@@ -27,7 +27,8 @@ Source: `docs/metrics/whats-new.md` and the version notes in `docs/metrics/scori
 | 19 to 20 | Model mix | Fable ranks above Opus in linked routing | Either |
 | 20 to 21 | Verification | `review_skills_per_call` removed; `review_coverage` added (sessions with a review after the first code write) | Either: up for developers who review each change, down for those who review rarely |
 | 20 to 21 | Grounding | Axis removed from Craft; Craft renormalizes over the rest | Either: down if Grounding was high, up if it was low |
-| 20 to 21 | Discipline | Planning share uses change sessions only; `odd/tasks/*.md` counts as a plan | Usually up |
+| 20 to 21 | Discipline | Planning share uses change sessions only; `odd/tasks/*.md` and grooming skills (`groom`) count as a plan | Usually up. Down for developers who plan in separate sessions that write no code: those sessions planned in the base and leave the denominator in the head, and nothing credits the session that builds |
+| 20 to 21 | Verification (`review_skills` diagnostic only) | Review skill names: plural `-reviews` counts, `ready-for-review` and `performance-reviews` do not; `tribunal-engine run` counts as a review command | `review_skills` up for users of `responding-to-pr-reviews`, down slightly for `ready-for-review`; `review_coverage` up for unattended tribunal runs |
 | 20 to 21 | Every session-share axis (Verification, Discipline, Orchestration, Context intelligence) | Orphan single-prompt `codex_exec` workers leave the session counts and the change-session denominators | Size scales with how much work the developer sends to `codex exec`: none for a developer who never does, most of the Codex sessions for one who delegates through it. Usually up, since workers rarely test or review |
 
 ## Telling the classes apart

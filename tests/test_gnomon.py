@@ -1952,6 +1952,18 @@ class TestConfigurablePlanNeedles(unittest.TestCase):
         self.assertIn("brainstorm", tax.PLAN_SKILL_NEEDLES)
 
 
+class TestGroomingIsPlanning(unittest.TestCase):
+    """Grooming an epic or a ticket into scoped work is planning (#126); SDD phases that
+    build, verify or archive are not, so `sdd` alone is not a needle."""
+
+    def test_grooming_skills_are_planning(self):
+        from gnomon.cli.accumulator import Accumulator
+        for name in ("epic-groom", "ticket-groom", "writing-plans"):
+            self.assertTrue(Accumulator._is_plan_skill(name), name)
+        for name in ("sdd-apply", "sdd-verify", "sdd-archive", "code-review"):
+            self.assertFalse(Accumulator._is_plan_skill(name), name)
+
+
 class TestReviewSkillDiagnostic(unittest.TestCase):
     """Review-skill counts remain visible but no longer affect Verification scoring."""
 

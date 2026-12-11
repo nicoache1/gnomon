@@ -57,6 +57,14 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertTrue(_is_review_call("Skill", {"skill": "security-review"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-review"}))
 
+    def test_tribunal_engine_run_through_bash_is_a_review(self):
+        self.assertTrue(_is_review_call("Bash", {}, "tribunal-engine run --pr 12 --repo o/r"))
+        self.assertTrue(_is_review_call(
+            "Bash", {}, "/home/u/.local/bin/tribunal-engine run --pr 12"))
+        self.assertFalse(_is_review_call("Bash", {}, "tribunal-engine status"))
+        self.assertFalse(_is_review_call("Bash", {}, "echo tribunal-engine run"))
+        self.assertTrue(_is_review_call("Bash", {}, "/usr/local/bin/gh pr review 12"))
+
     def test_review_skill_names_accept_the_plural_and_reject_pr_listing(self):
         self.assertTrue(_is_review_call("Skill", {"skill": "responding-to-pr-reviews"}))
         self.assertTrue(_is_review_call("Skill", {"skill": "full-pr-review"}))

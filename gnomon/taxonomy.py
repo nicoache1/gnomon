@@ -53,7 +53,10 @@ PLAN_SKILL_NEEDLES = ("brainstorm", "writing-plan", "plan", "spec", "office-hour
                       "autoplan", "grill", "ceo-review", "eng-review", "design-review",
                       # SDD planning phases run as Agent subagent_types (sdd-spec already
                       # matches "spec"); explore is grounding, not planning, so it's excluded.
-                      "sdd-propose", "sdd-design", "sdd-tasks")
+                      "sdd-propose", "sdd-design", "sdd-tasks",
+                      # Grooming an epic or a ticket into scoped work (epic-groom,
+                      # ticket-groom). Not a bare "sdd": sdd-apply/verify/archive build.
+                      "groom")
 # Extend (never replace) the built-in needles from the environment, so custom planning-skill
 # names are detectable without a code change. Comma-separated, e.g.
 # GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner". Mirrors config.py's env-var convention.
