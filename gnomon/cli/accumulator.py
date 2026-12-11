@@ -230,6 +230,9 @@ class Accumulator:
         #   time; resolved once by _flush_pending_skills().
         self._skill_span_claimed = set()
         self._skill_span_pending = {}
+        # Last attributionSkill seen on a tool fact, per ordered-fact session, so a typed
+        # review skill counts once, where its attributed span starts (see the review flag).
+        self._review_attribution = {}
         self._skill_flush_done = False
         self.subagent_counter = Counter()
         self.agents_per_session = defaultdict(int)
@@ -1087,6 +1090,9 @@ class Accumulator:
                     if parts:
                         text = "\n".join(parts)
                 if text is not None:
+                    # Any user text ends an attributed review span: the next typed review
+                    # starts a new one.
+                    self._review_attribution.pop((self._cur_src, sid), None)
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
@@ -1259,6 +1265,17 @@ class Accumulator:
                             _parent = (self.codex_exec_links.children.get(sid)
                                        if self.codex_exec_links is not None else None)
                             _fact_sid = (("claude", _parent[0]) if _parent else (self._cur_src, sid))
+                            # A review skill the developer TYPES (`/code-review`) makes no
+                            # Skill call: Claude Code tags the turns it drives with
+                            # attributionSkill. It counts as one review where that span starts,
+                            # like a Skill call would. Later facts in the span, including the
+                            # review's own fixes and anything run after them, are not a second
+                            # review, so fixes still need a review after them.
+                            _attr = ev.get("attributionSkill")
+                            _attr_review_start = bool(
+                                _is_review_skill_name(_attr)
+                                and self._review_attribution.get(_fact_sid) != _attr)
+                            self._review_attribution[_fact_sid] = _attr
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
@@ -1288,12 +1305,8 @@ class Accumulator:
                                     _file_class != "other"
                                     and is_plan_file_target(_classify_target)),
                                 "plan_skill": self._fact_plan_skill(name, inp, ev),
-                                # A review skill the developer TYPES (`/code-review`) makes
-                                # no Skill call: Claude Code tags the turns it drives with
-                                # attributionSkill instead, so read that too, the same way
-                                # _fact_plan_skill reads it for planning.
                                 "review": (_is_review_call(name, inp, _bash_cmd)
-                                           or _is_review_skill_name(ev.get("attributionSkill"))),
+                                           or _attr_review_start),
                                 # v17 — per-session Verification COVERAGE numerator: mark a
                                 # Bash fact that ran a shell test (bash_runs_tests), so
                                 # derive_session_ordered_facts/aggregate_ordered can count the

@@ -45,16 +45,30 @@ def _attributed_read(ts, tool_id, skill):
                       "input": {"command": "git diff"}}], attributionSkill=skill)
 
 
-def _session(skill, review_before_last_write=False):
+def _review(second, skill, fix=False):
+    """A typed review starting at 12:00:<second>: the command, its skill body and one
+    attributed read. With `fix`, the review then edits code and runs a command in the
+    same attributed span, with no second review."""
+    ts = "2026-06-01T12:00:{:02d}Z".format
+    rows = _typed_skill(ts(second), skill) + [
+        _attributed_read(ts(second + 1), "diff-{}".format(second), skill)]
+    if fix:
+        rows += [_row(ts(second + 2), [{"type": "tool_use", "id": "fix-1", "name": "Edit",
+                                         "input": {"file_path": "/repo/src/a.py",
+                                                   "old_string": "b", "new_string": "c"}}],
+                      attributionSkill=skill),
+                 _attributed_read(ts(second + 3), "after-fix-1", skill)]
+    return rows
+
+
+def _session(skill, review_before_last_write=False, fix=False):
     opening = [_row("2026-06-01T12:00:00Z", "fix the parser", role="user"),
                _edit("2026-06-01T12:00:01Z", "edit-1", "/repo/src/a.py")]
-    review = _typed_skill("2026-06-01T12:00:02Z", skill) + [
-        _attributed_read("2026-06-01T12:00:03Z", "diff-1", skill)]
     if review_before_last_write:
-        return opening + review + [_edit("2026-06-01T12:00:04Z", "edit-2", "/repo/src/b.py")]
-    return (opening + [_edit("2026-06-01T12:00:02Z", "edit-2", "/repo/src/b.py")]
-            + _typed_skill("2026-06-01T12:00:03Z", skill)
-            + [_attributed_read("2026-06-01T12:00:04Z", "diff-1", skill)])
+        return opening + _review(2, skill) + [
+            _edit("2026-06-01T12:00:10Z", "edit-2", "/repo/src/b.py")]
+    return opening + [_edit("2026-06-01T12:00:02Z", "edit-2", "/repo/src/b.py")] + _review(
+        3, skill, fix=fix)
 
 
 class TestTypedReviewCommand(unittest.TestCase):
@@ -81,6 +95,18 @@ class TestTypedReviewCommand(unittest.TestCase):
         behavior = self._behavior(_session("code-review", review_before_last_write=True))
         self.assertEqual(behavior["eligible_change_sessions"], 1)
         self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+    def test_fixes_inside_a_typed_review_need_a_second_review(self):
+        # The review span that edits code and runs on is still one review, at its start.
+        behavior = self._behavior(_session("code-review", fix=True))
+        self.assertEqual(behavior["eligible_change_sessions"], 1)
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+    def test_a_second_typed_review_after_the_fixes_covers_the_session(self):
+        rows = _session("code-review", fix=True) + [
+            _row("2026-06-01T12:00:20Z", "thanks", role="user")] + _review(21, "code-review")
+        behavior = self._behavior(rows)
+        self.assertEqual(behavior["review_covered_change_sessions"], 1)
 
 
 if __name__ == "__main__":
