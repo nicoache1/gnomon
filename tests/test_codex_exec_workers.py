@@ -657,7 +657,11 @@ class TestCodexExecWorkers(unittest.TestCase):
                      "input": {"file_path": "run.sh", "content": "echo hi\n"}},
                     {"type": "tool_use", "id": "e-1", "name": "Edit",
                      "input": {"file_path": "run.sh", "old_string": "hi",
-                               "new_string": None}}]}})
+                               "new_string": None}},
+                    {"type": "tool_use", "id": "m-1", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": None}},
+                    {"type": "tool_use", "id": "m-2", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": 7}}]}})
             with open(cpath, "w") as fh:
                 fh.writelines(json.dumps(row) + "\n" for row in events)
             with open(xpath, "w") as fh:

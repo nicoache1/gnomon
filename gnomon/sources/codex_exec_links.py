@@ -256,7 +256,8 @@ def _replayed_file_body(name, tool_input, prior):
                            tool_input.get("new_string", ""))
     if name == "MultiEdit":
         body = prior
-        for edit in tool_input.get("edits", []):
+        edits = tool_input.get("edits")
+        for edit in edits if isinstance(edits, list) else ():
             if isinstance(edit, dict):
                 body = _apply_edit(body, edit.get("old_string", ""), edit.get("new_string", ""))
         return body
