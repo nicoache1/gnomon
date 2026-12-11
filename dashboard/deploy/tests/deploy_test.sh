@@ -60,7 +60,18 @@ STUB
   cat > "$box/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$CURL_LOG"
-exit "${FAKE_CURL_RC:-0}"
+rc="${FAKE_CURL_RC:-0}"
+# FAKE_NO_HEALTH_ROUTE: an image built before /api/health existed — that path
+# answers 404 while / still serves.
+case "$*" in
+  */api/health*) [ -n "${FAKE_NO_HEALTH_ROUTE:-}" ] && { code=404; rc=22; } ;;
+esac
+if [[ " $* " == *" -w "* ]]; then
+  [ -n "${code:-}" ] || { [ "$rc" = 0 ] && code=200 || code=000; }
+  printf '%s' "$code"
+  [ "$code" = 404 ] && rc=0
+fi
+exit "$rc"
 STUB
 
   chmod +x "$box/bin/docker" "$box/bin/curl"
@@ -181,6 +192,14 @@ assert_contains "$out" "healthy" "a passing health gate says so"
 # The pages redirect to /login before touching the database, so polling / would
 # pass on a box whose data/ is broken; /api/health opens the database.
 assert_contains "$(cat "$CURL_LOG")" "/api/health" "the health gate polls /api/health"
+
+# Rolling back to an image older than /api/health must not read as a dead box.
+new_box
+export FAKE_NO_HEALTH_ROUTE=1
+run_deploy abc123
+assert "$rc" 0 "an image without /api/health is healthy when / serves"
+assert_contains "$out" "healthy" "the fallback health check says so"
+unset FAKE_NO_HEALTH_ROUTE
 
 new_box
 export FAKE_CURL_RC=1

@@ -11,10 +11,12 @@ export async function POST(req: Request): Promise<Response> {
   const now = Date.now();
 
   // The same throttle as the CLI sign-in: both forms guess the same TEAM_TOKEN,
-  // so they must spend from one budget.
+  // so they must spend from one budget. Shed before reading the body; a
+  // browser posted this form, so it goes back to the form with a message
+  // rather than to a bare JSON 429.
   if (isRateLimited(ip, now)) {
     console.warn(`[login] rate-limited failed auth from ${ip}`);
-    return NextResponse.json({ error: "too many attempts, try again later" }, { status: 429 });
+    return seeOther("/login?error=throttled");
   }
 
   const form = new URLSearchParams(await req.text());

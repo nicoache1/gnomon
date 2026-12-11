@@ -58,10 +58,11 @@ describe("POST /api/login", () => {
     expect(res.headers.get("location")).toBe("/");
   });
 
-  it("throttles repeated wrong tokens", async () => {
+  it("throttles repeated wrong tokens, back on the form rather than a bare JSON page", async () => {
     let last!: Response;
     for (let i = 0; i < 6; i++) last = await post({ team_token: "wrong", next: "/" });
-    expect(last.status).toBe(429);
+    expect(last.status).toBe(303);
+    expect(last.headers.get("location")).toBe("/login?error=throttled");
     expect(sessionOf(last)).toBeNull();
   });
 
@@ -78,6 +79,7 @@ describe("POST /api/login", () => {
       );
     }
     const res = await post({ team_token: TEST_TEAM_TOKEN, next: "/" });
-    expect(res.status).toBe(429);
+    expect(res.headers.get("location")).toBe("/login?error=throttled");
+    expect(sessionOf(res)).toBeNull();
   });
 });

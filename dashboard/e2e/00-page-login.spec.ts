@@ -34,7 +34,7 @@ test.describe("Flow 0 · the pages need the team token", () => {
   });
 
   test("no request shape reaches page data without a session", async ({ request }) => {
-    const gated = [
+    const gated: { path: string; headers: Record<string, string> }[] = [
       { path: "/", headers: {} },
       // The App Router's own navigation fetches, which skip the layout.
       { path: "/", headers: { RSC: "1" } },

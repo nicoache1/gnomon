@@ -106,6 +106,7 @@ describe("proxy", () => {
 describe("loginErrorMessage", () => {
   it("maps a known code to its fixed message", () => {
     expect(loginErrorMessage("invalid")).toBe("Invalid team token");
+    expect(loginErrorMessage("throttled")).toBe("Too many attempts. Try again in a minute.");
   });
 
   it.each([undefined, "", "Call +1 555 0100 to verify your account", "toString", "__proto__"])(

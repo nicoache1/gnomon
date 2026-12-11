@@ -37,7 +37,9 @@ services:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        # /api/health opens the database. A pinned image older than that
+        # route answers 404, so it falls back to the page it served.
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => r.status === 404 ? fetch('http://127.0.0.1:3000/') : r).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3

@@ -58,7 +58,10 @@ export function safeNext(raw: string | null | undefined): string {
  * The /login form shows a fixed message per error code, never text from the
  * URL: a crafted link could otherwise put any words on a trusted-looking page.
  */
-const LOGIN_ERRORS = new Map([["invalid", "Invalid team token"]]);
+const LOGIN_ERRORS = new Map([
+  ["invalid", "Invalid team token"],
+  ["throttled", "Too many attempts. Try again in a minute."],
+]);
 
 export function loginErrorMessage(code: string | undefined): string | null {
   return (code && LOGIN_ERRORS.get(code)) || null;

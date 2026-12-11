@@ -61,6 +61,8 @@ default server and follow your profile over time, or point
 (one container, one volume, or one click on Railway). See [Sharing a profile](https://xmartlabs.github.io/gnomon/teams/sharing/) and
 [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/) for exactly what is sent.
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RAILWAY_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
+
 ## Documentation
 
 The full documentation lives at **[xmartlabs.github.io/gnomon](https://xmartlabs.github.io/gnomon/)**:
@@ -69,8 +71,6 @@ The full documentation lives at **[xmartlabs.github.io/gnomon](https://xmartlabs
 - [What each source measures](https://xmartlabs.github.io/gnomon/sources/coverage/): which tool feeds which axis
 - [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/): what is uploaded and what never is
 - [Self-hosted dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/): run your own team dashboard, or deploy it on Railway in one click
-
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RAILWAY_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
 - [Scoring reference](https://xmartlabs.github.io/gnomon/metrics/scoring-reference/): contract versions, payload fields and replay rules
 - [miraudit](skills/miraudit/README.md): re-derive your published AQ from your own transcripts
 
