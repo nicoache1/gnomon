@@ -12,13 +12,15 @@ For each pillar and axis, record: the formula (`gnomon/scoring/aq.py`, `gnomon/s
 
 ## Blind agents
 
-A blind agent is a fresh subagent with no access to this conversation. Give it only what each brief lists.
+A blind agent is a fresh subagent with no access to this conversation. Give it only what each brief lists, and never your class, rationale or expected deltas. Agent 2 is an auditor, so it gets the spec it audits but not your results.
 
 | Agent | Input | Returns |
 |---|---|---|
 | 1, proposal | code paths from the formula map, the source URLs | its own list of metrics a model or harness habit now drives, with formula and evidence |
-| 2, simulation audit | the written simulation spec, the scratch scripts, one month's `stats.json` | whether the simulation matches the spec, plus an independent recomputation of that month |
-| 3, classification | each planned change, the code, transcript samples | class A, B or C with evidence, and whether it needs a contract bump |
+| 2, simulation audit | the written simulation spec, the patched worktree path, one month's `stats.json` | whether the simulation matches the spec, plus an independent recomputation of that month |
+| 3, classification | each planned change as a code diff with no rationale, the code, local paths to transcript samples | class A, B or C with evidence, and whether it needs a contract bump |
+
+Transcript samples stay on the machine in `$SCRATCH`: pass paths, never paste personal data into a shared place.
 
 Diff agent 1 against the draft. Where they disagree, keep both views in `.context/metrics-proposal-v1.md` and say which evidence decides.
 
@@ -30,7 +32,7 @@ Run gnomon once per calendar month:
 python3 -c "import sys; sys.path.insert(0, '$REPO'); from gnomon.cli.gnomon_cli import main; sys.argv = ['gnomon', '--local', '--since=2026-11-01', '--until=2026-11-30', '--no-open', '--quiet', '--include-low-volume', '--output-dir=$SCRATCH/2026-11']; main()"
 ```
 
-`--include-low-volume` keeps sources with fewer than 10 sessions in the month, which gnomon drops by default; record each source's session count next to its numbers so a small month is read as small. `--quiet` skips the interactive prompts.
+`--include-low-volume` keeps sources with fewer than 10 sessions in the month, which gnomon drops by default; record each source's session count next to its numbers so a small month is read as small. `--quiet` skips the retention offer.
 
 Read per month:
 
@@ -38,13 +40,19 @@ Read per month:
 - AQ per source: `summary.json` → `profiles_by_source.by_source.<source>.aq.aq_0_100` (the `aq` object also holds the pillars and axes);
 - volume, models and tokens per month: `summary.json` → `progression_monthly`.
 
-Split Codex rollouts by `session_meta.payload.originator` (`codex_exec` is a non-interactive run; interactive sessions show `codex_cli_rs` or `codex_vscode`) before reading any Codex trend. A metric that moves with the model mix and not with the developer's sessions is a class B suspect.
+Split Codex rollouts by `session_meta.payload.originator` (`codex_exec` is a non-interactive run; anything else is interactive, such as `codex_cli_rs`, `codex_vscode` or `Codex Desktop`) before reading any Codex trend. gnomon does not output it; count it for the month directly:
+
+```bash
+python3 -c "import json, glob, os, collections; c = collections.Counter(json.loads(open(f, errors='replace').readline()).get('payload', {}).get('originator') for f in glob.glob(os.path.expanduser('~/.codex/sessions/2026/11/*/*.jsonl'))); print(c.most_common())"
+```
+
+For signals per originator, filter the same files by originator and count the records the signal reads. A metric that moves with the model mix and not with the developer's sessions is a class B suspect.
 
 ## Simulation
 
-Copy `gnomon/scoring/aq.py` and `gnomon/scoring/gstack.py` into `$SCRATCH`. Apply each proposal with exact-match replacements that assert the old text exists once. Score every month's `stats.json` with the current and the patched module and tabulate the AQ, pillar and axis deltas. Write the spec of each patch before running it; blind agent 2 audits against that spec.
+Apply each proposal in a `git worktree` of the checkout under `$SCRATCH`, with exact-match replacements that assert the old text exists once. A whole worktree keeps `gstack.py` importing the patched `aq.py`; copied single modules would not. Score every month's `stats.json` with `compute_aq` and `gnomon.scoring.gstack.compute_scores` from the base checkout and from the worktree, and tabulate the AQ, pillar, axis and GStack deltas. Write the spec of each patch before running it; blind agent 2 audits against that spec.
 
-That gives corpus-level deltas only. For deltas per source, apply the same patch in a `git worktree` of the checkout, rerun the month command from it, and compare `profiles_by_source` with the unpatched run. Originator is not a scoring partition, so report it as drift evidence (session and signal counts per originator), not as a simulated delta.
+That gives corpus-level deltas only. For deltas per source, rerun the month command from the worktree and compare `profiles_by_source` with the unpatched run. Originator is not a scoring partition, so report it as drift evidence (session and signal counts per originator), not as a simulated delta.
 
 ## Acceptance for class A fixes
 

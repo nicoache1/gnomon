@@ -18,7 +18,7 @@ Load when a new model, agent harness or tool default may have changed what gnomo
 - Quote vendor claims verbatim with URL and date. Label each one STATED or INFERENCE. Verify claims the user remembers before using them.
 - Read the formula in `gnomon/scoring/` and `gnomon/cli/accumulator.py` before mapping a claim to it. Cite `file:line` only after opening it.
 - Write your own proposal to a file before any blind agent runs.
-- Give blind agents code paths and source URLs only, never your conclusions.
+- Give blind agents only the inputs their brief lists, never your conclusions (class, rationale, expected deltas).
 - Split every corpus measurement by source and by originator before interpreting it.
 - Measure each attribution or extraction fix on real transcripts (counts only) before acceptance. Build fixtures from real record shapes and real event order.
 - Keep scratch runs outside the repo. Never commit personal corpus data.
@@ -39,7 +39,7 @@ Load when a new model, agent harness or tool default may have changed what gnomo
 3. Map every AQ and GStack axis to its formula and the signals it reads. Write `.context/metrics-proposal-draft.md`.
 4. Run blind agent 1 (proposal from code and sources only). Reconcile into `.context/metrics-proposal-v1.md`, keeping both views where they differ.
 5. Measure drift per calendar month on the user's corpus, split by source and originator. See `references/workflow.md`.
-6. Simulate each B proposal on scratch copies of the scoring modules. Run blind agent 2 to audit the simulation and recompute one month independently.
+6. Simulate each B proposal in a patched worktree of the checkout. Run blind agent 2 to audit the simulation and recompute one month independently.
 7. Run blind agent 3 to classify every planned change as A, B or C with transcript evidence and versioning impact.
 8. Present the result and wait for the user's decision on each B item.
 
