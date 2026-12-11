@@ -673,6 +673,7 @@
           ],
           "excluded": [
             "A test run that fails, or one that ran before the first code edit of the session.",
+            "A review followed by more code writes, including the fixes the review asked for: the session needs another review after the last one.",
             "Planning reviews: plan-eng-review, plan-ceo-review, eng-review, ceo-review, design-review and any skill whose name starts with plan.",
             "Sessions that only touch docs, configuration, lockfiles or tests; they are not change sessions."
           ]
