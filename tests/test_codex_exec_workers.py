@@ -588,5 +588,66 @@ class TestCodexExecWorkers(unittest.TestCase):
             self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
 
 
+    def _script_launch_links(self, command, script="/repo/scripts/d.sh", children=1,
+                             child_cwd="/repo"):
+        """Links for one Bash call that runs a parent-written wrapper script."""
+        with tempfile.TemporaryDirectory() as root:
+            claude_path = os.path.join(root, "claude.jsonl")
+            rows = [
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                     {"type": "tool_use", "name": "Write", "id": "write", "input": {
+                         "file_path": script, "content": "#!/bin/sh\ncodex exec \"$@\"\n"}}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:01Z", "message": {"content": [
+                     {"type": "tool_use", "id": "run", "name": "Bash",
+                      "input": {"command": command}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                     {"type": "tool_result", "tool_use_id": "run"}]}},
+            ]
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            for n in range(children):
+                path = os.path.join(root, f"child-{n}.jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type": "session_meta",
+                                         "timestamp": f"2026-06-01T12:00:0{n + 2}Z",
+                                         "payload": {"id": f"child-{n}",
+                                                     "originator": "codex_exec",
+                                                     "cwd": child_cwd}}) + "\n")
+                    fh.write(json.dumps({"type": "response_item", "payload": {
+                        "type": "message", "role": "user", "content": "work"}}) + "\n")
+                sources.append(("codex", path, "codex"))
+            return dict(build_codex_exec_link_index(sources).children)
+
+    def test_each_wrapper_script_launch_in_one_call_owns_a_child(self):
+        for command in ("bash scripts/d.sh a & bash scripts/d.sh b & wait",
+                        "for t in a b; do bash scripts/d.sh $t; done"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command, children=2),
+                                 {"child-0": ("parent", "run"), "child-1": ("parent", "run")})
+
+    def test_wrapper_scripts_run_directly_sourced_or_after_cd_are_recognized(self):
+        for command in ("./scripts/d.sh task", "scripts/d.sh task", "/repo/scripts/d.sh task",
+                        "source scripts/d.sh", ". scripts/d.sh", "bash -o pipefail scripts/d.sh task",
+                        "bash -O extglob -e scripts/d.sh task", "sh -- scripts/d.sh task"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command),
+                                 {"child-0": ("parent", "run")})
+        # After `cd`, the script resolves there and its `codex exec` runs there.
+        for command in ("cd scripts && bash d.sh task", "cd scripts && ./d.sh task"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command, child_cwd="/repo/scripts"),
+                                 {"child-0": ("parent", "run")})
+                self.assertEqual(self._script_launch_links(command), {})
+
+    def test_inline_shell_scripts_and_unwritten_paths_do_not_launch_a_wrapper(self):
+        for command in ("bash -ec 'echo scripts/d.sh'", "cat scripts/d.sh",
+                        "cd elsewhere && bash d.sh task", "bash scripts/other.sh"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command), {})
+
 if __name__ == "__main__":
     unittest.main()
