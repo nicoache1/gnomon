@@ -12,12 +12,12 @@ Branch: `cancun/dnzt9` · Delivery: ask-on-risk (forecast ~600 authored lines; s
 
 | ID | Task | S# | Route | Risk | Status | Commit / evidence |
 |---|---|---|---|---|---|---|
-| T1 | Page login: session cookie, `/login`, `/api/login`, `proxy.ts`, page-level check, tests, smoke script | S2 | inline (no Writer trigger: one unit) | item 2 (auth) | in progress | |
-| T2 | `/api/health` + health gates in `deploy.sh` and both compose files | S4 | inline | item 5 (deploy) | pending | |
-| T3 | Drop `VOLUME /data` from the Dockerfile | S1 | inline | item 5 (image) | pending | |
-| T4 | Docs + Railway template recipe | S1,S3 | inline | none | pending | |
-| T5 | User creates and publishes the Railway template; add the button URL | S1 | external (user) | none | blocked on user | |
-| T6 | Click-deploy from a clean Railway account: upload with the CLI, redeploy, data survives | S1 | external (user) | — | blocked on T5 | |
+| T1 | Page login: session cookie, `/login`, `/api/login`, `proxy.ts`, page-level check, tests, smoke script | S2 | inline (no Writer trigger: one unit) | item 2 (auth) | done | 7450ead + fdfd023. RED: modules missing; GREEN 193/193 vitest; e2e 25/25 (scratch copy outside $HOME); CLI contract 4/4 and smoke 7/7 vs standalone server. Independent verifier (Codex Luna): no blockers; could not start a server in its sandbox. Security review found an open redirect (`/.//evil.com`) and URL-driven error text — both fixed with RED tests (fdfd023); matcher prefix gap (`/loginx`) RED on old matcher, fixed |
+| T2 | `/api/health` + health gates in `deploy.sh` and both compose files | S4 | inline | item 5 (deploy) | done | 8bd8584. RED: route missing, compose/deploy assertions failed; GREEN: vitest, compose_test, deploy_test, shellcheck all 0. The root `docker-compose.yml` has no healthcheck, so only `dashboard/deploy/docker-compose.yml` changed |
+| T3 | Drop `VOLUME /data` from the Dockerfile | S1 | inline | item 5 (image) | done (build unverified) | 0bab7ab. RED/GREEN `tests/dockerfile.test.ts`. `docker build` NOT run: Docker daemon is down locally and CI builds the image only on tags |
+| T4 | Docs + Railway template recipe | S1,S3 | inline | none | done | 6bbf3aa. `docs/teams/dashboard.md`, `README.md`, `dashboard/deploy/README.md`, new `dashboard/deploy/RAILWAY.md`; mkdocs --strict OK; Python suite 1863 OK. Button URLs carry `RAILWAY_TEMPLATE_CODE` until T5 |
+| T5 | User creates and publishes the Railway template (per `dashboard/deploy/RAILWAY.md`); replace `RAILWAY_TEMPLATE_CODE` | S1 | external (user) | none | blocked on user; needs this branch merged first (template builds from the repo's default branch) | |
+| T6 | Click-deploy from a clean Railway account (checklist in `RAILWAY.md`) | S1 | external (user) | — | blocked on T5 | |
 
 ## Log
 
@@ -25,3 +25,6 @@ Branch: `cancun/dnzt9` · Delivery: ask-on-risk (forecast ~600 authored lines; s
 - **L2 (2026-12-11, user):** "Ok dale, y como parte de tarea habria que actualizar la documentacion, fijate donde"
 - **L3 (evidence):** Railway rejects Dockerfiles with `VOLUME` (Station threads); mounts volumes as root, fix `RAILWAY_RUN_UID=0` (docs.railway.com/volumes/reference); templates are built in the dashboard, `${{secret(len, alphabet)}}` generates values (docs.railway.com/templates/create). Free plan: one 0.5 GB volume, $5/month credit, services stop when it runs out (docs.railway.com/pricing/free-trial). Next 16.2.10: `proxy.ts` replaces middleware and runs on Node.js (bundled docs). `rate-limit.ts` keys on the leftmost `x-forwarded-for` only with `TRUST_PROXY=1`, so the template leaves it unset.
 - **L4 (decision):** Redirects from the new code use relative `Location` headers so they never depend on how the standalone server reconstructs its own origin behind Railway's proxy.
+- **L5 (evidence):** Next's proxy runtime rejects a relative `Location` (`TypeError: Invalid URL`), so `proxy.ts` redirects to an absolute URL from `req.nextUrl`; probed with `Host: gnomon-xyz.up.railway.app`, Next emits it as `/login?next=%2F`. Pre-existing bug found and fixed in 7450ead: `/api/cli-auth` bounced wrong tokens to `http://0.0.0.0:3333/cli-auth?...` because `req.url` carries the bind address.
+- **L6 (follow-up, not done):** `/cli-auth` still prints its `error` query text verbatim (pre-existing, same phishing-text pattern fixed on `/login`); changing it alters the CLI sign-in contract, so it is left for a separate change. How a deployed Railway service picks up new releases is unverified; check during T6.
+- **L7 (environment):** a stray `/Users/mirland/package-lock.json` makes Next infer `$HOME` as the workspace root and nests `.next/standalone`; e2e ran in `/tmp/gnomon-e2e.rLDe` instead.
