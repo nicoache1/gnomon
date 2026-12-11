@@ -4,7 +4,18 @@
 
 <p class="gn-thesis">The team dashboard collects the profiles your teammates share and shows the team's AQ, its trend and each person's profile. You run it yourself: one container and one volume, and the data stays on your server.</p>
 
-## Run it
+## Deploy on Railway
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RAILWAY_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
+
+1. Click the button, sign in to Railway and press **Deploy**. The template creates the dashboard, a volume for its data and a random `TEAM_TOKEN`. Fill in `LLM_API_KEY` if you want the AI coach.
+2. When the deploy finishes, open the service's **Settings → Networking** for its public URL, such as `https://gnomon-production.up.railway.app`.
+3. Copy `TEAM_TOKEN` from the service's **Variables** tab and share it with your team privately, together with the URL.
+4. Each teammate [points the CLI](#point-the-cli-at-your-dashboard) at that URL.
+
+Railway's free plan is enough for a team: its 0.5 GB volume holds one upload per person per month, each at most 900 KiB, and usually much smaller. Two limits matter. When the plan's $5 monthly credit runs out, the dashboard stops until the next billing cycle; the data stays on the volume. And Railway deletes volumes created during the free trial 30 days after the trial's credits expire, so move the account to the Free or Hobby plan before then. See [Railway's plans](https://docs.railway.com/pricing/plans).
+
+## Run it with Docker
 
 ```bash
 git clone https://github.com/xmartlabs/gnomon && cd gnomon
@@ -67,7 +78,7 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 
 | Variable | Required | What it does |
 |----------|----------|--------------|
-| `TEAM_TOKEN` | Yes | Shared secret your team enters on the sign-in page. The container won't start without it |
+| `TEAM_TOKEN` | Yes | Shared secret your team enters to sign in, both on the dashboard and from the CLI. The container won't start without it |
 | `JWT_SECRET` | No | Signing secret for the short-lived upload tokens. When unset, one is generated on first boot and kept in the data volume. Set it only if you run more than one replica |
 | `TRUST_PROXY` | No | Set to `1` only when a reverse proxy sits in front of the container and the port is unreachable any other way. Left unset, sign-in throttling can't be bypassed by faking `x-forwarded-for` |
 | `LLM_API_KEY` | No | An Anthropic API key. Turns on the AI coach: short written suggestions on each profile and for the team. Without it the coach is hidden, and a coach failure never breaks a page |
@@ -104,7 +115,11 @@ One person's profile for one month, with links to their previous and next months
 - **Model mix**: each model's share of the person's turns.
 - **Archetype**, and AI coaching suggestions when `LLM_API_KEY` is set.
 
-The dashboard pages have no login of their own: `TEAM_TOKEN` guards uploads and sign-in, not reading. Keep the dashboard on a private network or behind an authenticating proxy, as the deploy guide below explains.
+## Signing in to the dashboard
+
+Reading the dashboard needs the same `TEAM_TOKEN` as uploading. The first visit opens a sign-in page, and the browser then keeps a session for 30 days. Changing `TEAM_TOKEN` signs every browser out at once, so rotate it when someone leaves the team; the CLI asks for the new one at its next sign-in.
+
+`TEAM_TOKEN` is one secret shared by the whole team, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
 
 ## Deploying to a Linux VM
 

@@ -58,7 +58,7 @@ These files hold data derived from your transcripts; don't commit them.
 Run `uvx --from gnomon-cli xl-ai-insights` to upload `summary.json` to the
 default server and follow your profile over time, or point
 `uvx gnomon-cli --dashboard-url=URL` at a [self-hosted team dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/)
-(one container, one volume). See [Sharing a profile](https://xmartlabs.github.io/gnomon/teams/sharing/) and
+(one container, one volume, or one click on Railway). See [Sharing a profile](https://xmartlabs.github.io/gnomon/teams/sharing/) and
 [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/) for exactly what is sent.
 
 ## Documentation
@@ -68,7 +68,9 @@ The full documentation lives at **[xmartlabs.github.io/gnomon](https://xmartlabs
 - [How scoring works](https://xmartlabs.github.io/gnomon/metrics/how-scoring-works/): the AQ, its pillars and levels
 - [What each source measures](https://xmartlabs.github.io/gnomon/sources/coverage/): which tool feeds which axis
 - [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/): what is uploaded and what never is
-- [Self-hosted dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/): run your own team dashboard
+- [Self-hosted dashboard](https://xmartlabs.github.io/gnomon/teams/dashboard/): run your own team dashboard, or deploy it on Railway in one click
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RAILWAY_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
 - [Scoring reference](https://xmartlabs.github.io/gnomon/metrics/scoring-reference/): contract versions, payload fields and replay rules
 - [miraudit](skills/miraudit/README.md): re-derive your published AQ from your own transcripts
 

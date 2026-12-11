@@ -9,7 +9,7 @@ Design rationale: [`docs/specs/2026-09-01-dashboard-vm-deploy-design.md`](https:
 ## One-time VM preparation
 
 1. Install Docker Engine, the Compose **plugin** (v2), and `curl` — `deploy.sh`
-   polls the health check with it — then enable the Docker service so the
+   polls the health check (`/api/health`) with it — then enable the Docker service so the
    container comes back after a reboot:
 
    ```bash
@@ -22,11 +22,12 @@ Design rationale: [`docs/specs/2026-09-01-dashboard-vm-deploy-design.md`](https:
    sudo usermod -aG docker "$USER"
    ```
 
-3. Open port 80 in the host firewall and in any cloud security group — but
-   **not to the internet**. The dashboard *pages* have no login: `TEAM_TOKEN`
-   guards only `/api/gnomon/ingest` and `/api/cli-auth`, so anyone who can
-   reach port 80 can read the team's per-person AI-usage metrics. Restrict the
-   port to a security group, a VPN, or an authenticating reverse proxy.
+3. Open port 80 in the host firewall and in any cloud security group,
+   preferably **not to the internet**. The pages ask for `TEAM_TOKEN` before
+   showing anything, but it is one secret shared by the whole team, and the
+   page shows each person's AI-usage metrics. Restricting the port to a
+   security group, a VPN, or an authenticating reverse proxy keeps a leaked
+   token from being enough.
 
 4. Create a **dedicated** deploy keypair — not your personal key — and install
    the public half:
