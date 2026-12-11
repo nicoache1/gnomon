@@ -60,6 +60,7 @@ class TestReviewCoverage(unittest.TestCase):
     def test_review_skill_names_accept_the_plural_and_reject_pr_listing(self):
         self.assertTrue(_is_review_call("Skill", {"skill": "responding-to-pr-reviews"}))
         self.assertTrue(_is_review_call("Skill", {"skill": "full-pr-review"}))
+        self.assertTrue(_is_review_call("Skill", {"skill": "reviews"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "ready-for-review"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "performance-reviews"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-reviews"}))

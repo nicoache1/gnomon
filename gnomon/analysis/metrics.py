@@ -180,7 +180,7 @@ def _is_review_skill_name(name):
     if tail.startswith("review-") or tail.startswith("judgment") or tail.startswith("jd-judge"):
         return True
     # The plural counts too: `responding-to-pr-reviews` works through a PR's review.
-    if tail == "review" or tail.endswith("-review") or tail.endswith("-reviews"):
+    if tail in ("review", "reviews") or tail.endswith(("-review", "-reviews")):
         return True
     # `verif*` must LEAD the tail, or terminate it as `-verify`. That admits every real
     # verification skill measured in production -- `verify`, `sdd-verify`,
