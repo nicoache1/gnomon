@@ -109,5 +109,32 @@ class TestTypedReviewCommand(unittest.TestCase):
         self.assertEqual(behavior["review_covered_change_sessions"], 1)
 
 
+class TestTypedReviewWithRealInterleaving(TestTypedReviewCommand):
+    """Real transcripts put a tool_result user row after every tool call, and the
+    developer can reply in the middle of a review span."""
+
+    def test_tool_results_inside_the_span_do_not_restart_the_review(self):
+        rows = []
+        for row in _session("code-review", fix=True):
+            rows.append(row)
+            for block in (row["message"]["content"] if row["type"] == "assistant" else []):
+                rows.append(_row(row["timestamp"], [{"type": "tool_result",
+                                                     "tool_use_id": block["id"],
+                                                     "content": "ok"}], role="user"))
+        behavior = self._behavior(rows)
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+    def test_a_reply_that_asks_for_the_fixes_leaves_them_unreviewed(self):
+        rows = _session("code-review") + [
+            _row("2026-06-01T12:00:30Z", "apply the fixes", role="user"),
+            _row("2026-06-01T12:00:31Z", [{"type": "tool_use", "id": "fix-2", "name": "Edit",
+                                            "input": {"file_path": "/repo/src/a.py",
+                                                      "old_string": "b", "new_string": "c"}}],
+                 attributionSkill="code-review"),
+            _attributed_read("2026-06-01T12:00:32Z", "after-fix-2", "code-review")]
+        behavior = self._behavior(rows)
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
