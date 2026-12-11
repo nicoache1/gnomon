@@ -23,7 +23,7 @@ export async function POST(req: Request): Promise<Response> {
   if (!checkTeamToken(form.get("team_token") ?? "")) {
     recordFail(ip, now);
     console.warn(`[login] invalid team token from ${ip}`);
-    const back = new URLSearchParams({ error: "Invalid team token", next });
+    const back = new URLSearchParams({ error: "invalid", next });
     return seeOther(`/login?${back}`);
   }
   clearFails(ip);

@@ -1,4 +1,4 @@
-import { safeNext } from "@/lib/session";
+import { loginErrorMessage, safeNext } from "@/lib/session";
 
 // Same sheet as /cli-auth ("The Ledger"), so both team-token forms read as one
 // product: 4px ink top rule, Fraunces masthead, underline input, ink button.
@@ -10,7 +10,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next, error: errorCode } = await searchParams;
+  const error = loginErrorMessage(errorCode);
 
   return (
     <main className="grid min-h-screen place-items-center p-10">

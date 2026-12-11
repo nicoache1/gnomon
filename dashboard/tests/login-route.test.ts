@@ -48,7 +48,7 @@ describe("POST /api/login", () => {
     expect(res.status).toBe(303);
     const loc = new URL(res.headers.get("location")!, "http://test");
     expect(loc.pathname).toBe("/login");
-    expect(loc.searchParams.get("error")).toBe("Invalid team token");
+    expect(loc.searchParams.get("error")).toBe("invalid");
     expect(loc.searchParams.get("next")).toBe("/p/3/2026-06");
     expect(sessionOf(res)).toBeNull();
   });

@@ -44,11 +44,22 @@ const LOCAL = "http://local.invalid";
 /**
  * Where to send the browser after sign-in. Only a path on this same site:
  * `//host`, `/\host` and absolute URLs would turn the login form into an open
- * redirect.
+ * redirect. The NORMALIZED path is checked too — dot segments collapse
+ * `/.//evil.com` and `/a/..//evil.com` into `//evil.com` during parsing.
  */
 export function safeNext(raw: string | null | undefined): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
+  if (!raw || !raw.startsWith("/") || raw.includes("\\")) return "/";
   const url = URL.parse(raw, LOCAL);
-  if (!url || url.origin !== LOCAL) return "/";
+  if (!url || url.origin !== LOCAL || url.pathname.startsWith("//")) return "/";
   return url.pathname + url.search;
+}
+
+/**
+ * The /login form shows a fixed message per error code, never text from the
+ * URL: a crafted link could otherwise put any words on a trusted-looking page.
+ */
+const LOGIN_ERRORS = new Map([["invalid", "Invalid team token"]]);
+
+export function loginErrorMessage(code: string | undefined): string | null {
+  return (code && LOGIN_ERRORS.get(code)) || null;
 }

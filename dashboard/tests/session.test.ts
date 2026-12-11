@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { issueTokens, verifyToken } from "@/lib/auth";
-import { SESSION_COOKIE, issueViewerSession, safeNext, verifyViewerSession } from "@/lib/session";
+import { SESSION_COOKIE, issueViewerSession, loginErrorMessage, safeNext, verifyViewerSession } from "@/lib/session";
 import { proxy } from "@/proxy";
 import { useTempDbEnv } from "./helpers/env";
 
@@ -61,7 +61,20 @@ describe("safeNext", () => {
     expect(safeNext(raw)).toBe(expected);
   });
 
-  it.each([null, "", "https://evil.com/", "//evil.com/", "/\\evil.com", "evil", "javascript:alert(1)"])(
+  it.each([
+    null,
+    "",
+    "https://evil.com/",
+    "//evil.com/",
+    "/\\evil.com",
+    "evil",
+    "javascript:alert(1)",
+    // Dot segments normalize to a protocol-relative path after parsing.
+    "/.//evil.com",
+    "/..//evil.com",
+    "/%2e//evil.com",
+    "/a/..//evil.com",
+  ])(
     "falls back to / for %j",
     (raw) => {
       expect(safeNext(raw)).toBe("/");
@@ -88,4 +101,17 @@ describe("proxy", () => {
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.headers.get("location")).toBeNull();
   });
+});
+
+describe("loginErrorMessage", () => {
+  it("maps a known code to its fixed message", () => {
+    expect(loginErrorMessage("invalid")).toBe("Invalid team token");
+  });
+
+  it.each([undefined, "", "Call +1 555 0100 to verify your account", "toString", "__proto__"])(
+    "shows nothing for %j, so the URL cannot put words on the page",
+    (code) => {
+      expect(loginErrorMessage(code)).toBeNull();
+    }
+  );
 });
