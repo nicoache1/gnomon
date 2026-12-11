@@ -18,7 +18,7 @@ Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shi
 - Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
 - Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
 - Never report a number the scripts did not produce in this run.
-- Keep `--out` outside the repository. Only `diff.json` may leave the machine: it holds contract IDs, the window, scores, axis and signal names with their numbers, and per-source AQ and session counts, never text from a session. Everything else under `--out` holds gnomon's full local output, prompts and quotes included. A new field in `diff.json` must keep that promise.
+- Keep `--out` outside the repository. Only `version-diff-report.md` and `diff.json` may leave the machine: they hold contract IDs, the window, scores, axis and signal names with their numbers, and per-source AQ and session counts, never text from a session. Never quote a prompt, a project or a file name in the report. Everything else under `--out` holds gnomon's full local output, prompts and quotes included. A new field in `diff.json` must keep that promise.
 
 ## Decision Gates
 
@@ -37,11 +37,11 @@ An axis can carry two classes: the delta is a measurement change and the new lev
 3. Read `<out>/diff.md`, then `diff.json` for exact signals. Start with the "By source" table: check that sessions moved only where a note explains it, and in which source.
 4. Classify every moved axis with `references/classification.md`, largest `aq_impact` first.
 5. For each practice gap, read the axis `improve` text in `docs/data/metrics.json` and its formula.
-6. Write the report with `assets/report-template.md`.
+6. Write the report to `<out>/version-diff-report.md` with `assets/report-template.md`, ending with the full `diff.json`.
 
 ## Output Contract
 
-Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any. The developer may share `diff.json` (see Hard Rules) and nothing else.
+Write the full report in the user's language to `<out>/version-diff-report.md`: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, practice gaps with one concrete habit each, the miraudit handoffs, then `diff.json`. In chat, return at most five lines: AQ and tier base to head, the change that moved it most, the top practice gap, the number of axes left for an audit, and the absolute path of the report with the line "Share this file; nothing else from that folder."
 
 ## References
 

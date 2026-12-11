@@ -21,3 +21,9 @@ Window <since> to <until>. Contract <base id> to <head id>. AQ <base> to <head> 
 ## Per source
 
 <Only when a source moved differently from the combined AQ, or appears on one side only.>
+
+## diff.json
+
+```json
+<the full contents of <out>/diff.json>
+```

@@ -36,7 +36,8 @@ When no launching session can be found, a `codex exec` session with a single pro
 
 Version 20 fixed attribution and classification. It changed no target or weight, so scores move only for transcripts that contain the affected activity.
 
-- **Codex test runs resolve.** A test run inside a Codex shell now records whether it passed or failed, so it counts toward Verification.
+- **Codex shell results resolve.** A shell command inside a Codex `exec` script now records whether it passed or failed. Test runs count toward Verification, and failed commands and the recoveries after them count toward Recovery. Before, every Codex command looked like a success.
+- **Codex scripts in template literals are read.** Shell calls inside an `exec` script written as a JavaScript template literal now count as tool calls, so Codex tool volume can rise slightly.
 - **Delegation from Codex counts.** Codex workers launched from Claude Code, and Codex `send_message` dispatches, count as delegation.
 - **Reading through the shell is exploring.** Newer models often read code with `cat`, `grep` or `git log` instead of a read tool. A shell command that only reads now counts as exploring, not executing.
 - **Fable is a model tier.** Anthropic's Fable models rank above Opus when gnomon checks which model tier handled each piece of work.
