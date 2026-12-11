@@ -61,10 +61,12 @@ STUB
 #!/usr/bin/env bash
 echo "$*" >> "$CURL_LOG"
 rc="${FAKE_CURL_RC:-0}"
-# FAKE_NO_HEALTH_ROUTE: an image built before /api/health existed — that path
-# answers 404 while / still serves.
+# FAKE_NO_HEALTH_ROUTE: the image answers /api/health with 404, as images
+# built before that route do. FAKE_ROOT_CODE: what / answers (default 200, the
+# unauthenticated board those old images served).
 case "$*" in
   */api/health*) [ -n "${FAKE_NO_HEALTH_ROUTE:-}" ] && { code=404; rc=22; } ;;
+  *:[0-9]*/) [ -n "${FAKE_NO_HEALTH_ROUTE:-}" ] && code="${FAKE_ROOT_CODE:-200}" ;;
 esac
 if [[ " $* " == *" -w "* ]]; then
   [ -n "${code:-}" ] || { [ "$rc" = 0 ] && code=200 || code=000; }
@@ -199,7 +201,20 @@ export FAKE_NO_HEALTH_ROUTE=1
 run_deploy abc123
 assert "$rc" 0 "an image without /api/health is healthy when / serves"
 assert_contains "$out" "healthy" "the fallback health check says so"
-unset FAKE_NO_HEALTH_ROUTE
+
+# A current image always has /api/health and sends / to /login. One that
+# answers 404 there while / redirects lost the route; it must not pass.
+new_box
+export FAKE_ROOT_CODE=307
+run_deploy abc123
+assert "$rc" 1 "a 404 on /api/health with / redirecting to /login fails the gate"
+
+# The fallback must never hide a dead box.
+new_box
+export FAKE_ROOT_CODE=000
+run_deploy abc123
+assert "$rc" 1 "a 404 on /api/health with / down fails the gate"
+unset FAKE_NO_HEALTH_ROUTE FAKE_ROOT_CODE
 
 new_box
 export FAKE_CURL_RC=1
