@@ -11,6 +11,7 @@ export function Select({
   value,
   options,
   variant,
+  hideLabelOnPhones,
   disabled,
   onChange,
 }: {
@@ -20,6 +21,8 @@ export function Select({
   value: string;
   options: Option[];
   variant?: "inline";
+  /** Keep the label for screen readers only on phones, where the header has no room for it. */
+  hideLabelOnPhones?: boolean;
   disabled?: boolean;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
 }) {
@@ -87,7 +90,7 @@ export function Select({
       htmlFor={selectId}
       style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", font: "var(--type-body)", color: "var(--text-secondary)" }}
     >
-      <span className="gn-label-wide">{label}</span>
+      <span className={hideLabelOnPhones ? "gn-sr-only-phone" : undefined}>{label}</span>
       {control}
     </label>
   );

@@ -149,6 +149,8 @@ body {
 
   /* ---- Semantic: data. A single pink ramp plus slate. Ordered, not categorical. ---- */
   --chart-1: var(--pink-500);
+  /* The month before the focused one in a column chart: one step off chart-1. */
+  --chart-prev: var(--pink-300);
   --chart-2: var(--pink-200);
   --chart-3: var(--pink-100);
   --chart-4: var(--slate-200);
@@ -320,6 +322,7 @@ body {
   --neutral: var(--slate-300);
 
   --chart-1: var(--pink-300);
+  --chart-prev: var(--pink-500);
   --chart-2: var(--pink-500);
   --chart-3: var(--pink-700);
   --chart-4: var(--slate-600);
@@ -370,7 +373,8 @@ body {
   .gn-ladder > li {
     flex: none !important;
   }
-  .gn-label-wide {
+  /* A Select label kept for screen readers only (Select hideLabelOnPhones). */
+  .gn-sr-only-phone {
     position: absolute;
     width: 1px;
     height: 1px;

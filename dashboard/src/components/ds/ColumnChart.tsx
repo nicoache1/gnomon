@@ -24,7 +24,7 @@ export function ColumnChart({
   const focus = emphasisIndex === -1 ? data.length - 1 : emphasisIndex;
   const barArea = height - 22; // room for the caption
 
-  const fill = (i: number) => (i === focus ? "var(--chart-1)" : i === focus - 1 ? "var(--pink-300)" : "var(--chart-3)");
+  const fill = (i: number) => (i === focus ? "var(--chart-1)" : i === focus - 1 ? "var(--chart-prev)" : "var(--chart-3)");
 
   return (
     <div

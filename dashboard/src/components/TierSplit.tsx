@@ -1,3 +1,5 @@
+import { largestTierSentence } from "@/lib/tiers";
+
 // gnomon/scoring/aq.py's real cut-offs (TIER_FLOORS), lowest first. `span` is
 // the tier's width on the 0-100 ladder, the same proportions the landing uses.
 const LADDER = [
@@ -25,8 +27,6 @@ export function TierSplit({
   uploaded: number;
 }) {
   const byTier = new Map(counts.map((c) => [c.tier, c.count]));
-  const shown = counts.filter((c) => c.count > 0);
-  const modeTier = shown.reduce((a, b) => (b.count > a.count ? b : a), shown[0])?.tier ?? "—";
 
   return (
     <section
@@ -47,7 +47,7 @@ export function TierSplit({
           How the team breaks down
         </h2>
         <p style={{ margin: "var(--space-5) 0 0", fontSize: 17, lineHeight: 1.55, color: "var(--text-secondary)", textWrap: "pretty" }}>
-          Most of the team is {modeTier}. {uploaded} {uploaded === 1 ? "person" : "people"} uploaded this month.
+          {largestTierSentence(counts)} {uploaded} {uploaded === 1 ? "person" : "people"} uploaded this month.
         </p>
       </div>
 

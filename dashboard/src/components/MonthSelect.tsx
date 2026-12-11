@@ -20,6 +20,7 @@ export function MonthSelect({ months }: { months: string[] }) {
   return (
     <Select
       label="Month"
+      hideLabelOnPhones
       value={value}
       options={months.map((m) => ({ value: m, label: fmtMonthLabel(m) }))}
       onChange={(e) => router.push(`/?month=${e.target.value}`)}
