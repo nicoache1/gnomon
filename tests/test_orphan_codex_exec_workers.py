@@ -65,6 +65,27 @@ class TestOrphanCodexExecWorkers(unittest.TestCase):
         # Both rollouts' tool calls still count: 2 per prompt, 3 prompts.
         self.assertEqual(stats["volume"]["tool_calls_total"], 6)
 
+    def test_orphan_planning_skill_read_stays_out_of_planning_practice(self):
+        def reads_planning_skill(rows, sid):
+            rows.insert(2, {"type": "response_item", "timestamp": rows[0]["timestamp"],
+                            "payload": {"type": "function_call", "name": "shell",
+                                        "call_id": "plan-" + sid, "arguments": json.dumps(
+                                            {"command": ["bash", "-lc",
+                                                         "cat ~/.claude/skills/writing-plans/SKILL.md"]})}})
+            return rows
+
+        for reader, expected in (("worker", 0), ("chat", 1)):
+            rollouts = {"worker": _rollout("worker", ["machine prompt"]),
+                        "chat": _rollout("chat", ["first ask", "follow-up"])}
+            reads_planning_skill(rollouts[reader], reader)
+            with self.subTest(reader), tempfile.TemporaryDirectory() as root:
+                stats, _ = _accumulate(_write(root, rollouts), None, None, {}, False,
+                                       verbose=False)
+                month = stats["_scoring_monthly_full"][0]["stats_full"]["behavior"]
+                for behavior in (stats["behavior"], month):
+                    self.assertEqual(behavior["planning_skill_sessions"], expected)
+                    self.assertEqual(behavior["planning_skill_eligible_sessions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
