@@ -237,7 +237,7 @@ function TeamSummaryCard({
         <div style={{ marginTop: "var(--space-7)" }}>
           <ColumnChart
             height={84}
-            data={o.teamAqTrend.map((t) => ({ label: fmtMonthShort(t.monthKey), value: t.aq }))}
+            data={o.teamAqTrend.map((t) => ({ label: fmtMonthShort(t.monthKey), value: t.aq, emphasis: t.monthKey === o.currentMonth }))}
             ariaLabel="Team AQ over the last few months"
           />
         </div>
