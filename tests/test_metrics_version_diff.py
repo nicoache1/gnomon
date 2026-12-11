@@ -2,11 +2,15 @@
 import importlib.util
 import json
 import os
+import sys
 import tempfile
 import unittest
 from datetime import date
 from unittest import mock
 from pathlib import Path
+
+# Run directly, the measure tests still import this checkout's gnomon.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "metrics-version-diff" / "scripts"
 SCRIPT = SCRIPTS / "compare.py"
@@ -81,6 +85,20 @@ class ResolveSpecTest(unittest.TestCase):
                 os.chdir(here)
 
 
+    def test_built_distributions_and_setup_py_checkouts_are_paths(self):
+        compare = _load()
+        with tempfile.TemporaryDirectory() as parent:
+            wheel = Path(parent, "gnomon_cli-0.6.0-py3-none-any.whl")
+            sdist = Path(parent, "gnomon-cli-0.6.0.tar.gz")
+            legacy = Path(parent, "legacy")
+            for built in (wheel, sdist):
+                built.write_bytes(b"")
+            legacy.mkdir()
+            Path(legacy, "setup.py").write_text("")
+            for spec in (wheel, sdist, legacy):
+                with self.subTest(spec.name):
+                    self.assertEqual(compare.resolve_spec(str(spec)), str(spec))
+
     def test_a_ref_that_matches_a_plain_directory_stays_a_ref(self):
         compare = _load()
         with tempfile.TemporaryDirectory() as parent:
@@ -101,6 +119,12 @@ class WindowTest(unittest.TestCase):
     def test_a_window_that_reaches_today_is_refused(self):
         with self.assertRaisesRegex(ValueError, "before today"):
             _load().check_window("2026-12-01", "2026-12-11", today=date(2026, 12, 11))
+
+    def test_the_cli_rejects_a_malformed_date_with_a_usage_error(self):
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit) as raised:
+            _load().main(["--base", "a", "--head", "b", "--since", "2026-11-01",
+                          "--until", "not-a-date", "--out", "x"])
+        self.assertEqual(raised.exception.code, 2)
 
     def test_a_reversed_window_is_refused(self):
         with self.assertRaisesRegex(ValueError, "after"):
@@ -237,9 +261,6 @@ class RunTest(unittest.TestCase):
         self.assertIn("No solution found", str(raised.exception))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class MeasureTest(unittest.TestCase):
     """measure.py reads gnomon's own output; these run it against this checkout's gnomon."""
@@ -288,8 +309,15 @@ class MeasureTest(unittest.TestCase):
             for name in ("stats.json", "summary.json"):
                 with open(os.path.join(out, name), "w") as fh:
                     json.dump({"volume": {"total_sessions": 999}}, fh)
-            with mock.patch("gnomon.cli.gnomon_cli.main", lambda: None):
+            # measure.main sets sys.argv and BROWSER for gnomon; keep both inside this test.
+            with mock.patch("gnomon.cli.gnomon_cli.main", lambda: None), \
+                    mock.patch("sys.argv", list(sys.argv)), mock.patch.dict(os.environ):
                 with self.assertRaisesRegex(SystemExit, "no stats.json"):
                     self.measure.main(["--since", "2026-11-01", "--until", "2026-11-30",
                                        "--out", out])
-            self.assertFalse(os.path.exists(os.path.join(out, "measure.json")))
+            for name in ("stats.json", "summary.json", "measure.json"):
+                self.assertFalse(os.path.exists(os.path.join(out, name)), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

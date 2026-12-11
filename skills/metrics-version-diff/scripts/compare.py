@@ -21,14 +21,23 @@ REPO_URL = "https://github.com/xmartlabs/gnomon"
 MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
 
 
+_DISTRIBUTIONS = (".whl", ".tar.gz", ".zip")
+
+
+def _is_local_version(spec):
+    """A built distribution or a project directory. A plain directory is not, so a ref
+    named like one in the cwd (`docs`, `gnomon`) stays a ref."""
+    if os.path.isfile(spec):
+        return spec.endswith(_DISTRIBUTIONS)
+    return any(os.path.isfile(os.path.join(spec, name)) for name in ("pyproject.toml", "setup.py"))
+
+
 def resolve_spec(spec):
     """A `uv --with` requirement for one gnomon version."""
     if "://" in spec or "==" in spec or spec.startswith("git+"):
         return spec
-    if os.path.isfile(os.path.join(spec, "pyproject.toml")):
-        # Only a project directory is a checkout, so a ref named like a plain directory in
-        # the cwd (`docs`, `gnomon`) stays a ref. uv runs in a per-version workdir, so a
-        # relative checkout path must not stay relative.
+    if _is_local_version(spec):
+        # uv runs in a per-version workdir, so a relative path must not stay relative.
         return os.path.abspath(spec)
     return "git+{}@{}".format(REPO_URL, spec)
 
