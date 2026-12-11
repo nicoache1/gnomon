@@ -27,13 +27,15 @@ Diff agent 1 against the draft. Where they disagree, keep both views in `.contex
 Run gnomon once per calendar month:
 
 ```bash
-python3 -c "import sys; sys.path.insert(0, '$REPO'); from gnomon.cli.gnomon_cli import main; sys.argv = ['gnomon', '--local', '--since=2026-11-01', '--until=2026-11-30', '--no-open', '--output-dir=$SCRATCH/2026-11']; main()"
+python3 -c "import sys; sys.path.insert(0, '$REPO'); from gnomon.cli.gnomon_cli import main; sys.argv = ['gnomon', '--local', '--since=2026-11-01', '--until=2026-11-30', '--no-open', '--quiet', '--include-low-volume', '--output-dir=$SCRATCH/2026-11']; main()"
 ```
+
+`--include-low-volume` keeps sources with fewer than 10 sessions in the month, which gnomon drops by default; record each source's session count next to its numbers so a small month is read as small. `--quiet` skips the interactive prompts.
 
 Read per month:
 
 - the overall AQ: `gnomon.scoring.aq.compute_aq(json.load(open('stats.json')))`;
-- AQ per source: `summary.json` → `profiles_by_source.by_source.<source>.aq`;
+- AQ per source: `summary.json` → `profiles_by_source.by_source.<source>.aq.aq_0_100` (the `aq` object also holds the pillars and axes);
 - volume, models and tokens per month: `summary.json` → `progression_monthly`.
 
 Split Codex rollouts by `session_meta.payload.originator` (`codex_exec` is a non-interactive run; interactive sessions show `codex_cli_rs` or `codex_vscode`) before reading any Codex trend. A metric that moves with the model mix and not with the developer's sessions is a class B suspect.
