@@ -1,0 +1,48 @@
+<span class="gn-label">Metrics</span>
+
+# What changed in scoring
+
+<p class="gn-thesis">Newer models changed what a session looks like in the logs, and some metrics started scoring the model's habits instead of the developer's. Two score contracts fix that. Version 20 corrects what gets counted. Version 21 changes what gets scored.</p>
+
+Scores from gnomon 0.5.0 carry contract `19:19:19`. This page describes contract `21:21:21`, and the two do not compare. Run gnomon again to get a score you can put next to your teammates'. The [scoring reference](scoring-reference.md) has the technical detail of every version.
+
+## Version 21: score what the developer decides
+
+### Reviews count per change session
+
+Verification used to score review skills per tool call against a fixed rate. Newer models make many more tool calls per session, so the same review habit scored lower each time the models got busier.
+
+Verification now asks a per-session question, the same way it already did for tests: of the sessions that changed code, how many ended with a review after the last code write? A review is a review skill, a review subagent, or a review lifecycle command such as `gentle-ai review`, `codex review` or `gh pr review`. Verification is half test coverage and half review coverage. See [Verification](craft/verification.md).
+
+### Grounding is reported but no longer scored
+
+Grounding compared exploring and planning, thinking included, with editing. A model that thinks more, or reads code through the shell, moved that ratio while the developer did nothing different.
+
+The ratio is still reported, with and without thinking, but it no longer counts toward the AQ. Craft is now Verification, Context intelligence and Compounding. [Context intelligence](craft/context-intelligence.md) already scores the developer's part of grounding: reading the code before writing it, session by session.
+
+### Planning counts only where there is something to plan
+
+Planning practice used to divide by every session, so a quick question or a lookup without a plan counted against you.
+
+Now only sessions that change code count. A session is planned when its root conversation used plan mode, a planning skill or a planning subagent, or when it wrote a task document under `odd/tasks/` before the first code write. Planning that happens inside a delegated session, such as a worker reading a planning skill on its own, does not count, because the developer did not ask for it. The target stays at 30%. Claude Code, Codex, OpenCode and Cursor can tell a root session from a delegated one. gnomon reports sessions from other tools as unmeasured, never as unplanned. See [Discipline](breadth/discipline.md).
+
+### Workers are not developer sessions
+
+An agent can run `codex exec` from a shell command, directly or through a script it wrote. That Codex session is the agent's worker. Its work counts toward the session that launched it, and it does not add a session or a developer prompt of its own.
+
+When no launching session can be found, a `codex exec` session with a single prompt is still treated as a worker. It leaves the session counts, and its tool activity still counts toward volume. A single-prompt `codex exec` that you run by hand is treated the same way.
+
+## Version 20: count the right things
+
+Version 20 fixed attribution and classification. It changed no target or weight, so scores move only for transcripts that contain the affected activity.
+
+- **Codex test runs resolve.** A test run inside a Codex shell now records whether it passed or failed, so it counts toward Verification.
+- **Delegation from Codex counts.** Codex workers launched from Claude Code, and Codex `send_message` dispatches, count as delegation.
+- **Reading through the shell is exploring.** Newer models often read code with `cat`, `grep` or `git log` instead of a read tool. A shell command that only reads now counts as exploring, not executing.
+- **Fable is a model tier.** Anthropic's Fable models rank above Opus when gnomon checks which model tier handled each piece of work.
+- **Performance reviews are not code reviews.** Skills for HR performance reviews no longer count as review skills.
+- **Skill reads count once.** In Codex, reading a skill's instructions through the shell counts once per session and skill, and only for a visible read command.
+
+## Comparing scores
+
+Every score carries its contract ID, and two scores compare only when the IDs match. gnomon also refuses to recompute a stored score from before version 21, because the old inputs lack what the new rules need, such as review coverage per session.
