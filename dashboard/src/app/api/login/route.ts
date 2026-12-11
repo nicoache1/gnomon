@@ -10,17 +10,17 @@ export async function POST(req: Request): Promise<Response> {
   const ip = clientIp(req);
   const now = Date.now();
 
-  // The same throttle as the CLI sign-in: both forms guess the same TEAM_TOKEN,
-  // so they must spend from one budget. Shed before reading the body; a
-  // browser posted this form, so it goes back to the form with a message
-  // rather than to a bare JSON 429.
-  if (isRateLimited(ip, now)) {
-    console.warn(`[login] rate-limited failed auth from ${ip}`);
-    return seeOther("/login?error=throttled");
-  }
-
   const form = new URLSearchParams(await req.text());
   const next = safeNext(form.get("next"));
+
+  // The same throttle as the CLI sign-in: both forms guess the same TEAM_TOKEN,
+  // so they must spend from one budget. A browser posted this form, so it goes
+  // back to the form with a message, and the destination, rather than to a
+  // bare JSON 429.
+  if (isRateLimited(ip, now)) {
+    console.warn(`[login] rate-limited failed auth from ${ip}`);
+    return seeOther(`/login?${new URLSearchParams({ error: "throttled", next })}`);
+  }
 
   if (!checkTeamToken(form.get("team_token") ?? "")) {
     recordFail(ip, now);

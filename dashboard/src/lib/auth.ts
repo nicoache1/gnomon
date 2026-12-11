@@ -17,10 +17,12 @@ export function checkTeamToken(input: string): boolean {
 }
 
 let _key: crypto.KeyObject | null = null;
+let _persisted: string | null = null;
 
-/** Test-only: drop the memoized key after mutating JWT_SECRET or DATA_DIR. */
+/** Test-only: drop the memoized key and secret after mutating JWT_SECRET or DATA_DIR. */
 export function _resetSecretForTests(): void {
   _key = null;
+  _persisted = null;
 }
 
 // Generated once and kept on the data volume, so tokens issued before a restart
@@ -42,7 +44,9 @@ function persistedSecret(): string {
 export function signingSecret(): string {
   // `||`, not `??`: an empty JWT_SECRET is an unset one. Treating "" as an
   // explicit secret makes jose refuse to sign with a zero-length HS256 key.
-  return process.env.JWT_SECRET || persistedSecret();
+  // The persisted one is read once: page sessions verify on every request, and
+  // the file never changes while the process runs.
+  return process.env.JWT_SECRET || (_persisted ??= persistedSecret());
 }
 
 // Imported once as a KeyObject: passing raw bytes makes jose re-run

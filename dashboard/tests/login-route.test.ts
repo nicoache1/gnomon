@@ -60,9 +60,10 @@ describe("POST /api/login", () => {
 
   it("throttles repeated wrong tokens, back on the form rather than a bare JSON page", async () => {
     let last!: Response;
-    for (let i = 0; i < 6; i++) last = await post({ team_token: "wrong", next: "/" });
+    for (let i = 0; i < 6; i++) last = await post({ team_token: "wrong", next: "/p/3/2026-06" });
     expect(last.status).toBe(303);
-    expect(last.headers.get("location")).toBe("/login?error=throttled");
+    // The destination survives the lockout, as it does a wrong token.
+    expect(last.headers.get("location")).toBe(`/login?error=throttled&next=${encodeURIComponent("/p/3/2026-06")}`);
     expect(sessionOf(last)).toBeNull();
   });
 
@@ -79,7 +80,7 @@ describe("POST /api/login", () => {
       );
     }
     const res = await post({ team_token: TEST_TEAM_TOKEN, next: "/" });
-    expect(res.headers.get("location")).toBe("/login?error=throttled");
+    expect(res.headers.get("location")).toBe("/login?error=throttled&next=%2F");
     expect(sessionOf(res)).toBeNull();
   });
 });

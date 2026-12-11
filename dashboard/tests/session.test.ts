@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { NextRequest } from "next/server";
-import { issueTokens, verifyToken } from "@/lib/auth";
+import { _resetSecretForTests, issueTokens, verifyToken } from "@/lib/auth";
 import { SESSION_COOKIE, issueViewerSession, loginErrorMessage, safeNext, verifyViewerSession } from "@/lib/session";
 import { proxy } from "@/proxy";
 import { useTempDbEnv } from "./helpers/env";
@@ -115,4 +118,19 @@ describe("loginErrorMessage", () => {
       expect(loginErrorMessage(code)).toBeNull();
     }
   );
+});
+
+describe("the persisted signing secret", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is read from the volume once, not on every page request", async () => {
+    useTempDbEnv();
+    delete process.env.JWT_SECRET;
+    process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "gnomon-"));
+    _resetSecretForTests();
+    const session = await issueViewerSession();
+    const reads = vi.spyOn(fs, "readFileSync");
+    for (let i = 0; i < 5; i++) expect(await verifyViewerSession(session)).toBe(true);
+    expect(reads).not.toHaveBeenCalled();
+  });
 });
