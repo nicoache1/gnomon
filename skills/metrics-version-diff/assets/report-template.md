@@ -25,5 +25,5 @@ Window <since> to <until>. Contract <base id> to <head id>. AQ <base> to <head> 
 ## diff.json
 
 ```json
-<the full contents of <out>/diff.json>
+<full contents of diff.json from the output directory>
 ```

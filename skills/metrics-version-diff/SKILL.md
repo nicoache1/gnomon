@@ -18,7 +18,7 @@ Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shi
 - Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
 - Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
 - Never report a number the scripts did not produce in this run.
-- Keep `--out` outside the repository. Only `version-diff-report.md` and `diff.json` may leave the machine: they hold contract IDs, the window, scores, axis and signal names with their numbers, and per-source AQ and session counts, never text from a session. Never quote a prompt, a project or a file name in the report. Everything else under `--out` holds gnomon's full local output, prompts and quotes included. A new field in `diff.json` must keep that promise.
+- Keep `--out` outside the repository. Only `version-diff-report.md` may leave the machine; it ends with the full `diff.json`, so nothing else needs sharing. Both files hold contract IDs, the window, scores, axis and signal names with their numbers, and per-source AQ and session counts, never text from a session. Never quote a prompt, a project or a file name in the report. Everything else under `--out` holds gnomon's full local output, prompts and quotes included. A new field in `diff.json` must keep that promise.
 
 ## Decision Gates
 
