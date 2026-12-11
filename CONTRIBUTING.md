@@ -71,6 +71,12 @@ that `test_documentation_contract.py` checks. Scores are only comparable across
 matching contract IDs — that's the entire point of the ID, so silent
 recalibration isn't acceptable.
 
+Before proposing a recalibration, load the `metrics-research` skill
+(`skills/metrics-research/SKILL.md`). It checks whether a model or harness change,
+rather than developer practice, moved a metric, and simulates each proposal on a real
+corpus before anyone decides. Every contract bump also adds an entry to
+`docs/metrics/whats-new.md`.
+
 ## Code style
 
 No linter or formatter is configured in this repo (no ruff/black/eslint/prettier
