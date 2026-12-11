@@ -77,6 +77,11 @@ rather than developer practice, moved a metric, and simulates each proposal on a
 corpus before anyone decides. Every contract bump also adds an entry to
 `docs/metrics/whats-new.md`.
 
+To see how a contract bump moves one person's score, load the `metrics-version-diff`
+skill (`skills/metrics-version-diff/SKILL.md`). It scores the same local corpus with two
+gnomon versions and explains each axis move as a documented measurement change, a suspect
+measurement for `skills/miraudit`, or a practice gap.
+
 ## Code style
 
 No linter or formatter is configured in this repo (no ruff/black/eslint/prettier

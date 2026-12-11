@@ -1,0 +1,53 @@
+---
+name: metrics-version-diff
+description: "Trigger: score changed after upgrade, compare gnomon versions, AQ dropped between versions. Diff two gnomon versions on one corpus and explain each axis move."
+license: MIT
+metadata:
+  author: "xmartlabs"
+  version: "1.0"
+---
+
+## Activation Contract
+
+Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shipping a scoring change, to tell a measurement change from a practice gap. Run from a gnomon checkout of the newer version, on the developer's own machine. Not for auditing one published score (use `skills/miraudit`) or for proposing a recalibration (use `skills/metrics-research`).
+
+## Hard Rules
+
+- Score both versions on the same corpus and the same closed window (`--until` before today). Then every delta is measurement, never practice.
+- Explain each moved axis by a documented change, or flag it. Never call a move "expected" without the note that predicts it.
+- Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
+- Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
+- Never report a number the scripts did not produce in this run.
+- Keep `--out` outside the repository. Never commit or share the measure files: they describe one person's work.
+
+## Decision Gates
+
+| Axis move | Class | Action |
+|---|---|---|
+| A whats-new or scoring-reference note predicts the direction, and the signals that moved are the ones it names | Measurement change | Explain it with the note |
+| No note covers it, the direction contradicts the note, or a signal moved that no note names | Suspect measurement | Hand off to `skills/miraudit` with the axis, both values and the moved signals |
+| Head value is faithful but below the axis target | Practice gap | Quote the habit from the axis "How to improve" text |
+
+An axis can carry two classes: the delta is a measurement change and the new level is a practice gap.
+
+## Execution Steps
+
+1. Pick the versions: base is what the developer had (for example `gnomon-cli==0.5.0`), head is the new one (a branch, tag, pin or path).
+2. Run `python3 skills/metrics-version-diff/scripts/compare.py --base <base> --head <head> --since <date> --until <date> --out "$(mktemp -d)"`.
+3. Read `<out>/diff.md`, then `diff.json` for exact signals. Check that `sessions` moved only where a note explains it.
+4. Classify every moved axis with `references/classification.md`, largest `aq_impact` first.
+5. For each practice gap, read the axis `improve` text in `docs/data/metrics.json` and its formula.
+6. Write the report with `assets/report-template.md`.
+
+## Output Contract
+
+Return the report in the user's language: headline (AQ and tier, base to head, contract IDs), one row per moved axis with class, AQ impact, the moved signals and the note or audit handoff that explains it, then practice gaps with one concrete habit each. Close with the miraudit handoffs, if any.
+
+## References
+
+- `references/classification.md` — what each contract change moves, and the signals to check.
+- `assets/report-template.md` — report layout.
+- `docs/metrics/whats-new.md` — changes per contract, in plain words.
+- `docs/metrics/scoring-reference.md` — contract versions, replay rules, signal notes.
+- `docs/data/metrics.json` — axis targets and "How to improve" text.
+- `skills/miraudit/SKILL.md` — audit for a suspect axis.
