@@ -57,7 +57,11 @@ def main(argv=None):
         if exc.code not in (0, None):
             raise
 
-    with open(os.path.join(out, "stats.json"), encoding="utf-8") as fh:
+    stats_path = os.path.join(out, "stats.json")
+    if not os.path.exists(stats_path):
+        raise SystemExit("gnomon wrote no stats.json: no transcripts in {} to {} for this "
+                         "version".format(args.since, args.until))
+    with open(stats_path, encoding="utf-8") as fh:
         stats = json.load(fh)
     summary = {}
     summary_path = os.path.join(out, "summary.json")

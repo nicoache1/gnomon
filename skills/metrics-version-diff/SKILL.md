@@ -18,7 +18,7 @@ Load when a developer's AQ or GStack moved after a gnomon upgrade, or before shi
 - Read the formula in `gnomon/scoring/` before explaining a signal. Cite `file:line` only after opening it.
 - Never give advice whose only effect is a higher number. Advice comes from the axis "How to improve" text and names a real habit.
 - Never report a number the scripts did not produce in this run.
-- Keep `--out` outside the repository. Never commit or share the measure files: they describe one person's work.
+- Keep `--out` outside the repository. Never commit or share anything under it: besides the measure files it holds gnomon's full local output, prompts and quotes included.
 
 ## Decision Gates
 

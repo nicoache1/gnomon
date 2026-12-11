@@ -25,8 +25,10 @@ def resolve_spec(spec):
     """A `uv --with` requirement for one gnomon version."""
     if "://" in spec or "==" in spec or spec.startswith("git+"):
         return spec
-    if os.path.exists(spec):
-        # uv runs in a per-version workdir, so a relative checkout path must not stay relative.
+    if os.path.isfile(os.path.join(spec, "pyproject.toml")):
+        # Only a project directory is a checkout, so a ref named like a plain directory in
+        # the cwd (`docs`, `gnomon`) stays a ref. uv runs in a per-version workdir, so a
+        # relative checkout path must not stay relative.
         return os.path.abspath(spec)
     return "git+{}@{}".format(REPO_URL, spec)
 
@@ -185,7 +187,10 @@ def _measure(label, spec, since, until, out, runner):
     os.makedirs(workdir, exist_ok=True)
     command = ["uv", "run", "--no-project", "--refresh", "--with", spec,
                "python", "-I", MEASURE, "--since", since, "--until", until, "--out", workdir]
-    done = runner(command, cwd=workdir, capture_output=True, text=True)
+    try:
+        done = runner(command, cwd=workdir, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise RuntimeError("metrics-version-diff needs uv on PATH: https://docs.astral.sh/uv/")
     if done.returncode != 0:
         raise RuntimeError("{} run of {} failed (exit {}):\n{}".format(
             label, spec, done.returncode, (done.stderr or done.stdout or "")[-2000:]))

@@ -61,6 +61,7 @@ class ResolveSpecTest(unittest.TestCase):
     def test_package_specs_urls_and_local_paths_pass_through(self):
         compare = _load()
         with tempfile.TemporaryDirectory() as checkout:
+            Path(checkout, "pyproject.toml").write_text("[project]\nname = 'gnomon-cli'\n")
             for spec in ("gnomon-cli==0.5.0", "git+https://example.com/fork@x", checkout):
                 with self.subTest(spec):
                     self.assertEqual(compare.resolve_spec(spec), spec)
@@ -70,11 +71,25 @@ class ResolveSpecTest(unittest.TestCase):
         compare = _load()
         with tempfile.TemporaryDirectory() as parent:
             os.mkdir(os.path.join(parent, "checkout"))
+            Path(parent, "checkout", "pyproject.toml").write_text("[project]\n")
             here = os.getcwd()
             os.chdir(parent)
             try:
                 self.assertEqual(compare.resolve_spec("checkout"),
                                  os.path.join(os.path.realpath(parent), "checkout"))
+            finally:
+                os.chdir(here)
+
+
+    def test_a_ref_that_matches_a_plain_directory_stays_a_ref(self):
+        compare = _load()
+        with tempfile.TemporaryDirectory() as parent:
+            os.mkdir(os.path.join(parent, "docs"))
+            here = os.getcwd()
+            os.chdir(parent)
+            try:
+                self.assertEqual(compare.resolve_spec("docs"),
+                                 "git+https://github.com/xmartlabs/gnomon@docs")
             finally:
                 os.chdir(here)
 
@@ -197,6 +212,17 @@ class RunTest(unittest.TestCase):
                              ["python", "-I"])
         self.assertIn("git+https://github.com/xmartlabs/gnomon@main", calls[0][0] + calls[1][0])
 
+    def test_a_missing_uv_names_the_tool(self):
+        compare = _load()
+
+        def no_uv(command, cwd, capture_output, text):
+            raise FileNotFoundError(2, "No such file or directory", "uv")
+
+        with tempfile.TemporaryDirectory() as out:
+            with self.assertRaisesRegex(RuntimeError, "needs uv"):
+                compare.run("gnomon-cli==0.5.0", "main", "2026-11-01", "2026-11-30", out,
+                            runner=no_uv)
+
     def test_a_failed_version_run_raises_with_its_error_output(self):
         compare = _load()
 
@@ -263,7 +289,7 @@ class MeasureTest(unittest.TestCase):
                 with open(os.path.join(out, name), "w") as fh:
                     json.dump({"volume": {"total_sessions": 999}}, fh)
             with mock.patch("gnomon.cli.gnomon_cli.main", lambda: None):
-                with self.assertRaises(FileNotFoundError):
+                with self.assertRaisesRegex(SystemExit, "no stats.json"):
                     self.measure.main(["--since", "2026-11-01", "--until", "2026-11-30",
                                        "--out", out])
             self.assertFalse(os.path.exists(os.path.join(out, "measure.json")))
