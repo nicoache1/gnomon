@@ -67,6 +67,12 @@ describe("POST /api/login", () => {
     expect(sessionOf(last)).toBeNull();
   });
 
+  it("never echoes an off-site destination on the throttled bounce", async () => {
+    for (let i = 0; i < 5; i++) await post({ team_token: "wrong", next: "/" });
+    const res = await post({ team_token: "wrong", next: "//evil.com/" });
+    expect(res.headers.get("location")).toBe("/login?error=throttled&next=%2F");
+  });
+
   it("shares the throttle with the CLI sign-in, so two forms don't double the guesses", async () => {
     for (let i = 0; i < 5; i++) {
       await cliAuthPost(
