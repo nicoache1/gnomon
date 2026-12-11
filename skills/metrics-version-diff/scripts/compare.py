@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 
 REPO_URL = "https://github.com/xmartlabs/gnomon"
 MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
@@ -22,9 +23,23 @@ MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
 
 def resolve_spec(spec):
     """A `uv --with` requirement for one gnomon version."""
-    if "://" in spec or "==" in spec or spec.startswith("git+") or os.path.exists(spec):
+    if "://" in spec or "==" in spec or spec.startswith("git+"):
         return spec
+    if os.path.exists(spec):
+        # uv runs in a per-version workdir, so a relative checkout path must not stay relative.
+        return os.path.abspath(spec)
     return "git+{}@{}".format(REPO_URL, spec)
+
+
+def check_window(since, until, today=None):
+    """Refuse a window that is reversed or still open: sessions landing between the two
+    runs would show up as a version delta."""
+    start, end = date.fromisoformat(since), date.fromisoformat(until)
+    if start > end:
+        raise ValueError("--since {} is after --until {}".format(since, until))
+    if end >= (today or date.today()):
+        raise ValueError("--until {} must be before today, so both versions read the same "
+                         "sessions".format(until))
 
 
 def _delta(base, head):
@@ -62,8 +77,8 @@ def diff_measures(base, head):
     base_axes, head_axes = _axis_rows(base), _axis_rows(head)
     axes = []
     for key in list(base_axes) + [k for k in head_axes if k not in base_axes]:
-        b_weight, b_axis = base_axes.get(key, (0, {}))
-        h_weight, h_axis = head_axes.get(key, (0, {}))
+        b_pillar_weight, b_axis = base_axes.get(key, (0, {}))
+        h_pillar_weight, h_axis = head_axes.get(key, (0, {}))
         b_score, h_score = b_axis.get("score"), h_axis.get("score")
         # A signal can move while the score stays put (a saturated term, or a denominator
         # that moved with no effect). That is worth reading, but it is not an axis move.
@@ -79,7 +94,10 @@ def diff_measures(base, head):
             "weight": _pair(b_axis.get("weight"), h_axis.get("weight")),
             "normalized": _pair(b_axis.get("normalized"), h_axis.get("normalized")),
             "delta": _delta(b_score or 0, h_score or 0),
-            "aq_impact": round((h_score or 0) * h_weight / 100 - (b_score or 0) * b_weight / 100, 4),
+            # Pillar weights are percentages of the AQ, and an axis score is points of its
+            # pillar's 0-100 score, so score x pillar weight / 100 is AQ points.
+            "aq_impact": round((h_score or 0) * h_pillar_weight / 100
+                               - (b_score or 0) * b_pillar_weight / 100, 4),
             "signals": _signals(b_axis.get("signals") or {}, h_axis.get("signals") or {}),
         })
     axes.sort(key=lambda a: -abs(a["aq_impact"]))
@@ -199,6 +217,10 @@ def main(argv=None):
     parser.add_argument("--until", required=True)
     parser.add_argument("--out", required=True, help="a directory outside any repository")
     args = parser.parse_args(argv)
+    try:
+        check_window(args.since, args.until)
+    except ValueError as exc:
+        parser.error(str(exc))
     diff = run(args.base, args.head, args.since, args.until, args.out)
     sys.stdout.write(render_markdown(diff))
     return 0

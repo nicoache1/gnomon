@@ -4,13 +4,16 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import date
+from unittest import mock
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "skills" / "metrics-version-diff" / "scripts" / "compare.py"
+SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "metrics-version-diff" / "scripts"
+SCRIPT = SCRIPTS / "compare.py"
 
 
-def _load():
-    spec = importlib.util.spec_from_file_location("metrics_version_diff_compare", SCRIPT)
+def _load(path=SCRIPT, name="metrics_version_diff_compare"):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -61,6 +64,32 @@ class ResolveSpecTest(unittest.TestCase):
             for spec in ("gnomon-cli==0.5.0", "git+https://example.com/fork@x", checkout):
                 with self.subTest(spec):
                     self.assertEqual(compare.resolve_spec(spec), spec)
+
+
+    def test_a_relative_checkout_path_becomes_absolute(self):
+        compare = _load()
+        with tempfile.TemporaryDirectory() as parent:
+            os.mkdir(os.path.join(parent, "checkout"))
+            here = os.getcwd()
+            os.chdir(parent)
+            try:
+                self.assertEqual(compare.resolve_spec("checkout"),
+                                 os.path.join(os.path.realpath(parent), "checkout"))
+            finally:
+                os.chdir(here)
+
+
+class WindowTest(unittest.TestCase):
+    def test_a_closed_window_passes(self):
+        _load().check_window("2026-11-01", "2026-11-30", today=date(2026, 12, 11))
+
+    def test_a_window_that_reaches_today_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "before today"):
+            _load().check_window("2026-12-01", "2026-12-11", today=date(2026, 12, 11))
+
+    def test_a_reversed_window_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "after"):
+            _load().check_window("2026-11-30", "2026-11-01", today=date(2026, 12, 11))
 
 
 class DiffTest(unittest.TestCase):
@@ -152,6 +181,13 @@ class RunTest(unittest.TestCase):
                                runner=fake_runner)
             self.assertTrue(os.path.isfile(os.path.join(out, "diff.json")))
             self.assertTrue(os.path.isfile(os.path.join(out, "diff.md")))
+            for _, cwd in calls:
+                # Checked while the workdir still exists: a gnomon package there would
+                # shadow the installed version if -I were ever dropped.
+                self.assertTrue(os.path.isdir(cwd))
+                self.assertEqual(os.path.commonpath([os.path.realpath(cwd), os.path.realpath(out)]),
+                                 os.path.realpath(out))
+                self.assertFalse(os.path.exists(os.path.join(cwd, "gnomon")))
         self.assertEqual(diff["aq"]["delta"], 3)
         self.assertEqual(len(calls), 2)
         for command, cwd in calls:
@@ -159,7 +195,6 @@ class RunTest(unittest.TestCase):
             self.assertIn("--with", command)
             self.assertEqual(command[command.index("python"):command.index("python") + 2],
                              ["python", "-I"])
-            self.assertFalse(os.path.exists(os.path.join(cwd, "gnomon")))
         self.assertIn("git+https://github.com/xmartlabs/gnomon@main", calls[0][0] + calls[1][0])
 
     def test_a_failed_version_run_raises_with_its_error_output(self):
@@ -178,3 +213,57 @@ class RunTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MeasureTest(unittest.TestCase):
+    """measure.py reads gnomon's own output; these run it against this checkout's gnomon."""
+
+    def setUp(self):
+        self.measure = _load(SCRIPTS / "measure.py", "metrics_version_diff_measure")
+
+    def test_the_measure_mirrors_compute_aq_and_the_per_source_summary(self):
+        from gnomon.scoring.aq import compute_aq
+        # The smallest stats both compute_aq and compute_scores accept (same shape as
+        # tests/test_planning_session_scope.py).
+        stats = {
+            "corpus": {"sources": {"claude": {}}},
+            "volume": {"total_sessions": 3, "total_prompts": 4, "tool_calls_total": 100,
+                       "thinking_blocks": 12},
+            "velocity": {"active_hours": 1, "tool_churn_edit_write": 100},
+            "behavior": {
+                "planning_ratio_explore_to_doing": 0.2, "delegate_actions": 0,
+                "background_tasks": 0, "eligible_change_sessions": 0,
+                "planned_eligible_sessions": 0, "ordered_facts_state": "unmeasured",
+                "shell_test_runs": 0, "iteration_depth_mean": 2, "iteration_depth_p90": 3,
+                "files_hammered_over_15x": 0, "error_rate_per_100_tools": 0,
+            },
+            "stack": {"skills_all": [], "top_skills": [], "models": []},
+            "tools": {},
+        }
+        summary = {"profiles_by_source": {"by_source": {
+            "claude": {"aq": {"aq_0_100": 81}}, "codex": {"aq": {"aq_0_100": 64}}}}}
+        result = self.measure.build(stats, summary, "2026-11-01", "2026-11-30")
+        aq = compute_aq(stats)
+        self.assertEqual(result["aq"], aq["aq_0_100"])
+        self.assertEqual(result["contract"], aq["score_contract_id"])
+        self.assertEqual(result["sessions"], 3)
+        self.assertEqual(result["by_source"], {"claude": 81, "codex": 64})
+        self.assertEqual(result["window"], {"since": "2026-11-01", "until": "2026-11-30"})
+        expected = [(p["name"], a["name"], a["weight"], a["score"], a["normalized_score"])
+                    for p in aq["pillars"] for a in p["axes"]]
+        actual = [(p["name"], a["name"], a["weight"], a["score"], a["normalized"])
+                  for p in result["pillars"] for a in p["axes"]]
+        self.assertEqual(actual, expected)
+        self.assertTrue(all(n is not None for *_, n in actual))
+        self.assertEqual(set(result["gstack"]), {"Execution", "Planning", "Engineering"})
+
+    def test_a_run_that_writes_nothing_never_reads_an_earlier_run(self):
+        with tempfile.TemporaryDirectory() as out:
+            for name in ("stats.json", "summary.json"):
+                with open(os.path.join(out, name), "w") as fh:
+                    json.dump({"volume": {"total_sessions": 999}}, fh)
+            with mock.patch("gnomon.cli.gnomon_cli.main", lambda: None):
+                with self.assertRaises(FileNotFoundError):
+                    self.measure.main(["--since", "2026-11-01", "--until", "2026-11-30",
+                                       "--out", out])
+            self.assertFalse(os.path.exists(os.path.join(out, "measure.json")))

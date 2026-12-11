@@ -42,6 +42,11 @@ def main(argv=None):
     os.makedirs(out, exist_ok=True)
 
     # Never let a run open a browser or prompt: this runs unattended, twice.
+    # Never read an earlier run's files as this version's output.
+    for name in ("stats.json", "summary.json", "measure.json"):
+        if os.path.exists(os.path.join(out, name)):
+            os.remove(os.path.join(out, name))
+
     os.environ["BROWSER"] = "true"
     from gnomon.cli.gnomon_cli import main as gnomon_main
     sys.argv = ["gnomon", "--local", "--since=" + args.since, "--until=" + args.until,
@@ -60,13 +65,21 @@ def main(argv=None):
         with open(summary_path, encoding="utf-8") as fh:
             summary = json.load(fh)
 
+    result = build(stats, summary, args.since, args.until)
+    with open(os.path.join(out, "measure.json"), "w", encoding="utf-8") as fh:
+        json.dump(result, fh, indent=2, sort_keys=True)
+    return 0
+
+
+def build(stats, summary, since, until):
+    """The measure.json document for one version's gnomon output."""
     from gnomon.scoring.aq import compute_aq
     from gnomon.scoring.gstack import compute_scores
     from gnomon.scoring import versioning
     aq = compute_aq(stats)
-    result = {
+    return {
         "contract": aq.get("score_contract_id") or getattr(versioning, "SCORE_CONTRACT_ID", None),
-        "window": {"since": args.since, "until": args.until},
+        "window": {"since": since, "until": until},
         "aq": aq.get("aq_0_100"),
         "tier": aq.get("tier"),
         "pillars": [{
@@ -80,9 +93,6 @@ def main(argv=None):
         "by_source": _by_source(summary),
         "sessions": (stats.get("volume") or {}).get("total_sessions"),
     }
-    with open(os.path.join(out, "measure.json"), "w", encoding="utf-8") as fh:
-        json.dump(result, fh, indent=2, sort_keys=True)
-    return 0
 
 
 if __name__ == "__main__":
