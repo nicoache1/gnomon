@@ -102,6 +102,17 @@ def _resolve_dir(target, base):
     return os.path.normpath(os.path.abspath(target))
 
 
+def _cd(args, base):
+    """The directory after `cd ARGS` from `base`, or None when it cannot be resolved."""
+    while args and args[0] in ("-P", "-L", "-e", "-@"):
+        args = args[1:]
+    if args and args[0] == "--":
+        args = args[1:]
+    if args and args[0] == "-":      # previous directory: not in the transcript
+        return None
+    return _resolve_dir(args[0] if args else os.path.expanduser("~"), base) or None
+
+
 def _codex_cwd(command, session_cwd):
     """The directory `codex exec` runs in: a resolved path, or None when unknown.
 
@@ -115,14 +126,7 @@ def _codex_cwd(command, session_cwd):
         return None
     for segment in segments:
         if segment[0] == "cd":
-            args = segment[1:]
-            while args and args[0] in ("-P", "-L", "-e", "-@"):
-                args = args[1:]
-            if args and args[0] == "--":
-                args = args[1:]
-            if args and args[0] == "-":      # previous directory: not in the transcript
-                return None
-            base = _resolve_dir(args[0] if args else os.path.expanduser("~"), base) or None
+            base = _cd(segment[1:], base)
             if base is None:
                 return None
             continue
@@ -156,20 +160,48 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def _launched_script(command, cwd):
-    """Resolve a script passed to a shell command, using the module's shell splitting."""
+# Shell options that consume the next word, so it is not the script path.
+_SHELL_OPTIONS_WITH_VALUE = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+
+
+def _script_operand(tokens):
+    """The script path a command word runs: `bash|sh|zsh [opts] PATH`, `source PATH`,
+    `. PATH`, or a path executed directly (`./run.sh`). None for anything else,
+    including an inline `-c` script."""
+    head = tokens[0]
+    if head in ("source", "."):
+        return tokens[1] if len(tokens) > 1 else None
+    if _shell_name(head) in _SHELL_NAMES:
+        args = tokens[1:]
+        while args and args[0][:1] in ("-", "+"):
+            option = args[0]
+            if option == "--":
+                args = args[1:]
+                break
+            if option[:2] != "--" and "c" in option[1:]:
+                return None                  # -c / -lc / -ec: the script is inline
+            args = args[2:] if option in _SHELL_OPTIONS_WITH_VALUE else args[1:]
+        return args[0] if args else None
+    return head if "/" in head else None
+
+
+def _launched_scripts(command, cwd):
+    """Every script a shell command runs, as (path, directory it runs in). Follows
+    `cd DIR` segments like `_codex_cwd`; a path that cannot be resolved is skipped."""
+    base = os.path.normpath(os.path.abspath(cwd)) if cwd else None
+    scripts = []
     for segment in _commands(command):
         tokens = _strip_launch_prefix(segment)
-        if not tokens or _shell_name(tokens[0]) not in _SHELL_NAMES:
+        if not tokens:
             continue
-        args = tokens[1:]
-        while args and args[0].startswith("-"):
-            if args[0] in {"-c", "-lc"}:
-                break
-            args = args[1:]
-        if args and not args[0].startswith("-"):
-            return _resolve_dir(args[0], cwd) or None
-    return None
+        if tokens[0] == "cd":
+            base = _cd(tokens[1:], base)
+            continue
+        operand = _script_operand(tokens)
+        path = _resolve_dir(operand, base) if operand else False
+        if path:
+            scripts.append((path, base))
+    return scripts
 
 
 def _launch_capacity(text):
@@ -282,18 +314,21 @@ def _scan_claude(fp, calls):
                     continue
                 session_cwd = row.get("cwd") if isinstance(row.get("cwd"), str) else None
                 base_cwd = session_cwd or session_cwds.get(sid)
-                launch = _runs_codex_exec(command)
-                launch_text = command
-                if not launch:
-                    script = _launched_script(command, base_cwd)
-                    body = written_scripts.get(sid, {}).get(script)
-                    launch = isinstance(body, str) and _runs_codex_exec(body)
-                    if launch:
-                        launch_text = body
-                if not launch:
-                    continue
-                capacity = _launch_capacity(launch_text)
-                target = _codex_cwd(launch_text, base_cwd)
+                if _runs_codex_exec(command):
+                    capacity = _launch_capacity(command)
+                    target = _codex_cwd(command, base_cwd)
+                else:
+                    bodies = [(body, script_cwd)
+                              for script, script_cwd in _launched_scripts(command, base_cwd)
+                              for body in [written_scripts.get(sid, {}).get(script)]
+                              if isinstance(body, str) and _runs_codex_exec(body)]
+                    if not bodies:
+                        continue
+                    # Each script run owns its own launches; a loop around them is unbounded.
+                    capacity = (float("inf") if _launch_capacity(command) == float("inf")
+                                else sum(_launch_capacity(body) for body, _ in bodies))
+                    targets = {_codex_cwd(body, script_cwd) for body, script_cwd in bodies}
+                    target = targets.pop() if len(targets) == 1 else None
                 tuid = block.get("id")
                 if tuid and sid and ts:
                     call = {"sid": sid, "tuid": tuid, "start": ts, "end": ts,
