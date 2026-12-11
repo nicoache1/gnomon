@@ -138,6 +138,30 @@ class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
         behavior = self._behavior(rows)
         self.assertEqual(behavior["review_covered_change_sessions"], 0)
 
+    def _first_then(self, interruption):
+        """A typed review that starts before any code, then `interruption` after its
+        first fix, then one more attributed read."""
+        rows = _review_first("code-review")
+        fix = next(i for i, r in enumerate(rows) if r["type"] == "assistant"
+                   and r["message"]["content"][0].get("name") == "Edit")
+        return self._behavior(rows[:fix + 1] + interruption + rows[fix + 1:])
+
+    def test_an_unattributed_tool_call_does_not_restart_the_review(self):
+        behavior = self._first_then([_row("2026-06-01T12:00:03Z", [
+            {"type": "tool_use", "id": "plain-1", "name": "Bash",
+             "input": {"command": "ls"}}])])
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+    def test_an_injected_user_row_does_not_restart_the_review(self):
+        behavior = self._first_then([
+            _row("2026-06-01T12:00:03Z",
+                 "<task-notification><task-id>t1</task-id><status>completed</status>"
+                 "</task-notification>", role="user",
+                 origin={"kind": "task-notification"}),
+            _row("2026-06-01T12:00:03Z",
+                 "<system-reminder>tests finished</system-reminder>", role="user")])
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
     def test_a_reply_starts_a_new_review_span(self):
         rows = _review_first("code-review") + [
             _row("2026-06-01T12:00:30Z", "review it again", role="user"),

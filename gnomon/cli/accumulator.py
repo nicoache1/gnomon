@@ -1090,14 +1090,18 @@ class Accumulator:
                     if parts:
                         text = "\n".join(parts)
                 if text is not None:
-                    # Any user text ends an attributed review span: the next typed review
-                    # starts a new one.
-                    # Keyed by this row's own session, never a linked parent: the prompt
-                    # Claude hands a codex exec worker must not end the parent's span.
-                    self._review_attribution.pop((self._cur_src, sid), None)
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
+                    # A human instruction ends an attributed review span: the next typed
+                    # review starts a new one. Injected rows (task notifications, system
+                    # reminders, command output) arrive mid-review and must not.
+                    # Keyed by this row's own session, never a linked parent: the prompt
+                    # Claude hands a codex exec worker must not end the parent's span.
+                    if ("<command-name>" in text or (
+                            cleaned and (ev.get("origin") or {}).get("kind")
+                            != "task-notification")):
+                        self._review_attribution.pop((self._cur_src, sid), None)
                     if is_command and not cleaned:
                         self.command_invocations += 1
                         # A bare slash command IS a human instruction -- it just carries no
@@ -1270,14 +1274,16 @@ class Accumulator:
                             # A review skill the developer TYPES (`/code-review`) makes no
                             # Skill call: Claude Code tags the turns it drives with
                             # attributionSkill. It counts as one review where that span starts,
-                            # like a Skill call would. Later facts in the span, including the
-                            # review's own fixes and anything run after them, are not a second
-                            # review, so fixes still need a review after them.
+                            # like a Skill call would. Later facts in the span are not a second
+                            # review, so a typed review that starts before any code does not
+                            # cover the code its own turns write. An unattributed fact inside
+                            # the span (a turn the skill does not tag) leaves it open.
                             _attr = ev.get("attributionSkill")
                             _attr_review_start = bool(
                                 _is_review_skill_name(_attr)
                                 and self._review_attribution.get(_fact_sid) != _attr)
-                            self._review_attribution[_fact_sid] = _attr
+                            if _attr:
+                                self._review_attribution[_fact_sid] = _attr
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
