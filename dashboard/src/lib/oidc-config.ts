@@ -78,6 +78,7 @@ function parseManagerEmails(raw: string): string[] {
     .map((e) => e.toLowerCase());
 }
 
+/** OIDC_ALLOWED_DOMAINS: comma-separated, trimmed, lowercased, empty entries dropped. */
 export function parseDomains(raw: string): string[] {
   return raw.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
 }
