@@ -71,6 +71,17 @@ that `test_documentation_contract.py` checks. Scores are only comparable across
 matching contract IDs — that's the entire point of the ID, so silent
 recalibration isn't acceptable.
 
+Before proposing a recalibration, load the `metrics-research` skill
+(`skills/metrics-research/SKILL.md`). It checks whether a model or harness change,
+rather than developer practice, moved a metric, and simulates each proposal on a real
+corpus before anyone decides. Every contract bump also adds an entry to
+`docs/metrics/whats-new.md`.
+
+To see how a contract bump moves one person's score, load the `metrics-version-diff`
+skill (`skills/metrics-version-diff/SKILL.md`). It scores the same local corpus with two
+gnomon versions and explains each axis move as a documented measurement change, a suspect
+measurement for `skills/miraudit`, or a practice gap.
+
 ## Code style
 
 No linter or formatter is configured in this repo (no ruff/black/eslint/prettier

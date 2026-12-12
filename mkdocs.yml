@@ -94,6 +94,7 @@ nav:
       - Insights & trend: metrics/insights.md
       - Rubric at a glance: metrics/rubric.md
       - Scoring reference: metrics/scoring-reference.md
+      - What changed in scoring: metrics/whats-new.md
   - Sources:
       - Supported tools: sources/supported-tools.md
       - What each source measures: sources/coverage.md
