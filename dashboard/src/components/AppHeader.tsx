@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { CopyUploadCommand } from "@/components/CopyUploadCommand";
 import { MonthSelect } from "@/components/MonthSelect";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Container } from "@/components/ds/Container";
@@ -26,8 +27,20 @@ function Wordmark() {
   );
 }
 
-/** Shared across both screens (app/(dashboard)/layout.tsx) — the wordmark always returns to the team screen. */
-export function AppHeader({ months }: { months: string[] }) {
+/**
+ * Shared across both screens (app/(dashboard)/layout.tsx) — the wordmark always
+ * returns to the team screen. `myMetrics` and `uploadCommand` come from
+ * headerLinks: null hides each one.
+ */
+export function AppHeader({
+  months,
+  myMetrics = null,
+  uploadCommand = null,
+}: {
+  months: string[];
+  myMetrics?: string | null;
+  uploadCommand?: string | null;
+}) {
   return (
     <header className="gn-band" style={{ background: "var(--surface-band)", color: "var(--text-primary)" }}>
       <Container style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", paddingTop: "var(--space-8)", paddingBottom: "var(--space-4)" }}>
@@ -35,6 +48,21 @@ export function AppHeader({ months }: { months: string[] }) {
           <Wordmark />
         </Link>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "var(--space-5)" }}>
+          {myMetrics && (
+            <Link
+              href={myMetrics}
+              style={{
+                font: "var(--type-body-sm)",
+                fontWeight: "var(--weight-semibold)",
+                color: "var(--text-primary)",
+                textDecoration: "none",
+                whiteSpace: "nowrap",
+              }}
+            >
+              My metrics
+            </Link>
+          )}
+          {uploadCommand && <CopyUploadCommand command={uploadCommand} />}
           <Suspense fallback={null}>
             <MonthSelect months={months} />
           </Suspense>

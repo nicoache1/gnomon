@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { teamTokenConfigured } from "@/lib/auth";
 import { getDb, getPersonByEmail, uploadedMonths, type Db } from "@/lib/db";
 import { oidcSettings } from "@/lib/oidc-config";
+import { uploadCommand } from "@/lib/public-origin";
 import { SESSION_COOKIE, readSession, type Session } from "@/lib/session";
 
 type Person = { id: number; email: string; name: string };
@@ -62,4 +63,20 @@ export function uploadSignIn(viewer: Viewer): UploadSignIn {
   const provider = oidcSettings()?.providerName ?? null;
   if (!teamTokenConfigured()) return { provider, token: "none" };
   return { provider, token: viewer.kind === "manager" ? "reveal" : "ask-manager" };
+}
+
+/**
+ * The header's shortcuts. `myMetrics`: the signed-in person's own latest
+ * month, for anyone signed in with the provider who has uploaded, a manager by
+ * email included; the DASHBOARD_KEY session is nobody in particular. The
+ * upload command goes to anyone signed in.
+ */
+export function headerLinks(
+  db: Db,
+  session: Session | null,
+  origin: string
+): { myMetrics: string | null; uploadCommand: string | null } {
+  if (!session) return { myMetrics: null, uploadCommand: null };
+  const person = session.email ? getPersonByEmail(db, session.email) : undefined;
+  return { myMetrics: person ? memberHome(db, person.id) : null, uploadCommand: uploadCommand(origin) };
 }

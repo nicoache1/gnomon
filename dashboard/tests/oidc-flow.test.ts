@@ -329,7 +329,7 @@ describe("member sessions", () => {
 
   it("reads a member whose email is in OIDC_MANAGER_EMAILS as the manager, whatever the case", async () => {
     process.env.OIDC_MANAGER_EMAILS = " GRACE@example.com , boss@example.com";
-    expect(await readSession(await memberToken())).toEqual({ kind: "manager" });
+    expect(await readSession(await memberToken())).toEqual({ kind: "manager", email: "grace@example.com" });
   });
 
   it("ignores an OIDC_MANAGER_EMAILS entry that only lowercases onto a member's email", async () => {

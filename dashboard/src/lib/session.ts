@@ -50,7 +50,8 @@ export async function verifyViewerSession(token: string | undefined): Promise<bo
  */
 export const MEMBER_SESSION_MAX_AGE_S = 7 * 24 * 60 * 60;
 
-export type Session = { kind: "manager" } | { kind: "member"; email: string };
+/** A manager signed in by email (OIDC_MANAGER_EMAILS) keeps it; the DASHBOARD_KEY session is nobody in particular. */
+export type Session = { kind: "manager"; email?: string } | { kind: "member"; email: string };
 
 /**
  * Bound to the OIDC issuer and client: pointing the installation at another
@@ -100,7 +101,7 @@ export async function readSession(token: string | undefined): Promise<Session | 
   if (await verifyViewerSession(token)) return { kind: "manager" };
   const email = await verifyMemberSession(token);
   if (!email) return null;
-  return oidcSettings()?.managerEmails.includes(email) ? { kind: "manager" } : { kind: "member", email };
+  return oidcSettings()?.managerEmails.includes(email) ? { kind: "manager", email } : { kind: "member", email };
 }
 
 const LOCAL = "http://local.invalid";

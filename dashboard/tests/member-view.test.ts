@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDb, upsertPerson } from "@/lib/db";
-import { canSeeProfile, memberHome, resolveViewer, uploadSignIn } from "@/lib/viewer";
+import { canSeeProfile, headerLinks, memberHome, resolveViewer, uploadSignIn } from "@/lib/viewer";
+import { AppHeader } from "@/components/AppHeader";
 import { UploadSteps } from "@/components/UploadSteps";
 import { POST as teamToken } from "@/app/api/team-token/route";
 import LoginPage from "@/app/login/page";
@@ -229,5 +230,49 @@ describe("/login page", () => {
     const html = await render();
     expect(html).not.toContain("/api/oidc/login");
     expect(html).toContain('name="dashboard_key"');
+  });
+});
+
+describe("header links", () => {
+  const ORIGIN = "https://gnomon.example.com";
+  const COMMAND = "uvx gnomon-cli --dashboard-url=https://gnomon.example.com";
+
+  it("leads someone signed in with the provider to their own latest month", () => {
+    const db = getDb();
+    const grace = upsertPerson(db, "grace@example.com", "Grace");
+    putUpload(db, grace.id, "2026-05", {});
+    putUpload(db, grace.id, "2026-06", {});
+    expect(headerLinks(db, { kind: "member", email: "grace@example.com" }, ORIGIN)).toEqual({
+      myMetrics: `/p/${grace.id}/2026-06`,
+      uploadCommand: COMMAND,
+    });
+  });
+
+  it("leads a manager signed in by email to their own metrics too", () => {
+    const db = getDb();
+    const grace = upsertPerson(db, "grace@example.com", "Grace");
+    putUpload(db, grace.id, "2026-06", {});
+    expect(headerLinks(db, { kind: "manager", email: "grace@example.com" }, ORIGIN).myMetrics).toBe(`/p/${grace.id}/2026-06`);
+  });
+
+  it("has no own metrics for the dashboard key, or before the first upload", () => {
+    const db = getDb();
+    upsertPerson(db, "new@example.com", "New");
+    expect(headerLinks(db, { kind: "manager" }, ORIGIN)).toEqual({ myMetrics: null, uploadCommand: COMMAND });
+    expect(headerLinks(db, { kind: "member", email: "new@example.com" }, ORIGIN).myMetrics).toBeNull();
+  });
+
+  it("offers nothing without a session", () => {
+    expect(headerLinks(getDb(), null, ORIGIN)).toEqual({ myMetrics: null, uploadCommand: null });
+  });
+
+  it("renders the link and the copy button only when they apply", () => {
+    const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", uploadCommand: COMMAND }));
+    expect(html).toContain('href="/p/1/2026-06"');
+    expect(html).toContain("My metrics");
+    expect(html).toContain("Copy upload command");
+    const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, uploadCommand: null }));
+    expect(bare).not.toContain("My metrics");
+    expect(bare).not.toContain("Copy upload command");
   });
 });
