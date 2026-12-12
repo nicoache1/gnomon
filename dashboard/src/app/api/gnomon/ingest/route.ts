@@ -38,7 +38,10 @@ export async function POST(req: Request): Promise<Response> {
     if (!stored) {
       console.info(`[ingest] kept stored month for person ${claims.personId} — upload was less complete`);
     }
-    return NextResponse.json({ reportUrl });
+    // The CLI opens reportUrl when the upload ends. The profile itself needs
+    // DASHBOARD_KEY, which most uploaders do not hold, so send them to the
+    // public confirmation, which links on to the profile for those who do.
+    return NextResponse.json({ reportUrl: `/uploaded?next=${encodeURIComponent(reportUrl)}` });
   } catch (err) {
     if (err instanceof IngestError) {
       return NextResponse.json({ error: err.message }, { status: 400 });

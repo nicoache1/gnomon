@@ -4,8 +4,16 @@ import { getDb, upsertPerson, uploadedMonths } from "@/lib/db";
 import { uploadHistory } from "@/lib/history";
 import { clearFails, clientIp, isRateLimited, recordFail } from "@/lib/rate-limit";
 
+/**
+ * Signs the CLI in with TEAM_TOKEN plus a name and email. The browser form gets
+ * a redirect to the CLI's loopback callback. A CLI that already holds the token
+ * (`gnomon --team-token`) asks with `Accept: application/json` instead, and
+ * gets the same tokens and history as JSON, without a browser or a callback.
+ * Both share one failed-attempt budget.
+ */
 export async function POST(req: Request): Promise<Response> {
   const ip = clientIp(req);
+  const wantsJson = (req.headers.get("accept") ?? "").includes("application/json");
   const now = Date.now();
 
   // Shed throttled callers before reading or parsing the body — that traffic is
@@ -26,7 +34,7 @@ export async function POST(req: Request): Promise<Response> {
   const requested = Number(form.get("count"));
   const count = Number.isFinite(requested) ? Math.trunc(requested) : 1;
 
-  if (!isLoopbackRedirect(redirectUri)) {
+  if (!wantsJson && !isLoopbackRedirect(redirectUri)) {
     // Backstop only — the page refuses to render a form for a bad redirect_uri,
     // so a human never reaches this.
     return NextResponse.json(
@@ -37,7 +45,8 @@ export async function POST(req: Request): Promise<Response> {
 
   // Relative on purpose: the standalone server binds 0.0.0.0, and behind a
   // platform proxy req.url carries that address, not the host the browser used.
-  const backToForm = (error: string) => {
+  const backToForm = (error: string, status: number) => {
+    if (wantsJson) return NextResponse.json({ error }, { status });
     const back = new URLSearchParams({ error, redirect_uri: redirectUri, count: String(count) });
     return new NextResponse(null, { status: 303, headers: { Location: `/cli-auth?${back}` } });
   };
@@ -45,24 +54,24 @@ export async function POST(req: Request): Promise<Response> {
   if (!checkTeamToken(teamToken)) {
     recordFail("team-token", ip, now);
     console.warn(`[cli-auth] invalid team token from ${ip}`);
-    return backToForm("Invalid team token");
+    return backToForm("Invalid team token", 401);
   }
-  if (!name || !/.+@.+\..+/.test(email)) return backToForm("Name and a valid email are required");
+  if (!name || !/.+@.+\..+/.test(email)) return backToForm("Name and a valid email are required", 400);
   clearFails("team-token", ip);
 
   const db = getDb();
   const person = upsertPerson(db, email, name);
   const tokens = await issueTokens(person, count);
-
-  const dest = new URL(redirectUri);
-  dest.searchParams.set("tokens", JSON.stringify(tokens));
   // `uploaded` is the legacy alias; `uploaded_history` is the current contract
   // generation the CLI prefers (gnomon/upload/mirdash.py:_history_from_query).
   // Emitting only the alias makes the CLI fall back to its pre-contract planner.
-  dest.searchParams.set("uploaded", JSON.stringify(uploadedMonths(db, person.id)));
-  dest.searchParams.set(
-    "uploaded_history",
-    JSON.stringify({ outcome: "valid", months: uploadHistory(db, person.id) })
-  );
+  const uploaded = uploadedMonths(db, person.id);
+  const history = { outcome: "valid", months: uploadHistory(db, person.id) };
+  if (wantsJson) return NextResponse.json({ tokens, uploaded, uploaded_history: history });
+
+  const dest = new URL(redirectUri);
+  dest.searchParams.set("tokens", JSON.stringify(tokens));
+  dest.searchParams.set("uploaded", JSON.stringify(uploaded));
+  dest.searchParams.set("uploaded_history", JSON.stringify(history));
   return NextResponse.redirect(dest, 302);
 }

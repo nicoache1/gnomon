@@ -7,9 +7,11 @@ import { isLoopbackRedirect } from "@/lib/auth";
 export default async function CliAuthPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirect_uri?: string; count?: string; error?: string }>;
+  searchParams: Promise<{ redirect_uri?: string; count?: string; error?: string; team_token?: string }>;
 }) {
-  const { redirect_uri = "", count = "1", error } = await searchParams;
+  // `gnomon --team-token` without a name and email opens this page with the
+  // token in the URL, so only the name and email are left to type.
+  const { redirect_uri = "", count = "1", error, team_token = "" } = await searchParams;
   // Refuse the form outright rather than let someone fill it in for a callback
   // the route will reject — this page is the layer that knows a human is here.
   const validCallback = isLoopbackRedirect(redirect_uri);
@@ -63,6 +65,7 @@ export default async function CliAuthPage({
                 label="Team token"
                 type="password"
                 placeholder="••••••••••••"
+                defaultValue={team_token || undefined}
                 inputClassName="num tracking-[.18em]"
               />
               <button
@@ -95,12 +98,14 @@ function Field({
   label,
   type,
   placeholder,
+  defaultValue,
   inputClassName = "",
 }: {
   name: string;
   label: string;
   type: string;
   placeholder: string;
+  defaultValue?: string;
   inputClassName?: string;
 }) {
   return (
@@ -117,6 +122,7 @@ function Field({
         type={type}
         required
         placeholder={placeholder}
+        defaultValue={defaultValue}
         // Filled, rounded input whose border turns pink on focus — the
         // landing's control shape, plus a 2px focus ring so keyboard focus
         // clears 3:1 (the border change alone does not). Placeholders use slate-500 (about 5:1 on

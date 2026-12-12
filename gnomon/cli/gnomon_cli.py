@@ -1,5 +1,6 @@
 """Standalone CLI entry point for the generic Gnomon client."""
 
+import os
 import sys
 import urllib.parse
 from importlib import metadata as importlib_metadata
@@ -7,6 +8,7 @@ from importlib import metadata as importlib_metadata
 from gnomon.cli import local
 from gnomon.cli.period import resolve_period
 from gnomon.cli.upload_pipeline import (
+    _has_full_credentials,
     _main_console,
     _main_web,
     _maybe_offer_retention,
@@ -15,6 +17,7 @@ from gnomon.cli.upload_pipeline import (
 )
 from gnomon.upload.mirdash import (
     _absolutize_dir_flags,
+    _cli_option_value,
     _resolve_output_dir,
     decide_mode,
     parse_window,
@@ -24,6 +27,7 @@ from gnomon.upload.mirdash import (
 
 _HELP_TEXT = """Usage:
     gnomon [source ...] [--local] [--dashboard-url=URL] [--window=N]
+           [--team-token=TOKEN] [--name=NAME] [--email=EMAIL]
            [--no-open] [--quiet] [--verbose] [--console] [--output-dir=PATH]
     gnomon --force | --dry-run | --backfill=N
     gnomon --help
@@ -37,6 +41,12 @@ _HELP_TEXT = """Usage:
                   include sources with fewer than 10 in-window sessions
     --dashboard-url=URL
                   dashboard URL used for authentication and upload
+    --team-token=TOKEN
+                  the team token (TEAM_TOKEN) to sign in with; env GNOMON_TEAM_TOKEN.
+                  With --name and --email it uploads without opening a browser;
+                  alone it prefills the browser sign-in form
+    --name=NAME   your name for the sign-in; env GNOMON_NAME
+    --email=EMAIL your email for the sign-in; env GNOMON_EMAIL
     --backfill[=N]
                   upload the last N months (default 6, max 12)
     --force       re-upload all months (ignores what has already been uploaded)
@@ -53,6 +63,14 @@ _HELP_TEXT = """Usage:
 
 # URL options also accept their value as the next token (see _cli_option_value).
 _URL_OPTIONS = ("--dashboard-url", "--mirdash-base")
+# Sign-in options and the environment variables behind them. They take a value
+# like the URL options, and are never forwarded to paxel.
+_CREDENTIAL_OPTIONS = {
+    "team_token": ("--team-token", "GNOMON_TEAM_TOKEN"),
+    "name": ("--name", "GNOMON_NAME"),
+    "email": ("--email", "GNOMON_EMAIL"),
+}
+_VALUE_OPTIONS = _URL_OPTIONS + tuple(flag for flag, _ in _CREDENTIAL_OPTIONS.values())
 # Wrapper options whose bare form is valid on its own (parse_backfill, parse_window,
 # _resolve_output_dir), so only the flag itself is removed, never the next token.
 _WRAPPER_VALUE_OPTIONS = ("--window", "--output-dir", "--backfill")
@@ -65,8 +83,9 @@ def _without_options(argv, *, remove_flags=(), remove_options=()):
     """Remove wrapper flags and options from argv.
 
     ``--option=value`` and a bare ``--option`` are dropped for every option in
-    ``remove_options``. Only URL options also drop a separate value, and only when
-    it does not start with ``--``, matching how ``_cli_option_value`` reads them.
+    ``remove_options``. Only URL and sign-in options also drop a separate value,
+    and only when it does not start with ``--``, matching how
+    ``_cli_option_value`` reads them.
     """
     result = []
     skip_value = False
@@ -80,7 +99,7 @@ def _without_options(argv, *, remove_flags=(), remove_options=()):
             continue
         if arg in remove_options:
             following = argv[index + 1] if index + 1 < len(argv) else None
-            skip_value = (arg in _URL_OPTIONS and following is not None
+            skip_value = (arg in _VALUE_OPTIONS and following is not None
                           and not str(following).startswith("--"))
             continue
         result.append(arg)
@@ -96,7 +115,7 @@ def _local_argv(argv):
     local_argv = _without_options(
         argv,
         remove_flags={"--local", "--console", "--force", "--dry-run", _XL_ONLY_FLAG},
-        remove_options=_URL_OPTIONS + _WRAPPER_VALUE_OPTIONS,
+        remove_options=_VALUE_OPTIONS + _WRAPPER_VALUE_OPTIONS,
     )
     if "--summary" not in local_argv:
         local_argv.append("--summary")
@@ -111,7 +130,7 @@ def _pipeline_argv(argv):
     forwarded = _without_options(
         argv,
         remove_flags=wrapper_flags,
-        remove_options=_URL_OPTIONS + _WRAPPER_VALUE_OPTIONS,
+        remove_options=_VALUE_OPTIONS + _WRAPPER_VALUE_OPTIONS,
     )
     return _absolutize_dir_flags(forwarded)
 
@@ -127,6 +146,18 @@ def _announce_start(quiet, action):
     """Print one line before any slow work, so a long start never looks frozen."""
     if not quiet:
         print(f"  gnomon {_cli_version()} -- {action}", flush=True)
+
+
+def _resolve_credentials(argv):
+    """Sign-in values from flags, else the environment; None without a team token.
+
+    Each flag beats its environment variable. Name and email may be empty: then
+    the token only prefills the browser form.
+    """
+    values = {}
+    for key, (flag, env) in _CREDENTIAL_OPTIONS.items():
+        values[key] = _cli_option_value(argv, flag) or os.environ.get(env, "").strip()
+    return values if values["team_token"] else None
 
 
 def main(argv=None):
@@ -182,7 +213,9 @@ def main(argv=None):
     no_open = "--no-open" in argv
     verbose = "--verbose" in argv
     console = "--console" in argv
-    runner = _main_console if console else _main_web
+    credentials = _resolve_credentials(argv)
+    # With every sign-in value known there is nothing to do in a browser.
+    runner = _main_console if console or _has_full_credentials(credentials) else _main_web
 
     _maybe_offer_retention(dry_run, quiet, argv,
                            default_window=_upload_retention_window(token_count, window_months))
@@ -199,6 +232,7 @@ def main(argv=None):
         dry_run=dry_run,
         brand="gnomon",
         dashboard_url=dashboard_url,
+        credentials=credentials,
     )
 
 
