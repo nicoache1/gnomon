@@ -54,15 +54,21 @@ the manager, is the only secret that opens the dashboard.
 - The container still boots without `DASHBOARD_KEY` (`docker-entrypoint.sh` keeps
   requiring only `TEAM_TOKEN`), so uploads keep working while the dashboard is closed.
 - A sign-in attempt while the key is missing does not count as a failed attempt.
-- `/login` and `/api/cli-auth` keep sharing one failed-attempt throttle per IP: both
-  are guessable shared secrets, one budget is the stricter choice.
+- `/login` and `/api/cli-auth` each have their own failed-attempt budget per IP
+  (`dashboard-key`, `team-token`). Revised after tribunal on PR #134: with one
+  shared counter, a valid CLI sign-in by an uploader reset the guesses at
+  DASHBOARD_KEY.
+- The entrypoint warns at start, without printing the value, when DASHBOARD_KEY is
+  unset, empty or equal to TEAM_TOKEN.
 - The login form field and its "invalid" message say "dashboard key", not "team token".
 
 ## Surface
 
 - Code: `dashboard/src/lib/session.ts` (key binding, verify, error messages),
   `dashboard/src/app/api/login/route.ts`, `dashboard/src/app/login/page.tsx`, a key
-  check next to `checkTeamToken` in `dashboard/src/lib/auth.ts`.
+  check next to `checkTeamToken` in `dashboard/src/lib/auth.ts`, per-secret budgets in
+  `dashboard/src/lib/rate-limit.ts`, and the boot warning in
+  `dashboard/scripts/docker-entrypoint.sh`.
 - Deploy: `.env.example`, `dashboard/deploy/RAILWAY.md` (template variable; the user
   adds it to the Railway template), `.github/workflows/dashboard-deploy.yml`,
   `dashboard/deploy/docker-compose.yml` / `deploy.sh` where they pass env through,

@@ -22,11 +22,14 @@ function fromThisSite(req: Request): boolean {
 }
 
 /**
- * The empty board's "Reveal" button: hands the team token to a teammate who is
- * already signed in, so they can paste it into the CLI sign-in. Fetched on
- * click and never rendered into the page, so it stays out of the HTML, page
- * caches and screenshots. Anyone holding a page session already typed this
- * token to get it; a session minted for an older token stops verifying.
+ * The empty board's "Reveal" button: hands the team token to whoever is signed
+ * in to the pages, so they can paste it into the CLI sign-in or pass it to the
+ * team. Fetched on click and never rendered into the page, so it stays out of
+ * the HTML, page caches and screenshots. A page session proves the holder knows
+ * DASHBOARD_KEY, not TEAM_TOKEN: revealing the upload secret to them is
+ * deliberate, since whoever reads the whole team also hands out the token.
+ * Rotating DASHBOARD_KEY ends every session; rotating TEAM_TOKEN alone does
+ * not, and the button then reveals the new token.
  */
 export async function POST(req: Request): Promise<Response> {
   if (!(await verifyViewerSession(sessionCookie(req)))) {
