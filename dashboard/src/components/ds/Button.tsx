@@ -102,9 +102,10 @@ export function Button({
     background: v.background,
     color: v.color,
     border: v.border,
-    borderBottom: v.borderBottom,
-    padding: v.padding,
-    height: v.height,
+    // Only the link variant overrides the box; an undefined key here would wipe the size's values.
+    ...(v.borderBottom ? { borderBottom: v.borderBottom } : null),
+    ...(v.padding ? { padding: v.padding } : null),
+    ...(v.height ? { height: v.height } : null),
     ...(!disabled && hover ? v.hover : null),
     ...(!disabled && active ? v.active : null),
   };
