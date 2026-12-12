@@ -152,3 +152,59 @@ describe("POST /api/cli-auth", () => {
     expect((await post(ok)).status).toBe(302);
   });
 });
+
+describe("POST /api/cli-auth for a CLI without a browser (Accept: application/json)", () => {
+  beforeEach(() => {
+    useTempDbEnv();
+    _resetRateLimitForTests();
+  });
+
+  const { redirect_uri: _cb, ...creds } = ok;
+  const postJsonMode = (fields: Record<string, string>) =>
+    POST(
+      new Request("http://test/api/cli-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams(fields).toString(),
+      })
+    );
+
+  it("returns the tokens and the upload history as JSON, with no callback", async () => {
+    const db = getDb();
+    const p = upsertPerson(db, "ada@example.com", "Ada");
+    putUpload(db, p.id, "2026-05", makeSummary());
+
+    const res = await postJsonMode({ ...creds, count: "3" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    const body = await res.json();
+    expect(body.tokens).toHaveLength(3);
+    expect((await verifyToken(body.tokens[0]))?.email).toBe("ada@example.com");
+    expect(body.uploaded[0].monthKey).toBe("2026-05");
+    expect(body.uploaded_history.outcome).toBe("valid");
+    expect(body.uploaded_history.months[0].monthKey).toBe("2026-05");
+  });
+
+  it("401 with a JSON error for a wrong team token", async () => {
+    const res = await postJsonMode({ ...creds, team_token: "wrong" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Invalid team token" });
+  });
+
+  it("does not accept the dashboard key as an upload token", async () => {
+    const res = await postJsonMode({ ...creds, team_token: TEST_DASHBOARD_KEY });
+    expect(res.status).toBe(401);
+  });
+
+  it("400 with a JSON error without a name and a valid email", async () => {
+    const res = await postJsonMode({ ...creds, email: "nope" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Name and a valid email are required" });
+  });
+
+  it("shares the failed-attempt budget with the browser form", async () => {
+    for (let i = 0; i < 4; i++) await post({ ...ok, team_token: "wrong" });
+    await postJsonMode({ ...creds, team_token: "wrong" });
+    expect((await postJsonMode(creds)).status).toBe(429);
+  });
+});

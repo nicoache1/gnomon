@@ -53,6 +53,7 @@ test.describe("Flow 0 · the pages need the dashboard key", () => {
       // Prefixes of public routes are not public routes.
       { path: "/loginx", headers: {} },
       { path: "/cli-authx", headers: {} },
+      { path: "/uploadedx", headers: {} },
     ];
     for (const { path, headers } of gated) {
       const res = await request.get(`${SEEDED}${path}`, { headers, maxRedirects: 0 });
