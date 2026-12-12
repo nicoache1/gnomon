@@ -522,7 +522,7 @@ _SHELL_TEST_RE = re.compile(
     # hack run the test suite too. check/clippy/build are not test runs.
     r'|go\s+test|gotestsum'
     r'|cargo(?:\s+(?:\+[^\s;&|)]+|-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?))*?'
-    r'\s+(?:test|t|nextest|insta\s+test|llvm-cov|hack\s+test)'
+    r'\s+(?:test|t|nextest|insta\s+test|llvm-cov(?!\s+(?:report|clean|show-env))|hack\s+test)'
     # Ruby
     r'|rspec|minitest|rails\s+test|rake\s+(?:test|spec)'
     # PHP
@@ -542,7 +542,11 @@ _SHELL_TEST_RE = re.compile(
     r'|dotnet\s+test|xunit|nunit'
     # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand), also after a
     # monorepo filter or flag: pnpm --filter web test, npm --prefix web test, yarn workspace
-    r'|(?:npm|yarn|pnpm|bun)(?:\s+(?:-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?'
+    # A filter flag always takes its value, so a package named `test` is not the script.
+    r'|(?:npm|yarn|pnpm|bun)(?:\s+(?:(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)'
+    r'(?:=[^\s;&|)]+|\s+[^\s;&|)]+)'
+    r'|(?!(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)(?:[\s=]|$))'
+    r'-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?'
     r'|workspace\s+[^\s;&|)]+))*?\s+(?:run\s+)?(?:test|t)'
     r'|just\s+test'
     # misc

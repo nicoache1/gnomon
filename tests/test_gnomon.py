@@ -1949,7 +1949,10 @@ class TestTestRunnersWithFlags(unittest.TestCase):
         from gnomon.taxonomy import bash_runs_tests
         for cmd in ("pnpm --filter web build", "pnpm install", "npm --prefix web run lint",
                     "yarn workspace web add left-pad", "cargo check", "cargo clippy",
-                    "cargo build --tests", "cargo +nightly fmt", "just build"):
+                    "cargo build --tests", "cargo +nightly fmt", "just build",
+                    "cargo llvm-cov report", "cargo llvm-cov clean", "cargo llvm-cov show-env",
+                    "pnpm --filter test build", "npm -w test run lint",
+                    "pnpm -C test lint", "yarn workspace test build"):
             self.assertFalse(bash_runs_tests(cmd), cmd)
 
 
