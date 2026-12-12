@@ -155,6 +155,7 @@ def diff_measures(base, head):
     return {
         "window": head.get("window") or base.get("window"),
         "contract": {"base": base.get("contract"), "head": head.get("contract")},
+        "commit": {"base": base.get("commit"), "head": head.get("commit")},
         "aq": _pair(base.get("aq"), head.get("aq")),
         "tier": {"base": base.get("tier"), "head": head.get("tier")},
         "sessions": _pair(base.get("sessions"), head.get("sessions")),
@@ -187,6 +188,12 @@ def render_markdown(diff):
         "Window {} to {}. Contract {} -> {}.".format(
             window.get("since"), window.get("until"), contract["base"], contract["head"]),
         "",
+    ]
+    commit = diff.get("commit") or {}
+    if commit.get("base") or commit.get("head"):
+        lines += ["Commit {} -> {}.".format(*((commit.get(side) or "-")[:12] for side in ("base", "head"))),
+                  ""]
+    lines += [
         "AQ {} -> {} ({}), {} -> {}. Sessions {} -> {}.".format(
             aq["base"], aq["head"], _signed(aq["delta"]), tier["base"], tier["head"],
             diff["sessions"]["base"], diff["sessions"]["head"]),

@@ -140,6 +140,16 @@ class DiffTest(unittest.TestCase):
         self.assertEqual(self.diff["aq"], {"base": 85, "head": 88, "delta": 3})
         self.assertEqual(self.diff["tier"], {"base": "Advanced", "head": "Elite"})
 
+    def test_the_installed_commit_of_each_version_reaches_the_diff_and_the_markdown(self):
+        compare = _load()
+        sha = "1db348abd4de6a847b9f5b1e921760f2175856b0"
+        diff = compare.diff_measures(dict(BASE, commit=None), dict(HEAD, commit=sha))
+        self.assertEqual(diff["commit"], {"base": None, "head": sha})
+        self.assertIn("Commit - -> 1db348abd4de.", compare.render_markdown(diff))
+
+    def test_markdown_skips_the_commit_line_when_neither_version_has_one(self):
+        self.assertNotIn("Commit", _load().render_markdown(self.diff))
+
     def test_axes_carry_status_and_aq_impact_sorted_by_size(self):
         axes = {(a["pillar"], a["name"]): a for a in self.diff["axes"]}
         self.assertEqual(axes[("Craft", "Grounding")]["status"], "removed")
@@ -339,6 +349,27 @@ class RunTest(unittest.TestCase):
 class MeasureTest(unittest.TestCase):
     """measure.py reads gnomon's own output; these run it against this checkout's gnomon."""
 
+    STATS = {
+        "corpus": {"sources": {"claude": {}}},
+        "volume": {"total_sessions": 3, "total_prompts": 4, "tool_calls_total": 100,
+                   "thinking_blocks": 12},
+        "velocity": {"active_hours": 1, "tool_churn_edit_write": 100},
+        "behavior": {
+            "planning_ratio_explore_to_doing": 0.2, "delegate_actions": 0,
+            "background_tasks": 0, "eligible_change_sessions": 0,
+            "planned_eligible_sessions": 0, "ordered_facts_state": "unmeasured",
+            "shell_test_runs": 0, "iteration_depth_mean": 2, "iteration_depth_p90": 3,
+            "files_hammered_over_15x": 0, "error_rate_per_100_tools": 0,
+        },
+        "stack": {"skills_all": [], "top_skills": [], "models": []},
+        "tools": {},
+        "scoring_inputs_by_source": {
+            "claude": {"window": {"volume": {"total_sessions": 2},
+                                  "behavior": {"eligible_change_sessions": 1}}},
+            "codex": {"window": {"volume": {"total_sessions": 1}, "behavior": {}}},
+        },
+    }
+
     def setUp(self):
         self.measure = _load(SCRIPTS / "measure.py", "metrics_version_diff_measure")
 
@@ -346,26 +377,7 @@ class MeasureTest(unittest.TestCase):
         from gnomon.scoring.aq import compute_aq
         # The smallest stats both compute_aq and compute_scores accept (same shape as
         # tests/test_planning_session_scope.py).
-        stats = {
-            "corpus": {"sources": {"claude": {}}},
-            "volume": {"total_sessions": 3, "total_prompts": 4, "tool_calls_total": 100,
-                       "thinking_blocks": 12},
-            "velocity": {"active_hours": 1, "tool_churn_edit_write": 100},
-            "behavior": {
-                "planning_ratio_explore_to_doing": 0.2, "delegate_actions": 0,
-                "background_tasks": 0, "eligible_change_sessions": 0,
-                "planned_eligible_sessions": 0, "ordered_facts_state": "unmeasured",
-                "shell_test_runs": 0, "iteration_depth_mean": 2, "iteration_depth_p90": 3,
-                "files_hammered_over_15x": 0, "error_rate_per_100_tools": 0,
-            },
-            "stack": {"skills_all": [], "top_skills": [], "models": []},
-            "tools": {},
-            "scoring_inputs_by_source": {
-                "claude": {"window": {"volume": {"total_sessions": 2},
-                                      "behavior": {"eligible_change_sessions": 1}}},
-                "codex": {"window": {"volume": {"total_sessions": 1}, "behavior": {}}},
-            },
-        }
+        stats = self.STATS
         summary = {"profiles_by_source": {"by_source": {
             "claude": {"aq": {"aq_0_100": 81}}, "codex": {"aq": {"aq_0_100": 64}}}}}
         result = self.measure.build(stats, summary, "2026-11-01", "2026-11-30")
@@ -385,6 +397,26 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(actual, expected)
         self.assertTrue(all(n is not None for *_, n in actual))
         self.assertEqual(set(result["gstack"]), {"Execution", "Planning", "Engineering"})
+
+    def test_a_git_install_reports_the_commit_uv_resolved(self):
+        sha = "1db348abd4de6a847b9f5b1e921760f2175856b0"
+        direct_url = json.dumps({"url": "https://github.com/xmartlabs/gnomon",
+                                 "vcs_info": {"vcs": "git", "requested_revision": "main",
+                                              "commit_id": sha}})
+        self.assertEqual(self.measure.commit_from_direct_url(direct_url), sha)
+
+    def test_a_local_or_pypi_install_reports_no_commit_and_never_its_path(self):
+        local = json.dumps({"url": "file:///home/someone/gnomon", "dir_info": {}})
+        self.assertIsNone(self.measure.commit_from_direct_url(local))
+        self.assertIsNone(self.measure.commit_from_direct_url(None))
+        self.assertIsNone(self.measure.commit_from_direct_url("not json"))
+        odd = json.dumps({"vcs_info": {"commit_id": "/home/someone"}})
+        self.assertIsNone(self.measure.commit_from_direct_url(odd))
+
+    def test_the_measure_carries_the_installed_commit(self):
+        with mock.patch.object(self.measure, "installed_commit", return_value="abc1234"):
+            result = self.measure.build(self.STATS, {}, "2026-11-01", "2026-11-30")
+        self.assertEqual(result["commit"], "abc1234")
 
     def test_a_run_that_writes_nothing_never_reads_an_earlier_run(self):
         with tempfile.TemporaryDirectory() as out:

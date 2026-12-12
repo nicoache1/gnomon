@@ -1,6 +1,6 @@
 # gnomon <base> to <head>
 
-Window <since> to <until>. Contract <base id> to <head id>. AQ <base> to <head> (<delta>), <base tier> to <head tier>. Sessions <base> to <head>.
+Window <since> to <until>. Contract <base id> to <head id>, commit <base sha> to <head sha> when installed from git. AQ <base> to <head> (<delta>), <base tier> to <head tier>. Sessions <base> to <head>.
 
 <One paragraph: what moved the AQ most, and whether every move is explained.>
 

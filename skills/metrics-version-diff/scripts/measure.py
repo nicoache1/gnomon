@@ -10,7 +10,32 @@ checkout in the current directory can never shadow the installed version.
 import argparse
 import json
 import os
+import re
 import sys
+
+
+_SHA = re.compile(r"[0-9a-f]{7,64}")
+
+
+def commit_from_direct_url(text):
+    """The commit a git install resolved to, from PEP 610 direct_url.json. Only the SHA
+    leaves: the URL of a local install is a path on this machine."""
+    try:
+        data = json.loads(text or "")
+    except ValueError:
+        return None
+    commit = ((data if isinstance(data, dict) else {}).get("vcs_info") or {}).get("commit_id")
+    return commit if isinstance(commit, str) and _SHA.fullmatch(commit) else None
+
+
+def installed_commit():
+    """The commit of the gnomon this script runs under, so a moving ref like `main` still
+    names the exact code it scored with. None for a PyPI or local install."""
+    from importlib import metadata
+    try:
+        return commit_from_direct_url(metadata.distribution("gnomon-cli").read_text("direct_url.json"))
+    except metadata.PackageNotFoundError:
+        return None
 
 
 def _axes(pillar):
@@ -96,6 +121,7 @@ def build(stats, summary, since, until):
     aq = compute_aq(stats)
     return {
         "contract": aq.get("score_contract_id") or getattr(versioning, "SCORE_CONTRACT_ID", None),
+        "commit": installed_commit(),
         "window": {"since": since, "until": until},
         "aq": aq.get("aq_0_100"),
         "tier": aq.get("tier"),
