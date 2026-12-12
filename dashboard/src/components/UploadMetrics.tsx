@@ -12,8 +12,8 @@ function dialogElement(): HTMLDialogElement | null {
 
 /**
  * The header's "Upload metrics" button; it opens UploadMetricsDialog by id.
- * AppHeader renders the two together from one prop, so the button never
- * exists without its dialog.
+ * Render the two together, as AppHeader does from its one `upload` prop. A
+ * button without its dialog fails loudly on click instead of doing nothing.
  */
 export function UploadMetricsButton() {
   return (
@@ -23,7 +23,11 @@ export function UploadMetricsButton() {
       iconLeft={<UploadIcon />}
       ariaHasPopup="dialog"
       ariaControls={DIALOG_ID}
-      onClick={() => dialogElement()?.showModal()}
+      onClick={() => {
+        const dialog = dialogElement();
+        if (!dialog) throw new Error(`UploadMetricsButton: no <dialog id="${DIALOG_ID}"> on the page; render UploadMetricsDialog with it.`);
+        dialog.showModal();
+      }}
     >
       {/* Icon only on phones, where the header has no room for the label. */}
       <span className="gn-sr-only-phone">Upload metrics</span>

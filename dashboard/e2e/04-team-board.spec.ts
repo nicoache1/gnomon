@@ -47,6 +47,19 @@ test.describe("Flow 4 · reading the team board", () => {
     await expect(dialog).toBeHidden();
   });
 
+  test("the upload dialog animates open, and does not move for someone who asked for less motion", async ({ page }) => {
+    const animations = async () => {
+      await page.goto(SEEDED);
+      await page.getByRole("button", { name: "Upload metrics" }).click();
+      const dialog = page.getByRole("dialog", { name: "Upload your metrics" });
+      await expect(dialog).toBeVisible();
+      return dialog.evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el, "::backdrop").animationName]);
+    };
+    expect(await animations()).toEqual(["gn-dialog-in", "gn-fade-in"]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await animations()).toEqual(["none", "none"]);
+  });
+
   test("a person with no previous window shows 'no data', never a false zero or a red decline", async ({ page }) => {
     await page.goto(SEEDED);
     const row = page.getByRole("button", { name: /Katherine J\./ });

@@ -307,6 +307,7 @@ describe("header links", () => {
     const html = renderToStaticMarkup(AppHeader({ months: [], upload }));
     const button = html.match(/aria-controls="([^"]+)"/)?.[1];
     expect(button).toBeTruthy();
+    expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain(`<dialog id="${button}"`);
     // Inside the header the dialog would inherit the band's dark tokens in the light theme.
     expect(html.indexOf("<dialog")).toBeGreaterThan(html.indexOf("</header>"));
