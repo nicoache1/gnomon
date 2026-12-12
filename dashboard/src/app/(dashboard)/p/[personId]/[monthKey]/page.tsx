@@ -47,7 +47,7 @@ export default async function PersonProfilePage({
 }: {
   params: Promise<{ personId: string; monthKey: string }>;
 }) {
-  const viewer = await requireViewer();
+  const viewer = await requireViewer({ members: true });
   const { personId, monthKey } = await params;
   const id = Number(personId);
   // A member reading someone else's profile gets the same 404 as a missing

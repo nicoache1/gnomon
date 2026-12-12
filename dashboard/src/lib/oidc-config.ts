@@ -35,6 +35,23 @@ export type OidcState =
 export const CALLBACK_PATH = "/api/oidc/callback";
 const DEFAULT_PROVIDER_NAME = "your company account";
 
+let warned = "";
+
+/**
+ * Once per distinct problem, so an operator can tell why sign-in is closed.
+ * Names only: values can be secrets.
+ */
+function warnMisconfigured(names: string[]): void {
+  const key = names.join(" ");
+  if (warned === key) return;
+  warned = key;
+  console.warn(`[oidc] OIDC is misconfigured and sign-in is closed; missing or invalid: ${key}`);
+}
+
+export function _resetOidcConfigForTests(): void {
+  warned = "";
+}
+
 const env = (name: string): string => (process.env[name] ?? "").trim();
 
 function httpUrl(raw: string): URL | null {
@@ -62,7 +79,9 @@ export function oidcState(): OidcState {
     missing.push("PUBLIC_URL");
   }
   if (missing.length > 0) {
-    return { mode: "misconfigured", missing: OIDC_REQUIRED.filter((name) => missing.includes(name)) };
+    const names = OIDC_REQUIRED.filter((name) => missing.includes(name));
+    warnMisconfigured(names);
+    return { mode: "misconfigured", missing: names };
   }
 
   const origin = publicUrl!.origin;

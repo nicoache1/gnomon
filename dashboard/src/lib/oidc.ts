@@ -156,15 +156,19 @@ export async function finishSignIn(req: Request, settings: OidcSettings): Promis
     return { ok: false, error: "failed", flow: purpose };
   }
 
-  const email = typeof claims?.email === "string" ? claims.email.trim().toLowerCase() : "";
-  if (!email || claims?.email_verified !== true) {
+  const claimedEmail = typeof claims?.email === "string" ? claims.email.trim() : "";
+  if (!claimedEmail || claims?.email_verified !== true) {
     console.warn("[oidc] sign-in refused: the provider did not verify the email");
     return { ok: false, error: "unverified", flow: purpose };
   }
-  if (!emailDomainAllowed(email, settings.allowedDomains)) {
-    console.warn(`[oidc] sign-in refused: domain ${email.slice(email.lastIndexOf("@") + 1)} is not allowed`);
+  // Checked as the provider sent it, BEFORE lowercasing: lowercasing folds
+  // some characters onto ASCII (U+212A KELVIN SIGN becomes "k"), and the
+  // check exists to refuse exactly those lookalikes.
+  if (!emailDomainAllowed(claimedEmail, settings.allowedDomains)) {
+    console.warn("[oidc] sign-in refused: the email's domain is not allowed");
     return { ok: false, error: "domain", flow: purpose };
   }
+  const email = claimedEmail.toLowerCase();
   const claimed = typeof claims?.name === "string" ? claims.name.trim() : "";
   const name = claimed || email.slice(0, email.lastIndexOf("@"));
   return { ok: true, flow: purpose, email, name };

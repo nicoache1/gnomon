@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { OIDC_REQUIRED, emailDomainAllowed, oidcState } from "@/lib/oidc-config";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { OIDC_REQUIRED, _resetOidcConfigForTests, emailDomainAllowed, oidcState } from "@/lib/oidc-config";
 
 const FULL = {
   OIDC_ISSUER: "https://accounts.example.com",
@@ -67,6 +67,22 @@ describe("oidcState", () => {
       mode: "misconfigured",
       missing: ["OIDC_ISSUER", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL"],
     });
+  });
+
+  it("logs a misconfiguration once, naming the variables and never their values", () => {
+    _resetOidcConfigForTests();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    process.env.OIDC_CLIENT_ID = "client-1";
+    process.env.OIDC_CLIENT_SECRET = "very-secret-value";
+    oidcState();
+    oidcState();
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).toContain("OIDC_ISSUER");
+    expect(line).toContain("PUBLIC_URL");
+    expect(line).not.toContain("very-secret-value");
+    expect(line).not.toContain("client-1");
+    warn.mockRestore();
   });
 
   it("is misconfigured when the allowlist holds no domain", () => {

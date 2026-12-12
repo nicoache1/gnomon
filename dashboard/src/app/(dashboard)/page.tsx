@@ -33,7 +33,7 @@ export default async function TeamDashboardPage({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
-  const viewer = await requireViewer();
+  const viewer = await requireViewer({ members: true });
   const { month } = await searchParams;
   const db = getDb();
   const signIn = uploadSignIn(viewer);

@@ -176,6 +176,20 @@ describe("OIDC page sign-in", () => {
     expect(setCookies(res).has(SESSION_COOKIE)).toBe(false);
   });
 
+  it("refuses a lookalike domain that lowercasing would fold onto an allowed one", async () => {
+    // U+212A KELVIN SIGN lowercases to a plain "k".
+    oidcOn({ OIDC_ALLOWED_DOMAINS: "kelvin.com" });
+    const res = await signIn({ email: "grace@\u212Aelvin.com", email_verified: true });
+    expect(res.headers.get("location")).toBe("/login?error=domain");
+    expect(setCookies(res).has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("refuses a lookalike address that would fold onto another person's email", async () => {
+    oidcOn();
+    const res = await signIn({ email: "\u212Aat@example.com", email_verified: true });
+    expect(res.headers.get("location")).toBe("/login?error=domain");
+  });
+
   it.each([
     ["the ID token is for another client", { audience: "someone-else" }],
     ["the ID token is from another issuer", { issuer: "https://evil.example" }],

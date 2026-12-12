@@ -165,6 +165,16 @@ describe("CLI sign-in with OIDC on", () => {
     expect(listPeople(getDb())).toEqual([]);
   });
 
+  it("issues no upload token for a lookalike of an existing person's email", async () => {
+    upsertPerson(getDb(), "kat@example.com", "Katherine");
+    const res = await cliSignIn(
+      { team_token: TEST_TEAM_TOKEN, redirect_uri: CB, count: "1" },
+      { email: "\u212Aat@example.com", email_verified: true }
+    );
+    expect(new URL(res.headers.get("location")!, "http://x").searchParams.get("error")).toBe("domain");
+    expect(listPeople(getDb())).toHaveLength(1);
+  });
+
   it("goes back to the form when the provider is unreachable", async () => {
     process.env.OIDC_ISSUER = "http://127.0.0.1:1";
     const res = await post({ team_token: TEST_TEAM_TOKEN, redirect_uri: CB, count: "1" });

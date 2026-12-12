@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { teamTokenConfigured } from "@/lib/auth";
 import { getDb, getPersonByEmail, uploadedMonths, type Db } from "@/lib/db";
 import { oidcSettings } from "@/lib/oidc-config";
@@ -22,12 +22,17 @@ export function resolveViewer(db: Db, session: Session): Viewer {
 /**
  * Called first by every dashboard page. proxy.ts already redirects requests
  * without a session; checking again next to the data means a matcher mistake
- * cannot quietly publish the team's metrics. Each page then applies its own
- * rule for members (canSeeProfile, memberHome).
+ * cannot quietly publish the team's metrics.
+ *
+ * Manager only unless the page opts in with `members: true`, and then the
+ * page must scope what it shows (canSeeProfile, memberHome). A new page that
+ * forgets the option stays closed to members rather than open to them.
  */
-export async function requireViewer(): Promise<Viewer> {
+export async function requireViewer(opts: { members?: boolean } = {}): Promise<Viewer> {
   const session = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) redirect("/login");
+  // 404, not 403: a member cannot tell a manager-only page from a missing one.
+  if (session.kind === "member" && !opts.members) notFound();
   return resolveViewer(getDb(), session);
 }
 
