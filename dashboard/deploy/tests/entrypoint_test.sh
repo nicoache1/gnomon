@@ -20,8 +20,13 @@ printf '%s\n' \
   > "$work/mounted"
 printf '%s\n' '22 1 0:21 / / rw,relatime - overlay overlay rw' > "$work/unmounted"
 
-run() { # <mountinfo file> -> combined output
-  PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DATA_DIR=/data GNOMON_MOUNTINFO="$1" \
+printf '%s\n' \
+  '22 1 0:21 / / rw,relatime - overlay overlay rw' \
+  '23 22 8:1 /srv/my\040data /srv/my\040data rw,relatime - ext4 /dev/sda1 rw' \
+  > "$work/spaced"
+
+run() { # <mountinfo file> [DATA_DIR] -> combined output
+  PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DATA_DIR="${2:-/data}" GNOMON_MOUNTINFO="$1" \
     sh "$entrypoint" 2>&1
 }
 
@@ -47,5 +52,23 @@ check "starts the server with a mount" "$out" "node started" match
 
 out="$(run "$work/does-not-exist")"
 check "stays quiet where there is no mount table to read" "$out" "WARNING" nomatch
+
+out="$(run "$work/mounted" /data/gnomon)"
+check "stays quiet when the data directory sits inside a mount" "$out" "WARNING" nomatch
+
+out="$(run "$work/mounted" /data/)"
+check "stays quiet with a trailing slash on the data directory" "$out" "WARNING" nomatch
+
+out="$(run "$work/spaced" "/srv/my data")"
+check "decodes escaped spaces in the mount table" "$out" "WARNING" nomatch
+
+out="$(run "$work/mounted" /database)"
+check "a sibling path with the same prefix is not inside the mount" "$out" "WARNING: /database" match
+
+out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/unmounted" sh "$entrypoint" 2>&1)"
+check "defaults the data directory to /data" "$out" "WARNING: /data is not a mounted volume" match
+
+out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/unmounted" sh "$entrypoint" 2>/dev/null)"
+check "writes the warning to stderr, not stdout" "$out" "WARNING" nomatch
 
 exit "$fail"
