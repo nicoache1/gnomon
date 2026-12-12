@@ -99,7 +99,7 @@
         <b>AQ</b> = <em>0.30</em>·Breadth + <em>0.35</em>·Craft + <em>0.20</em>·Efficiency + <em>0.15</em>·Savvy
       </p>
       <p class="formula-note">Each pillar scores 0–100 from its own axes, over one month of sessions.</p>
-      <p class="explore"><a class="go" href="{{ base_url }}/metrics/how-scoring-works/">Explore all 12 metrics<span aria-hidden="true"> →</span></a> <span class="explore-note">Each one shows what it measures, the exact formula, a worked example and the rubric.</span></p>
+      <p class="explore"><a class="go" href="{{ base_url }}/metrics/how-scoring-works/">Explore all 11 metrics<span aria-hidden="true"> →</span></a> <span class="explore-note">Each one shows what it measures, the exact formula, a worked example and the rubric.</span></p>
 
       <div class="pillars">
         <div class="pgrid weights" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -116,7 +116,7 @@
             <p class="pfig">35<small>%</small></p>
             <h3><a href="{{ base_url }}/metrics/craft/">Craft</a></h3>
             <p class="pdesc">Whether the agent's work is tested, reviewed and grounded, and whether lessons get written down for the next session.</p>
-            <ul class="axes"><li><a href="{{ base_url }}/metrics/craft/verification/">Verification<span class="go-arrow" aria-hidden="true">→</span></a></li><li><a href="{{ base_url }}/metrics/craft/grounding/">Grounding<span class="go-arrow" aria-hidden="true">→</span></a></li><li><a href="{{ base_url }}/metrics/craft/context-intelligence/">Context intelligence<span class="go-arrow" aria-hidden="true">→</span></a></li><li><a href="{{ base_url }}/metrics/craft/compounding/">Compounding<span class="go-arrow" aria-hidden="true">→</span></a></li></ul>
+            <ul class="axes"><li><a href="{{ base_url }}/metrics/craft/verification/">Verification<span class="go-arrow" aria-hidden="true">→</span></a></li><li><a href="{{ base_url }}/metrics/craft/context-intelligence/">Context intelligence<span class="go-arrow" aria-hidden="true">→</span></a></li><li><a href="{{ base_url }}/metrics/craft/compounding/">Compounding<span class="go-arrow" aria-hidden="true">→</span></a></li></ul>
           </div>
           <div class="pillar">
             <div class="pbar" aria-hidden="true"><i style="width:20%"></i></div>
@@ -190,6 +190,25 @@
         <div><dt>Versioned</dt><dd>Every score carries a contract ID. Two scores compare only when their IDs match.</dd></div>
         <div><dt>Reproducible</dt><dd>The miraudit skill re-derives a published score from the developer's own transcripts.</dd></div>
       </dl>
+    </div>
+  </section>
+
+  <section class="section section-tight" id="changes" aria-labelledby="changes-title">
+    <div class="wrap">
+      <div class="pair">
+        <div>
+          <p class="label">What changed</p>
+          <h3 id="changes-title">Scoring now tracks what the developer does.</h3>
+          <p class="ptxt">Newer models think more, call more tools and read code through the shell. The current scoring stops counting those habits. Reviews and plans count per session that changes code, and the grounding ratio is shown without being scored.</p>
+          <a class="go" href="{{ base_url }}/metrics/whats-new/">What changed in scoring<span aria-hidden="true">→</span></a>
+        </div>
+        <div class="vrule" aria-hidden="true"></div>
+        <div>
+          <p class="label">Comparing scores</p>
+          <h3>Run gnomon again.</h3>
+          <p class="ptxt">Scores from gnomon 0.5.0 and earlier carry an older contract ID, so they do not compare with current ones.</p>
+        </div>
+      </div>
     </div>
   </section>
 
