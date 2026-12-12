@@ -121,7 +121,8 @@ key_run() { # <DASHBOARD_KEY value> -> combined output
   PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DASHBOARD_KEY="$1" GNOMON_MOUNTINFO="$work/mounted" \
     sh "$entrypoint" 2>&1 || true
 }
-out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/mounted" sh "$entrypoint" 2>&1 || true)"
+# env -u: a DASHBOARD_KEY exported by the calling shell must not leak in.
+out="$(env -u DASHBOARD_KEY PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/mounted" sh "$entrypoint" 2>&1 || true)"
 check "warns when DASHBOARD_KEY is unset" "$out" "WARNING: DASHBOARD_KEY" match
 check "still starts the server without DASHBOARD_KEY" "$out" "node started" match
 out="$(key_run "")"
