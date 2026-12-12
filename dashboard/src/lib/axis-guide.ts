@@ -180,8 +180,12 @@ export function explainAxis(
   const entry = PILLARS.find((p) => p.name === pillar)?.axes.find((a) => a.code_name === axis.name);
   if (!entry) return null;
 
-  const fill = axis.weight > 0 ? Math.round(Math.max(0, Math.min(1, axis.score / axis.weight)) * 100) : 0;
-  const levelIndex = levelIndexFor(fill);
+  // The level comes from the unrounded fill (as tier_for does in aq.py), and the
+  // fill is shown rounded down, so the number never claims a level not reached.
+  // round(_, 6) only absorbs float noise such as 14.85 / 33 = 44.999…
+  const rawFill = axis.weight > 0 ? round(Math.max(0, Math.min(1, axis.score / axis.weight)) * 100, 6) : 0;
+  const fill = Math.floor(rawFill);
+  const levelIndex = levelIndexFor(rawFill);
   const scored = entry.rubric.length === LEVELS.length;
   const signals = axis.signals ?? {};
   const readers = READERS[entry.code_name] ?? {};

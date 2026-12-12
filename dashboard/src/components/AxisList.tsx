@@ -21,10 +21,8 @@ const startHereTag = (
     style={{
       display: "block",
       marginBottom: "var(--space-1)",
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: "var(--weight-semibold)",
-      letterSpacing: "0.06em",
-      textTransform: "uppercase",
       color: "var(--text-accent)",
     }}
   >
@@ -35,12 +33,14 @@ const startHereTag = (
 /**
  * One pillar's axis rows. An explained axis is a button that opens its sheet in
  * a modal <dialog>: Escape, the close button or a click on the backdrop close
- * it, and the browser hands focus back to the row that opened it.
+ * it, and the browser hands focus back to the row that opened it. A press that
+ * starts inside the sheet (selecting text) and ends on the backdrop does not.
  */
 export function AxisList({ axes }: { axes: AxisRow[] }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const pressedOnBackdrop = useRef(false);
   const open = axes.find((a) => a.key === openKey)?.explanation ?? null;
 
   useEffect(() => {
@@ -80,9 +80,15 @@ export function AxisList({ axes }: { axes: AxisRow[] }) {
         className="gn-axis-sheet"
         aria-labelledby={titleId}
         onClose={() => setOpenKey(null)}
+        // The body fills the <dialog>, so an event targeting the <dialog> itself
+        // is on the backdrop. Close only when the press started there too: a
+        // drag-select from the sheet releases on the backdrop as a click.
+        onMouseDown={(e) => {
+          pressedOnBackdrop.current = e.target === e.currentTarget;
+        }}
         onClick={(e) => {
-          // A click that lands on the <dialog> itself (not its content) is the backdrop.
-          if (e.target === e.currentTarget) e.currentTarget.close();
+          if (e.target === e.currentTarget && pressedOnBackdrop.current) e.currentTarget.close();
+          pressedOnBackdrop.current = false;
         }}
       >
         {open && (
@@ -93,10 +99,10 @@ export function AxisList({ axes }: { axes: AxisRow[] }) {
               onClick={() => dialogRef.current?.close()}
               style={{
                 position: "absolute",
-                top: "var(--space-8)",
-                right: "var(--space-8)",
-                width: 32,
-                height: 32,
+                top: "var(--space-7)",
+                right: "var(--space-7)",
+                width: 40,
+                height: 40,
                 border: 0,
                 borderRadius: "var(--radius-full)",
                 background: "var(--surface-sunken)",
@@ -106,7 +112,7 @@ export function AxisList({ axes }: { axes: AxisRow[] }) {
               }}
             >
               ✕
-              </button>
+            </button>
             <AxisSheet axis={open} titleId={titleId} />
           </div>
         )}

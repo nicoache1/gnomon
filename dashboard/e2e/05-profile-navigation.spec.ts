@@ -104,6 +104,24 @@ test.describe("Flow 5 · from the board into one person's report", () => {
     await expect(sheet).toBeHidden();
   });
 
+  test("selecting text and releasing over the backdrop keeps the sheet; a backdrop click closes it", async ({ page }) => {
+    await page.goto(SEEDED);
+    await page.getByRole("button", { name: /Grace Hopper/ }).click();
+    await page.getByRole("button", { name: "Verification, start here: what it measures and how to improve" }).click();
+    const sheet = page.getByRole("dialog", { name: "Verification" });
+    await expect(sheet).toBeVisible();
+
+    const box = (await sheet.getByText(/^Verification measures the share/).boundingBox())!;
+    await page.mouse.move(box.x + box.width - 4, box.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(40, box.y + 4, { steps: 8 });
+    await page.mouse.up();
+    await expect(sheet).toBeVisible();
+
+    await page.mouse.click(40, 200);
+    await expect(sheet).toBeHidden();
+  });
+
   test("an axis at the top has no next move, and a term the upload lacks says so", async ({ page }) => {
     await page.goto(SEEDED);
     await page.getByRole("button", { name: /Grace Hopper/ }).click();

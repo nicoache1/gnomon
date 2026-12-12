@@ -578,7 +578,7 @@ body {
   overscroll-behavior: contain;
 }
 .gn-axis-sheet::backdrop { background: rgba(22, 26, 32, 0.4); }
-.gn-axis-sheet[open] { animation: gn-sheet-in var(--duration-normal, 200ms) ease-out; }
+.gn-axis-sheet[open] { animation: gn-sheet-in var(--duration-normal) cubic-bezier(0.25, 1, 0.5, 1); }
 @keyframes gn-sheet-in {
   from { transform: translateX(24px); opacity: 0; }
   to { transform: none; opacity: 1; }

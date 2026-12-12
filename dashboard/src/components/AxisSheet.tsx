@@ -1,15 +1,17 @@
 import type { AxisExplanation, TermReading } from "@/lib/axis-guide";
 
-const eyebrow: React.CSSProperties = {
-  fontSize: 12,
+/** Small accent label (sentence case): "Your next move", "Next level". */
+const accentLabel: React.CSSProperties = {
+  fontSize: 13,
   fontWeight: "var(--weight-semibold)",
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--text-tertiary)",
+  color: "var(--text-accent)",
 };
 
 const sentence = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const fmtPoints = (n: number) => String(Number(n.toFixed(1)));
+
+/** Gauge column geometry: the fill number sits left of the track, inside the column. */
+const GAUGE = { column: 64, track: 46, trackWidth: 10, pin: 22, number: 34 };
 
 /**
  * The body of one axis's sheet: what it asks, where the person stands on its
@@ -19,19 +21,21 @@ const fmtPoints = (n: number) => String(Number(n.toFixed(1)));
 export function AxisSheet({ axis, titleId }: { axis: AxisExplanation; titleId: string }) {
   return (
     <>
-      {/* Right padding keeps the eyebrow clear of the sheet's close button. */}
-      <span style={{ ...eyebrow, display: "block", paddingRight: 44 }}>
+      {/* Right padding keeps this line clear of the sheet's close button. */}
+      <p style={{ margin: 0, paddingRight: 52, fontSize: 14, fontWeight: "var(--weight-medium)", color: "var(--text-secondary)" }}>
         {axis.pillar} · {fmtPoints(axis.points)} of {axis.weight} points
-      </span>
+      </p>
       <h2
         id={titleId}
         style={{
-          margin: "var(--space-4) 0 var(--space-5)",
+          margin: "var(--space-3) 0 var(--space-5)",
+          paddingRight: 52,
           fontFamily: "var(--font-hero)",
           fontWeight: "var(--weight-bold)",
           fontSize: 34,
           lineHeight: 1.1,
           letterSpacing: "var(--tracking-metric)",
+          textWrap: "balance",
         }}
       >
         {axis.name}
@@ -40,19 +44,22 @@ export function AxisSheet({ axis, titleId }: { axis: AxisExplanation; titleId: s
         {axis.thesis}
       </p>
 
-      {axis.ladder && <Ladder axis={axis} />}
+      {axis.ladder ? (
+        <Ladder axis={axis} />
+      ) : (
+        <p style={{ margin: 0, fontSize: 14, color: "var(--text-tertiary)" }}>The rubric has no level scale for this axis yet.</p>
+      )}
 
       {axis.nextMove && (
         <div
           style={{
-            margin: "var(--space-7) 0 0",
+            margin: "var(--space-6) 0 0",
             padding: "var(--space-6) var(--space-7)",
-            borderLeft: "4px solid var(--accent-mark)",
-            borderRadius: "0 var(--radius-md) var(--radius-md) 0",
+            borderRadius: "var(--radius-lg)",
             background: "var(--surface-accent-subtle)",
           }}
         >
-          <span style={{ ...eyebrow, color: "var(--text-accent)" }}>Your next move</span>
+          <span style={accentLabel}>Your next move</span>
           <p style={{ margin: "var(--space-2) 0 0", fontSize: 16, fontWeight: "var(--weight-medium)", textWrap: "pretty" }}>
             {axis.nextMove}
           </p>
@@ -88,18 +95,19 @@ export function AxisSheet({ axis, titleId }: { axis: AxisExplanation; titleId: s
 /**
  * Novice at the bottom, Elite at the top. The track beside the rungs fills up
  * to the person's rung, where a pin carries their fill; the rung above is
- * marked as the next one.
+ * marked as the next level.
  */
 function Ladder({ axis }: { axis: AxisExplanation }) {
-  const rungs = axis.ladder!.map((r, i) => ({ ...r, i })).reverse();
-  const current = axis.ladder![axis.levelIndex];
+  const ladder = axis.ladder!;
+  const rungs = ladder.map((r, i) => ({ ...r, i })).reverse();
+  const current = ladder[axis.levelIndex];
   return (
     <ol
       aria-label={`Level on ${axis.name}: ${axis.fill} of 100, ${current.level}`}
       style={{
         listStyle: "none",
         margin: 0,
-        padding: "var(--space-6) var(--space-7) var(--space-6) var(--space-5)",
+        padding: "var(--space-6) var(--space-7) var(--space-6) var(--space-4)",
         background: "var(--surface-sunken)",
         borderRadius: "var(--radius-lg)",
       }}
@@ -107,21 +115,21 @@ function Ladder({ axis }: { axis: AxisExplanation }) {
       {rungs.map((r) => {
         const here = r.i === axis.levelIndex;
         const next = r.i === axis.levelIndex + 1;
+        // The rule under a rung separates it from the one below, except where
+        // the highlighted current rung already does.
+        const ruled = r.i > 0 && !here && r.i - 1 !== axis.levelIndex;
         return (
           <li
             key={r.level}
             aria-current={here ? "step" : undefined}
-            style={{ display: "grid", gridTemplateColumns: "44px 1fr", columnGap: "var(--space-5)" }}
+            style={{ display: "grid", gridTemplateColumns: `${GAUGE.column}px minmax(0, 1fr)`, columnGap: "var(--space-4)" }}
           >
-            <Track filled={r.i < axis.levelIndex} here={here} fill={axis.fill} first={r.i === axis.ladder!.length - 1} last={r.i === 0} />
+            <Track filled={r.i < axis.levelIndex} here={here} fill={axis.fill} top={r.i === ladder.length - 1} bottom={r.i === 0} />
             <div
               style={
                 here
                   ? { margin: "var(--space-2) 0", padding: "var(--space-5) var(--space-6)", background: "var(--surface-raised)", borderRadius: "var(--radius-md)" }
-                  : {
-                      padding: "var(--space-4) 0",
-                      borderBottom: r.i > 0 && r.i !== axis.levelIndex + 1 ? "1px solid var(--rule-default)" : "none",
-                    }
+                  : { padding: "var(--space-4) 0", borderBottom: ruled ? "1px solid var(--rule-default)" : "none" }
               }
             >
               <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-4)", fontSize: here ? 15 : 14 }}>
@@ -129,8 +137,10 @@ function Ladder({ axis }: { axis: AxisExplanation }) {
                   {r.level}
                   {here && " · you are here"}
                 </span>
-                {next && <span style={{ ...eyebrow, fontSize: 11, color: "var(--text-accent)" }}>Next</span>}
-                <span data-figure style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-tertiary)" }}>{r.floor}</span>
+                {next && <span style={{ ...accentLabel, fontSize: 12 }}>Next level</span>}
+                <span data-figure style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-tertiary)" }}>
+                  {r.floor}
+                </span>
               </div>
               {here && (
                 <p style={{ margin: "var(--space-3) 0 0", fontSize: 14, color: "var(--text-secondary)", textWrap: "pretty" }}>
@@ -146,55 +156,60 @@ function Ladder({ axis }: { axis: AxisExplanation }) {
 }
 
 /** One rung's slice of the vertical gauge. */
-function Track({ filled, here, fill, first, last }: { filled: boolean; here: boolean; fill: number; first: boolean; last: boolean }) {
-  const bar = (background: string, extra: React.CSSProperties = {}) => (
-    <span aria-hidden="true" style={{ position: "absolute", left: "50%", width: 10, marginLeft: -5, background, ...extra }} />
+function Track({ filled, here, fill, top, bottom }: { filled: boolean; here: boolean; fill: number; top: boolean; bottom: boolean }) {
+  const left = GAUGE.track - GAUGE.trackWidth / 2;
+  const bar = (background: string, extra: React.CSSProperties) => (
+    <span aria-hidden="true" style={{ position: "absolute", left, width: GAUGE.trackWidth, background, ...extra }} />
   );
+  if (!here) {
+    return (
+      <div style={{ position: "relative" }}>
+        {bar(filled ? "var(--accent-mark)" : "var(--surface-active)", {
+          top: top ? "var(--space-4)" : 0,
+          bottom: bottom ? "var(--space-4)" : 0,
+          borderRadius: top ? "999px 999px 0 0" : bottom ? "0 0 999px 999px" : undefined,
+        })}
+      </div>
+    );
+  }
   return (
     <div style={{ position: "relative" }}>
-      {here ? (
-        <>
-          {bar("var(--surface-raised)", { top: first ? "50%" : 0, height: first ? 0 : "50%", borderRadius: first ? 0 : undefined })}
-          {bar("var(--accent-mark)", { top: "50%", bottom: 0, borderRadius: last ? "0 0 999px 999px" : undefined })}
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              left: "50%",
-              top: "50%",
-              width: 22,
-              height: 22,
-              transform: "translate(-50%, -50%)",
-              borderRadius: "var(--radius-full)",
-              background: "var(--surface-raised)",
-              border: "4px solid var(--accent-mark)",
-              boxSizing: "border-box",
-            }}
-          />
-          <span
-            aria-hidden="true"
-            style={{
-              position: "absolute",
-              right: "calc(50% + 16px)",
-              top: "50%",
-              transform: "translateY(-50%)",
-              fontFamily: "var(--font-hero)",
-              fontWeight: "var(--weight-bold)",
-              fontSize: 17,
-              color: "var(--text-accent)",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {fill}
-          </span>
-        </>
-      ) : (
-        bar(filled ? "var(--accent-mark)" : "var(--surface-raised)", {
-          top: first ? "var(--space-4)" : 0,
-          bottom: last ? "var(--space-4)" : 0,
-          borderRadius: first ? "999px 999px 0 0" : last ? "0 0 999px 999px" : undefined,
-        })
-      )}
+      {!top && bar("var(--surface-active)", { top: 0, height: "50%" })}
+      {bar("var(--accent-mark)", { top: "50%", bottom: bottom ? "var(--space-4)" : 0, borderRadius: bottom ? "0 0 999px 999px" : undefined })}
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: GAUGE.track - GAUGE.pin / 2,
+          top: "50%",
+          width: GAUGE.pin,
+          height: GAUGE.pin,
+          marginTop: -GAUGE.pin / 2,
+          boxSizing: "border-box",
+          borderRadius: "var(--radius-full)",
+          background: "var(--surface-raised)",
+          border: "4px solid var(--accent-mark)",
+        }}
+      />
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: 0,
+          width: GAUGE.number,
+          top: "50%",
+          transform: "translateY(-50%)",
+          textAlign: "right",
+          fontFamily: "var(--font-hero)",
+          fontWeight: "var(--weight-bold)",
+          fontSize: 16,
+          lineHeight: 1,
+          color: "var(--text-accent)",
+          fontVariantNumeric: "tabular-nums",
+        }}
+      >
+        {fill}
+      </span>
     </div>
   );
 }
@@ -207,8 +222,8 @@ function TermRow({ term }: { term: TermReading }) {
         <span
           style={
             term.value == null
-              ? { marginLeft: "auto", fontSize: 13, color: "var(--text-tertiary)" }
-              : { marginLeft: "auto", fontFamily: "var(--font-hero)", fontWeight: "var(--weight-semibold)", fontVariantNumeric: "tabular-nums" }
+              ? { marginLeft: "auto", fontSize: 13, color: "var(--text-tertiary)", whiteSpace: "nowrap" }
+              : { marginLeft: "auto", fontFamily: "var(--font-hero)", fontWeight: "var(--weight-semibold)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }
           }
         >
           {term.value ?? "Not in this upload"}

@@ -56,6 +56,15 @@ describe("explainAxis", () => {
     expect(e.levelIndex).toBe(2);
   });
 
+  it("never rounds a person up into a level they have not reached", () => {
+    // 14.7 of 33 is 44.5%: still Apprentice, and shown as 44 so the number agrees.
+    const below = explainAxis("Breadth", { ...orchestration, score: 14.7 })!;
+    expect(below.levelIndex).toBe(1);
+    expect(below.fill).toBe(44);
+    // 28.9 of 33 is 87.6%: Advanced, not Elite.
+    expect(explainAxis("Breadth", { ...orchestration, score: 28.9 })!.levelIndex).toBe(4);
+  });
+
   it("has no next move at the top of the ladder", () => {
     const e = explainAxis("Breadth", { ...orchestration, score: 33 })!;
     expect(e.fill).toBe(100);
