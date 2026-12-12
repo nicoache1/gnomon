@@ -54,7 +54,7 @@ class DocsMetricsSyncTest(unittest.TestCase):
     def test_axis_base_weights_match_code(self):
         code = {name: int(w) for name, w in re.findall(r'(?<!build_pillar)\("([^"]+)", (\d+), \w+', self.source)}
         docs = {a["code_name"]: a["base_weight"] for a in _axes(self.data)}
-        self.assertEqual(len(code), 12)
+        self.assertEqual(len(code), 11)
         self.assertEqual(docs, code)
 
     def test_term_constants_match_code(self):
@@ -121,7 +121,7 @@ class DocsMetricsSyncTest(unittest.TestCase):
             self.assertEqual(verification[source_id], "full", source_id)
         for source_id in ("gemini", "pi", "opencode"):
             self.assertEqual(verification[source_id], "partial", source_id)
-        self.assertEqual(macros.partial_terms(self.data, "verification", "gemini"), ["Tested change sessions"])
+        self.assertEqual(macros.partial_terms(self.data, "verification", "gemini"), ["Test coverage"])
 
         orchestration = macros.coverage(self.data, "orchestration")
         for source_id in ("gemini", "pi", "opencode", "antigravity-ide"):
@@ -186,8 +186,8 @@ class DocsMetricsSyncTest(unittest.TestCase):
                 self.assertTrue(axis["counts"] and axis["excluded"])
 
     def test_verification_example_matches_the_documented_formula(self):
-        # 9 of 12 change sessions tested (0.75), 3 review uses per 1,000 calls against a
-        # target of 4 (0.75): 0.5 * 0.75 + 0.5 * 0.75 = 0.75 -> 75, Advanced.
+        # 9 of 12 change sessions tested (0.75) and 9 of 12 reviewed after the last code
+        # write (0.75): 0.5 * 0.75 + 0.5 * 0.75 = 0.75 -> 75, Advanced.
         macros = _load_macros()
         self.assertEqual(macros.example_score(self.data, "verification"), 75)
         self.assertEqual(macros.level_for(self.data, 75), "Advanced")
@@ -219,11 +219,11 @@ class DocsMetricsSyncTest(unittest.TestCase):
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()
         self.assertEqual(macros.effective_weight(self.data, "recovery"), 100.0)
-        self.assertEqual(macros.effective_weight(self.data, "verification"), 35.0)
+        self.assertEqual(macros.effective_weight(self.data, "verification"), 46.7)
 
     def test_share_of_aq(self):
         macros = _load_macros()
-        self.assertEqual(macros.share_of_aq(self.data, "verification"), 12)
+        self.assertEqual(macros.share_of_aq(self.data, "verification"), 16)
         self.assertEqual(macros.share_of_aq(self.data, "recovery"), 20)
         self.assertEqual(macros.share_of_aq(self.data, "steering-leverage"), 0)
 
@@ -232,7 +232,7 @@ class DocsMetricsSyncTest(unittest.TestCase):
         rail = macros.render_axis_rail(self.data, "verification")
         self.assertIn('Gemini CLI</span><span class="gn-cov gn-cov--none">Not scored</span>',
                       macros.render_axis_rail(self.data, "orchestration"))
-        self.assertIn("Partial (Tested change sessions)", rail)
+        self.assertIn("Partial (Test coverage)", rail)
         self.assertNotIn(">0<", rail)
         self.assertIn("(effective; base 50%)", macros.render_axis_rail(self.data, "recovery"))
         scale = macros.render_rubric_scale(self.data, "verification")

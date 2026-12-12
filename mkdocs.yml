@@ -79,7 +79,6 @@ nav:
       - Craft:
           - metrics/craft/index.md
           - Verification: metrics/craft/verification.md
-          - Grounding: metrics/craft/grounding.md
           - Context intelligence: metrics/craft/context-intelligence.md
           - Compounding: metrics/craft/compounding.md
       - Efficiency:
@@ -94,6 +93,7 @@ nav:
       - Insights & trend: metrics/insights.md
       - Rubric at a glance: metrics/rubric.md
       - Scoring reference: metrics/scoring-reference.md
+      - What changed in scoring: metrics/whats-new.md
   - Sources:
       - Supported tools: sources/supported-tools.md
       - What each source measures: sources/coverage.md
