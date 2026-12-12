@@ -42,6 +42,21 @@ def resolve_spec(spec):
     return "git+{}@{}".format(REPO_URL, spec)
 
 
+def public_spec(spec):
+    """How diff.json names a resolved version: no local path, no URL credentials."""
+    if "://" in spec:
+        prefix, _, rest = spec.partition("://")
+        if prefix.endswith("file"):
+            return "local file"
+        netloc, slash, path = rest.partition("/")
+        return "{}://{}{}{}".format(prefix, netloc.rpartition("@")[2], slash, path)
+    if "==" in spec:
+        return spec
+    if os.path.isfile(spec):
+        return "local distribution"
+    return "local checkout"
+
+
 def check_window(since, until, today=None):
     """Refuse a window that is reversed or still open: sessions landing between the two
     runs would show up as a version delta."""
@@ -230,7 +245,7 @@ def run(base, head, since, until, out, runner=subprocess.run):
                    for label, spec in specs.items()}
         measures = {label: future.result() for label, future in futures.items()}
     diff = diff_measures(measures["base"], measures["head"])
-    diff["specs"] = specs
+    diff["specs"] = {label: public_spec(spec) for label, spec in specs.items()}
     with open(os.path.join(out, "diff.json"), "w", encoding="utf-8") as fh:
         json.dump(diff, fh, indent=2, sort_keys=True)
     with open(os.path.join(out, "diff.md"), "w", encoding="utf-8") as fh:
