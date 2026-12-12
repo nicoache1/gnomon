@@ -16,6 +16,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from urllib.parse import urlsplit, urlunsplit
 
 REPO_URL = "https://github.com/xmartlabs/gnomon"
 MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
@@ -45,11 +46,12 @@ def resolve_spec(spec):
 def public_spec(spec):
     """How diff.json names a resolved version: no local path, no URL credentials."""
     if "://" in spec:
-        prefix, _, rest = spec.partition("://")
-        if prefix.endswith("file"):
+        parts = urlsplit(spec)
+        if parts.scheme.lower().endswith("file"):
             return "local file"
-        netloc, slash, path = rest.partition("/")
-        return "{}://{}{}{}".format(prefix, netloc.rpartition("@")[2], slash, path)
+        # Only scheme, host and path survive: userinfo, query and fragment can hold a token.
+        host = parts.netloc.rpartition("@")[2]
+        return urlunsplit((parts.scheme, host, parts.path, "", ""))
     if "==" in spec:
         return spec
     if os.path.isfile(spec):

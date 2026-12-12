@@ -295,6 +295,16 @@ class RunTest(unittest.TestCase):
             wheel.write_text("")
             self.assertEqual(compare.public_spec(str(wheel)), "local distribution")
 
+    def test_url_query_fragment_and_file_urls_never_reach_diff_json(self):
+        compare = _load()
+        self.assertEqual(
+            compare.public_spec("git+https://example.com/gnomon@topic?token=abc#frag=xyz"),
+            "git+https://example.com/gnomon@topic")
+        self.assertEqual(compare.public_spec("git+ssh://git@example.com/fork/gnomon"),
+                         "git+ssh://example.com/fork/gnomon")
+        self.assertEqual(compare.public_spec("FILE:///home/someone/gnomon.whl"), "local file")
+        self.assertEqual(compare.public_spec("git+file:///home/someone/gnomon"), "local file")
+
     def test_a_missing_uv_names_the_tool(self):
         compare = _load()
 
