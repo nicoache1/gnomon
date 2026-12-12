@@ -117,16 +117,31 @@ export function safeNext(raw: string | null | undefined): string {
  * The /login form shows a fixed message per error code, never text from the
  * URL: a crafted link could otherwise put any words on a trusted-looking page.
  */
-const LOGIN_ERRORS = new Map([
-  ["invalid", "Invalid dashboard key"],
-  ["throttled", "Too many attempts. Try again in a minute."],
+const OIDC_ERRORS: [string, string][] = [
   ["provider", "The sign-in provider is unavailable. Try again later."],
   ["failed", "Sign-in failed. Try again."],
   ["expired", "That sign-in expired. Start again."],
   ["unverified", "Your provider has not verified that email address."],
   ["domain", "That account's email domain is not allowed here."],
+];
+
+const LOGIN_ERRORS = new Map([
+  ["invalid", "Invalid dashboard key"],
+  ["throttled", "Too many attempts. Try again in a minute."],
+  ...OIDC_ERRORS,
 ]);
 
 export function loginErrorMessage(code: string | undefined): string | null {
   return (code && LOGIN_ERRORS.get(code)) || null;
+}
+
+/** The same rule for /cli-auth, whose errors come back from its route and the OIDC callback. */
+const CLI_AUTH_ERRORS = new Map([
+  ["token", "Invalid team token"],
+  ["identity", "Name and a valid email are required"],
+  ...OIDC_ERRORS,
+]);
+
+export function cliAuthErrorMessage(code: string | undefined): string | null {
+  return (code && CLI_AUTH_ERRORS.get(code)) || null;
 }

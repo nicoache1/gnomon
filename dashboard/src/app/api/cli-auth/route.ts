@@ -1,16 +1,26 @@
 import { NextResponse } from "next/server";
-import { checkTeamToken, issueTokens, isLoopbackRedirect } from "@/lib/auth";
-import { getDb, upsertPerson, uploadedMonths } from "@/lib/db";
-import { uploadHistory } from "@/lib/history";
+import { checkTeamToken, isLoopbackRedirect, teamTokenConfigured } from "@/lib/auth";
+import { backToCli, backToCliForm } from "@/lib/cli-callback";
+import { OIDC_FLOW_COOKIE, OIDC_FLOW_MAX_AGE_S, OIDC_FLOW_PATH, startSignIn } from "@/lib/oidc";
+import { oidcState } from "@/lib/oidc-config";
 import { clearFails, clientIp, isRateLimited, recordFail } from "@/lib/rate-limit";
 
 export async function POST(req: Request): Promise<Response> {
   const ip = clientIp(req);
   const now = Date.now();
+  const oidc = oidcState();
+
+  // Half-configured OIDC: no sign-in at all. Falling back to the typed-email
+  // form would reopen the impersonation OIDC is there to close. The page
+  // renders no form in this state, so only a hand-made request gets here.
+  if (oidc.mode === "misconfigured") {
+    return NextResponse.json({ error: "sign-in is not configured" }, { status: 503 });
+  }
+  const askToken = oidc.mode === "off" || teamTokenConfigured();
 
   // Shed throttled callers before reading or parsing the body — that traffic is
   // exactly what the throttle exists to stop paying for.
-  if (isRateLimited("team-token", ip, now)) {
+  if (askToken && isRateLimited("team-token", ip, now)) {
     // Never log the submitted token — only the outcome and source.
     console.warn(`[cli-auth] rate-limited failed auth from ${ip}`);
     return NextResponse.json({ error: "too many attempts, try again later" }, { status: 429 });
@@ -18,9 +28,6 @@ export async function POST(req: Request): Promise<Response> {
 
   const form = new URLSearchParams(await req.text());
   const teamToken = form.get("team_token") ?? "";
-  const name = (form.get("name") ?? "").trim();
-  // Case is normalized by upsertPerson, which owns person identity.
-  const email = (form.get("email") ?? "").trim();
   const redirectUri = form.get("redirect_uri") ?? "";
   // Coerce the request field here; the hard [1,12] cap stays in issueTokens.
   const requested = Number(form.get("count"));
@@ -35,34 +42,42 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  // Relative on purpose: the standalone server binds 0.0.0.0, and behind a
-  // platform proxy req.url carries that address, not the host the browser used.
-  const backToForm = (error: string) => {
-    const back = new URLSearchParams({ error, redirect_uri: redirectUri, count: String(count) });
-    return new NextResponse(null, { status: 303, headers: { Location: `/cli-auth?${back}` } });
-  };
-
-  if (!checkTeamToken(teamToken)) {
-    recordFail("team-token", ip, now);
-    console.warn(`[cli-auth] invalid team token from ${ip}`);
-    return backToForm("Invalid team token");
+  if (askToken) {
+    if (!checkTeamToken(teamToken)) {
+      recordFail("team-token", ip, now);
+      console.warn(`[cli-auth] invalid team token from ${ip}`);
+      return backToCliForm("token", redirectUri, count);
+    }
   }
-  if (!name || !/.+@.+\..+/.test(email)) return backToForm("Name and a valid email are required");
+
+  if (oidc.mode === "on") {
+    // The provider, not this form, says who is uploading: any typed name or
+    // email is ignored. Spend the throttle's failures only once the token
+    // checked out, as the typed-email path does below.
+    if (askToken) clearFails("team-token", ip);
+    let started: Awaited<ReturnType<typeof startSignIn>>;
+    try {
+      started = await startSignIn(oidc.settings, { purpose: "cli", redirectUri, count });
+    } catch (err) {
+      console.warn(`[cli-auth] provider unavailable: ${(err as Error).name}`);
+      return backToCliForm("provider", redirectUri, count);
+    }
+    const res = new NextResponse(null, { status: 303, headers: { Location: started.location.toString() } });
+    res.cookies.set(OIDC_FLOW_COOKIE, started.flowCookie, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: oidc.settings.publicUrl.startsWith("https:"),
+      path: OIDC_FLOW_PATH,
+      maxAge: OIDC_FLOW_MAX_AGE_S,
+    });
+    return res;
+  }
+
+  const name = (form.get("name") ?? "").trim();
+  // Case is normalized by upsertPerson, which owns person identity.
+  const email = (form.get("email") ?? "").trim();
+  if (!name || !/.+@.+\..+/.test(email)) return backToCliForm("identity", redirectUri, count);
   clearFails("team-token", ip);
 
-  const db = getDb();
-  const person = upsertPerson(db, email, name);
-  const tokens = await issueTokens(person, count);
-
-  const dest = new URL(redirectUri);
-  dest.searchParams.set("tokens", JSON.stringify(tokens));
-  // `uploaded` is the legacy alias; `uploaded_history` is the current contract
-  // generation the CLI prefers (gnomon/upload/mirdash.py:_history_from_query).
-  // Emitting only the alias makes the CLI fall back to its pre-contract planner.
-  dest.searchParams.set("uploaded", JSON.stringify(uploadedMonths(db, person.id)));
-  dest.searchParams.set(
-    "uploaded_history",
-    JSON.stringify({ outcome: "valid", months: uploadHistory(db, person.id) })
-  );
-  return NextResponse.redirect(dest, 302);
+  return backToCli(redirectUri, { email, name }, count);
 }
