@@ -8,7 +8,7 @@ import LoginPage from "@/app/login/page";
 import { issueMemberSession, issueViewerSession, SESSION_COOKIE } from "@/lib/session";
 import { useTempDbEnv, putUpload, TEST_TEAM_TOKEN } from "./helpers/env";
 
-const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME"];
+const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME", "OIDC_MANAGER_EMAILS"];
 
 function oidcOn() {
   Object.assign(process.env, {
@@ -166,6 +166,14 @@ describe("POST /api/team-token", () => {
   it("still reveals the token to the manager", async () => {
     oidcOn();
     const res = await ask(await issueViewerSession());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ token: TEST_TEAM_TOKEN });
+  });
+
+  it("reveals the token to a manager signed in with the provider", async () => {
+    oidcOn();
+    process.env.OIDC_MANAGER_EMAILS = "grace@example.com";
+    const res = await ask(await issueMemberSession("grace@example.com"));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ token: TEST_TEAM_TOKEN });
   });

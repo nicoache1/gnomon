@@ -16,7 +16,7 @@ import { proxy } from "@/proxy";
 import { useTempDbEnv } from "./helpers/env";
 import { startFakeProvider, type FakeProvider } from "./helpers/fake-oidc";
 
-const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME"];
+const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME", "OIDC_MANAGER_EMAILS"];
 const PUBLIC_URL = "https://gnomon.example.com";
 
 let provider: FakeProvider;
@@ -322,6 +322,25 @@ describe("member sessions", () => {
   });
 
   it("ends when the member's domain leaves the allowlist", async () => {
+    const token = await memberToken();
+    process.env.OIDC_ALLOWED_DOMAINS = "other.com";
+    expect(await readSession(token)).toBeNull();
+  });
+
+  it("reads a member whose email is in OIDC_MANAGER_EMAILS as the manager, whatever the case", async () => {
+    process.env.OIDC_MANAGER_EMAILS = " GRACE@example.com , boss@example.com";
+    expect(await readSession(await memberToken())).toEqual({ kind: "manager" });
+  });
+
+  it("takes the team view away when the email leaves OIDC_MANAGER_EMAILS", async () => {
+    process.env.OIDC_MANAGER_EMAILS = "grace@example.com";
+    const token = await memberToken();
+    process.env.OIDC_MANAGER_EMAILS = "boss@example.com";
+    expect(await readSession(token)).toEqual({ kind: "member", email: "grace@example.com" });
+  });
+
+  it("does not let OIDC_MANAGER_EMAILS bring back a domain that left the allowlist", async () => {
+    process.env.OIDC_MANAGER_EMAILS = "grace@example.com";
     const token = await memberToken();
     process.env.OIDC_ALLOWED_DOMAINS = "other.com";
     expect(await readSession(token)).toBeNull();

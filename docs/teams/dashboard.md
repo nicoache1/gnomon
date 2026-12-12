@@ -87,6 +87,7 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 | `OIDC_CLIENT_SECRET` | With OIDC | That client's secret |
 | `OIDC_ALLOWED_DOMAINS` | With OIDC | Comma-separated email domains allowed to sign in, e.g. `example.com`. Matched exactly: subdomains are not included |
 | `PUBLIC_URL` | With OIDC | The dashboard's public address, e.g. `https://gnomon.example.com`. The provider sends people back to `PUBLIC_URL/api/oidc/callback` |
+| `OIDC_MANAGER_EMAILS` | No | Comma-separated emails that see the whole team after signing in with the provider, e.g. `ana@example.com,bo@example.com`. Matched exactly, ignoring case. Each must also be on an allowed domain |
 | `OIDC_PROVIDER_NAME` | No | The button label: "Sign in with *Google*". Defaults to "your company account" |
 | `JWT_SECRET` | No | Signing secret for the short-lived upload tokens. When unset, one is generated on first boot and kept in the data volume. Set it only if you run more than one replica |
 | `TRUST_PROXY` | No | Set to `1` only when a reverse proxy sits in front of the container and the port is unreachable any other way. Left unset, sign-in throttling can't be bypassed by faking `x-forwarded-for` |
@@ -142,13 +143,13 @@ Turn on OpenID Connect (OIDC) and your identity provider (Google Workspace, Okta
 
 - **Uploads carry a proven identity.** The CLI sign-in no longer asks for a name and email; the person signs in with the provider, and the upload is filed under the email the provider verified. Nobody can upload as somebody else.
 - **Each teammate sees their own metrics.** On `/login`, "Sign in with …" opens the dashboard on the person's own latest month. Other people's profiles and the team page are not found for them. Signing in does not add anyone to the team page; their first upload does.
-- **The manager is unchanged.** Whoever holds `DASHBOARD_KEY` still signs in with it and sees everyone.
+- **Managers can sign in with their own account.** List their emails in `OIDC_MANAGER_EMAILS` and, signed in with the provider, they see everyone, as the `DASHBOARD_KEY` holder does. The list is checked on every page load, so removing an email takes the team view away right away. `DASHBOARD_KEY` keeps working and stays optional: keep it for a dashboard without OIDC, or as a way in when the provider is down.
 - **`TEAM_TOKEN` becomes optional.** Set, the CLI asks for it and the provider sign-in, so only people you gave it to can upload, and only the manager can reveal it. Unset, the provider alone decides, and no page mentions a team token.
 
 To turn it on:
 
 1. Register a web application (a confidential client) with your provider. Its redirect URI is `PUBLIC_URL/api/oidc/callback`, for example `https://gnomon.example.com/api/oidc/callback`.
-2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS` and `PUBLIC_URL`, and optionally `OIDC_PROVIDER_NAME`.
+2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS` and `PUBLIC_URL`, and optionally `OIDC_PROVIDER_NAME` and `OIDC_MANAGER_EMAILS`.
 3. Restart the container.
 
 All five are needed. With only some of them set the container refuses to start and names the missing ones, rather than quietly falling back to the typed-email sign-in.
@@ -167,6 +168,7 @@ All five are needed. With only some of them set the container refuses to start a
    OIDC_CLIENT_SECRET=<the client secret>
    OIDC_ALLOWED_DOMAINS=example.com
    OIDC_PROVIDER_NAME=Google
+   OIDC_MANAGER_EMAILS=you@example.com
    PUBLIC_URL=https://gnomon.example.com
    ```
 

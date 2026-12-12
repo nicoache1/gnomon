@@ -1,7 +1,7 @@
 import { teamTokenConfigured } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
 import { publicOrigin } from "@/lib/public-origin";
-import { SESSION_COOKIE, verifyViewerSession } from "@/lib/session";
+import { SESSION_COOKIE, readSession } from "@/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -26,8 +26,9 @@ function fromThisSite(req: Request): boolean {
  * The empty board's "Reveal" button: hands the team token to whoever is signed
  * in to the pages, so they can paste it into the CLI sign-in or pass it to the
  * team. Fetched on click and never rendered into the page, so it stays out of
- * the HTML, page caches and screenshots. A page session proves the holder knows
- * DASHBOARD_KEY, not TEAM_TOKEN: revealing the upload secret to them is
+ * the HTML, page caches and screenshots. A manager session proves the holder
+ * knows DASHBOARD_KEY or signed in under an email in OIDC_MANAGER_EMAILS, not
+ * that they know TEAM_TOKEN: revealing the upload secret to them is
  * deliberate, since whoever reads the whole team also hands out the token.
  * Rotating DASHBOARD_KEY ends every session; rotating TEAM_TOKEN alone does
  * not, and the button then reveals the new token. Members signed in with OIDC
@@ -36,7 +37,7 @@ function fromThisSite(req: Request): boolean {
  * reveal.
  */
 export async function POST(req: Request): Promise<Response> {
-  if (!(await verifyViewerSession(sessionCookie(req)))) {
+  if ((await readSession(sessionCookie(req)))?.kind !== "manager") {
     return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   }
   if (!fromThisSite(req)) {

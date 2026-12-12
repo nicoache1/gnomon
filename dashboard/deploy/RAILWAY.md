@@ -35,7 +35,8 @@ In Railway, open **Templates → New Template** and add one service:
    | `LLM_API_KEY` | Optional. An Anthropic API key that turns on the AI coach. Leave it empty to run without the coach. |
 
    Leave the OIDC variables (`OIDC_ISSUER`, `OIDC_CLIENT_ID`,
-   `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS`, `PUBLIC_URL`) out of the
+   `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS`, `PUBLIC_URL`,
+   `OIDC_MANAGER_EMAILS`) out of the
    template. Each team registers its own client with its own provider, after
    the deploy has a domain to send people back to, and adds them to its
    service as described in

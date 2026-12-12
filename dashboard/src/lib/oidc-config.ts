@@ -25,6 +25,12 @@ export type OidcSettings = {
   callbackUrl: string;
   /** Completes "Sign in with …". */
   providerName: string;
+  /**
+   * Lowercased emails that see the whole team after signing in with the
+   * provider, as the DASHBOARD_KEY holder does. Optional; an entry that is not
+   * an email simply matches nobody.
+   */
+  managerEmails: string[];
 };
 
 export type OidcState =
@@ -59,6 +65,7 @@ function httpUrl(raw: string): URL | null {
   return url && (url.protocol === "https:" || url.protocol === "http:") ? url : null;
 }
 
+/** A comma-separated setting, trimmed and lowercased: domains, or whole emails. */
 export function parseDomains(raw: string): string[] {
   return raw.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
 }
@@ -95,6 +102,7 @@ export function oidcState(): OidcState {
       publicUrl: origin,
       callbackUrl: `${origin}${CALLBACK_PATH}`,
       providerName: env("OIDC_PROVIDER_NAME") || DEFAULT_PROVIDER_NAME,
+      managerEmails: parseDomains(env("OIDC_MANAGER_EMAILS")),
     },
   };
 }

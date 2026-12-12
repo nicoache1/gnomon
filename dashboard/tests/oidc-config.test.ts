@@ -9,7 +9,7 @@ const FULL = {
   PUBLIC_URL: "https://gnomon.example.com/",
 };
 
-const ALL = [...OIDC_REQUIRED, "OIDC_PROVIDER_NAME"];
+const ALL = [...OIDC_REQUIRED, "OIDC_PROVIDER_NAME", "OIDC_MANAGER_EMAILS"];
 
 describe("oidcState", () => {
   let saved: Record<string, string | undefined>;
@@ -46,6 +46,7 @@ describe("oidcState", () => {
       publicUrl: "https://gnomon.example.com",
       callbackUrl: "https://gnomon.example.com/api/oidc/callback",
       providerName: "your company account",
+      managerEmails: [],
     });
   });
 

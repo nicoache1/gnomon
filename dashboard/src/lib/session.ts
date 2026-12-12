@@ -90,12 +90,17 @@ async function verifyMemberSession(token: string): Promise<string | null> {
   }
 }
 
-/** Who a page session belongs to: the manager, a member, or nobody. */
+/**
+ * Who a page session belongs to: the manager, a member, or nobody. A member
+ * whose email is in OIDC_MANAGER_EMAILS is a manager, checked here on every
+ * request, so removing the email takes the team view away on the next load.
+ */
 export async function readSession(token: string | undefined): Promise<Session | null> {
   if (!token) return null;
   if (await verifyViewerSession(token)) return { kind: "manager" };
   const email = await verifyMemberSession(token);
-  return email ? { kind: "member", email } : null;
+  if (!email) return null;
+  return oidcSettings()?.managerEmails.includes(email) ? { kind: "manager" } : { kind: "member", email };
 }
 
 const LOCAL = "http://local.invalid";
