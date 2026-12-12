@@ -138,7 +138,7 @@ export default async function TeamDashboardPage({
           </Card>
         )}
 
-        <TierSplit counts={o.tierDistribution} uploaded={uploaded} />
+        <TierSplit counts={o.tierDistribution} uploaded={uploaded} monthLabel={monthLabel} />
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "var(--layout-section-gap)" }}>
           <Card as="section">

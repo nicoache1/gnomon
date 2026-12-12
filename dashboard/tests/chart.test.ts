@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnFocus } from "@/lib/chart";
+import { columnFocus, columnHeight } from "@/lib/chart";
 
 describe("columnFocus", () => {
   it("focuses the bar marked as emphasised", () => {
@@ -12,5 +12,24 @@ describe("columnFocus", () => {
 
   it("focuses nothing when every bar is explicitly not emphasised", () => {
     expect(columnFocus([{ emphasis: false }, { emphasis: false }])).toBe(-1);
+  });
+});
+
+describe("columnHeight", () => {
+  it("scales a value against the chart's top", () => {
+    expect(columnHeight(50, 100, 60)).toBe(30);
+  });
+
+  it("keeps a small positive value visible", () => {
+    expect(columnHeight(1, 100, 60)).toBe(6);
+  });
+
+  it("draws zero or no data as an empty slot, not a low score", () => {
+    expect(columnHeight(0, 100, 60)).toBe(0);
+    expect(columnHeight(-3, 100, 60)).toBe(0);
+  });
+
+  it("never grows past the chart when a value exceeds an explicit max", () => {
+    expect(columnHeight(140, 100, 60)).toBe(60);
   });
 });

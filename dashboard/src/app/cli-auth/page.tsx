@@ -15,7 +15,12 @@ export default async function CliAuthPage({
   const validCallback = isLoopbackRedirect(redirect_uri);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-paper-2 p-10">
+    // The sign-in card stays light in either theme, so pin the accent and focus
+    // ring to their light values; the dark theme's pink-200 fails on white.
+    <main
+      className="grid min-h-screen place-items-center bg-paper-2 p-10"
+      style={{ "--accent": "var(--pink-600)", "--accent-hover": "var(--pink-700)", "--focus-ring": "var(--pink-600)" } as React.CSSProperties}
+    >
       <div className="w-full max-w-[480px] rounded-[20px] bg-paper p-10">
         <div className="flex items-center gap-3">
           <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">

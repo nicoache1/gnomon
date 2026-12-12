@@ -1,4 +1,4 @@
-import { columnFocus } from "@/lib/chart";
+import { columnFocus, columnHeight } from "@/lib/chart";
 
 export type ColumnDatum = { label: string; value: number; emphasis?: boolean };
 
@@ -37,7 +37,7 @@ export function ColumnChart({
         <div key={d.label} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: "var(--space-3)" }}>
           <div
             style={{
-              height: Math.max(6, Math.round((Math.max(0, d.value) / top) * barArea)),
+              height: columnHeight(d.value, top, barArea),
               background: fill(i),
               borderRadius: "var(--radius-sm)",
             }}

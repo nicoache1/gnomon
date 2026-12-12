@@ -9,3 +9,13 @@ export function columnFocus(data: { emphasis?: boolean }[]): number {
   if (marked !== -1) return marked;
   return data.every((d) => d.emphasis === undefined) ? data.length - 1 : -1;
 }
+
+/**
+ * A column's height in px. Values are clamped to the chart's top so an explicit
+ * `max` never lets a bar overflow; any positive value stays at least 6px tall;
+ * zero (a month with no data) gets no bar at all, so it never reads as a low score.
+ */
+export function columnHeight(value: number, top: number, area: number): number {
+  if (value <= 0 || top <= 0) return 0;
+  return Math.max(6, Math.round((Math.min(value, top) / top) * area));
+}

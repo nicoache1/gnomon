@@ -22,9 +22,12 @@ export const TIER_COLOR: Record<string, string> = Object.fromEntries(LADDER.map(
 export function TierSplit({
   counts,
   uploaded,
+  monthLabel,
 }: {
   counts: { tier: string; count: number }[];
   uploaded: number;
+  /** The month on screen, e.g. "June 2026"; the counts belong to it, not to today. */
+  monthLabel: string;
 }) {
   const byTier = new Map(counts.map((c) => [c.tier, c.count]));
 
@@ -47,7 +50,7 @@ export function TierSplit({
           How the team breaks down
         </h2>
         <p style={{ margin: "var(--space-5) 0 0", fontSize: 17, lineHeight: 1.55, color: "var(--text-secondary)", textWrap: "pretty" }}>
-          {largestTierSentence(counts)} {uploaded} {uploaded === 1 ? "person" : "people"} uploaded this month.
+          {largestTierSentence(counts)} {uploaded} {uploaded === 1 ? "person" : "people"} uploaded for {monthLabel}.
         </p>
       </div>
 
