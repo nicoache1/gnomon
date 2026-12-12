@@ -15,14 +15,20 @@ fi
 data_dir="${DATA_DIR:-/data}"
 # A symlinked data directory counts where it points.
 resolved="$data_dir"
-if [ -e "$data_dir" ]; then resolved="$(readlink -f "$data_dir")"; fi
+if [ -e "$data_dir" ]; then resolved="$(readlink -f "$data_dir")" || resolved="$data_dir"; fi
 mountinfo="${GNOMON_MOUNTINFO:-/proc/self/mountinfo}"
 # Persisted when some mount other than / is the directory or one of its
-# parents. Field 5 is the mount point, with spaces escaped as \040.
+# parents. Field 5 is the mount point, with spaces, tabs, newlines and
+# backslashes escaped as octal. The path goes in through the environment
+# because awk -v would read its backslashes as escapes.
 on_a_mount() {
-  awk -v d="$resolved" '
-    BEGIN { sub(/\/+$/, "", d) }
-    { mp = $5; gsub(/\\040/, " ", mp); gsub(/\\011/, "\t", mp) }
+  GNOMON_DATA_PATH="$resolved" awk '
+    BEGIN { d = ENVIRON["GNOMON_DATA_PATH"]; sub(/\/+$/, "", d) }
+    {
+      mp = $5
+      gsub(/\\040/, " ", mp); gsub(/\\011/, "\t", mp); gsub(/\\012/, "\n", mp)
+      gsub(/\\134/, "\\", mp)
+    }
     mp != "/" && (d == mp || index(d, mp "/") == 1) { found = 1 }
     END { exit !found }
   ' "$mountinfo"
