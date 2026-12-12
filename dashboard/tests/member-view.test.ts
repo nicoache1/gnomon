@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDb, upsertPerson } from "@/lib/db";
 import { canSeeProfile, memberHome, resolveViewer, uploadSignIn } from "@/lib/viewer";
@@ -7,6 +7,9 @@ import { POST as teamToken } from "@/app/api/team-token/route";
 import LoginPage from "@/app/login/page";
 import { issueMemberSession, issueViewerSession, SESSION_COOKIE } from "@/lib/session";
 import { useTempDbEnv, putUpload, TEST_TEAM_TOKEN } from "./helpers/env";
+
+// The login page reads the request's host for the upload command.
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "gnomon.example.com" }) }));
 
 const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME"];
 
