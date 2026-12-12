@@ -80,8 +80,14 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 
 | Variable | Required | What it does |
 |----------|----------|--------------|
-| `TEAM_TOKEN` | Yes | Shared secret your team enters in the CLI to upload. It does not open the dashboard. The container won't start without it |
+| `TEAM_TOKEN` | Yes, unless OIDC is on | Shared secret your team enters in the CLI to upload. It does not open the dashboard. Without OIDC the container won't start without it; with OIDC it is optional, and when unset nobody is asked for it |
 | `DASHBOARD_KEY` | Yes, to read the dashboard | The only secret that opens the dashboard, which shows every person's metrics. Give it only to whoever should see the whole team. Unset, empty or equal to `TEAM_TOKEN`, the dashboard stays closed; uploads keep working |
+| `OIDC_ISSUER` | No, see [Signing in with your company account](#signing-in-with-your-company-account) | Your identity provider's issuer URL, e.g. `https://accounts.google.com` |
+| `OIDC_CLIENT_ID` | With OIDC | The client you registered with the provider |
+| `OIDC_CLIENT_SECRET` | With OIDC | That client's secret |
+| `OIDC_ALLOWED_DOMAINS` | With OIDC | Comma-separated email domains allowed to sign in, e.g. `example.com`. Matched exactly: subdomains are not included |
+| `PUBLIC_URL` | With OIDC | The dashboard's public address, e.g. `https://gnomon.example.com`. The provider sends people back to `PUBLIC_URL/api/oidc/callback` |
+| `OIDC_PROVIDER_NAME` | No | The button label: "Sign in with *Google*". Defaults to "your company account" |
 | `JWT_SECRET` | No | Signing secret for the short-lived upload tokens. When unset, one is generated on first boot and kept in the data volume. Set it only if you run more than one replica |
 | `TRUST_PROXY` | No | Set to `1` only when a reverse proxy sits in front of the container and the port is unreachable any other way. Left unset, sign-in throttling can't be bypassed by faking `x-forwarded-for` |
 | `LLM_API_KEY` | No | An Anthropic API key. Turns on the AI coach: short written suggestions on each profile and for the team. Without it the coach is hidden, and a coach failure never breaks a page |
@@ -124,11 +130,32 @@ Reading the dashboard needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TO
 
 Changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
 
-The dashboard stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Teammates cannot see their own profile on the dashboard yet; they read their results in the CLI.
+The key form stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Without OIDC, teammates cannot see their own profile on the dashboard; they read their results in the CLI.
 
 While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for `TEAM_TOKEN`, so whoever holds the dashboard key can paste it into the CLI sign-in or pass it to the team. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover `TEAM_TOKEN`: if a laptop with a session is lost, rotate `DASHBOARD_KEY`, which signs that browser out, and `TEAM_TOKEN`.
 
-`DASHBOARD_KEY` is still one shared secret, and an upload does not prove who sent it, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
+`DASHBOARD_KEY` is still one shared secret, and without OIDC an upload does not prove who sent it, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
+
+## Signing in with your company account
+
+Turn on OpenID Connect (OIDC) and your identity provider (Google Workspace, Okta, Keycloak, Auth0, Microsoft Entra and others) proves who everyone is:
+
+- **Uploads carry a proven identity.** The CLI sign-in no longer asks for a name and email; the person signs in with the provider, and the upload is filed under the email the provider verified. Nobody can upload as somebody else.
+- **Each teammate sees their own metrics.** On `/login`, "Sign in with …" opens the dashboard on the person's own latest month. Other people's profiles and the team page are not found for them. Signing in does not add anyone to the team page; their first upload does.
+- **The manager is unchanged.** Whoever holds `DASHBOARD_KEY` still signs in with it and sees everyone.
+- **`TEAM_TOKEN` becomes optional.** Set, the CLI asks for it and the provider sign-in, so only people you gave it to can upload, and only the manager can reveal it. Unset, the provider alone decides, and no page mentions a team token.
+
+To turn it on:
+
+1. Register a web application (a confidential client) with your provider. Its redirect URI is `PUBLIC_URL/api/oidc/callback`, for example `https://gnomon.example.com/api/oidc/callback`.
+2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS` and `PUBLIC_URL`, and optionally `OIDC_PROVIDER_NAME`.
+3. Restart the container.
+
+All five are needed. With only some of them set the container refuses to start and names the missing ones, rather than quietly falling back to the typed-email sign-in.
+
+`OIDC_ALLOWED_DOMAINS` is what keeps out personal accounts: someone who picks their own Gmail account by mistake is refused. The provider must also mark the email as verified. Google, Okta, Keycloak and Auth0 do; on Microsoft Entra, add the `email_verified` optional claim to the app registration, or every sign-in is refused.
+
+A teammate's session lasts 7 days. Removing a domain from `OIDC_ALLOWED_DOMAINS` signs its people out on their next page load, and changing the provider or client signs every teammate out. If the provider is down, its sign-in shows "provider unavailable"; the dashboard key, existing sessions and uploads in progress keep working.
 
 ## Deploying to a Linux VM
 
