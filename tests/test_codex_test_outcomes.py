@@ -181,6 +181,41 @@ class TestCodexTestOutcomes(unittest.TestCase):
         events, covered = self._run(_rollout(self.PYTEST, yielded) + [other])
         self.assertEqual((self._wrapper_results(events), covered), ([], 0))
 
+    def test_reused_process_id_belongs_to_the_wrapper_that_reported_it_last(self):
+        yielded = ('Script completed\nWall time 5.0 seconds\nOutput:\n'
+                   '{"session_id":777,"output":"RUN"}')
+        rows = _rollout(self.PYTEST, yielded)
+        rows += [{"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call", "name": "exec",
+                              "call_id": "exec-wrapper-2", "input": self.PYTEST}},
+                 {"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call_output", "call_id": "exec-wrapper-2",
+                              "output": [{"type": "input_text", "text": yielded}]}},
+                 _completion(["/bin/zsh", "-lc", "pytest"], 1, process_id=777)]
+        events, _ = self._run(rows)
+        self.assertEqual(self._wrapper_results(events), [])   # first wrapper: unresolved
+        second = [block.get("is_error") for ev in events if ev.get("type") == "user"
+                  for block in (ev.get("message") or {}).get("content") or []
+                  if isinstance(block, dict) and block.get("tool_use_id") == "exec-wrapper-2"]
+        self.assertEqual(second, [True])
+
+    def test_polling_wrapper_does_not_take_the_result_of_the_process_it_polls(self):
+        # A later wrapper that only polls the still-running process re-reports its
+        # session_id; the completion still belongs to the wrapper that ran pytest.
+        yielded = ('Script completed\nWall time 5.0 seconds\nOutput:\n'
+                   '{"chunk_id":"a1","session_id":555,"output":"RUN"}')
+        poll = "await tools.write_stdin({session_id: 555, chars: ''});"
+        rows = _rollout(self.PYTEST, yielded)
+        rows += [{"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call", "name": "exec",
+                              "call_id": "exec-poll", "input": poll}},
+                 {"type": "response_item", "timestamp": TS,
+                  "payload": {"type": "custom_tool_call_output", "call_id": "exec-poll",
+                              "output": [{"type": "input_text", "text": yielded}]}},
+                 _completion(["/bin/zsh", "-lc", "pytest"], 0, process_id=555)]
+        events, covered = self._run(rows)
+        self.assertEqual((self._wrapper_results(events), covered), ([False], 1))
+
     def test_boolean_exit_code_never_pairs(self):
         events, covered = self._run(_rollout(self.PYTEST, "Script completed\nWall time 1.0 seconds",
                                              [_completion(["/bin/zsh", "-lc", "pytest"], False)]))
