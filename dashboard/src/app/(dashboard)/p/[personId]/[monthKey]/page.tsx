@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { requireViewer } from "@/lib/viewer";
 import { buildPersonProfile, type PersonProfile } from "@/lib/metrics";
 import { coachEnabled } from "@/lib/coach";
 import { fmtMonthLabel, fmtMonthShort } from "@/lib/format";
@@ -46,6 +47,7 @@ export default async function PersonProfilePage({
 }: {
   params: Promise<{ personId: string; monthKey: string }>;
 }) {
+  await requireViewer();
   const { personId, monthKey } = await params;
   const id = Number(personId);
   const db = getDb();

@@ -17,10 +17,12 @@ export function checkTeamToken(input: string): boolean {
 }
 
 let _key: crypto.KeyObject | null = null;
+let _persisted: string | null = null;
 
-/** Test-only: drop the memoized key after mutating JWT_SECRET or DATA_DIR. */
+/** Test-only: drop the memoized key and secret after mutating JWT_SECRET or DATA_DIR. */
 export function _resetSecretForTests(): void {
   _key = null;
+  _persisted = null;
 }
 
 // Generated once and kept on the data volume, so tokens issued before a restart
@@ -38,14 +40,19 @@ function persistedSecret(): string {
   return fs.readFileSync(file, "utf-8").trim();
 }
 
+/** The server's signing secret: JWT_SECRET when set, else the persisted one. */
+export function signingSecret(): string {
+  // `||`, not `??`: an empty JWT_SECRET is an unset one. Treating "" as an
+  // explicit secret makes jose refuse to sign with a zero-length HS256 key.
+  // The persisted one is read once: page sessions verify on every request, and
+  // the file never changes while the process runs.
+  return process.env.JWT_SECRET || (_persisted ??= persistedSecret());
+}
+
 // Imported once as a KeyObject: passing raw bytes makes jose re-run
 // crypto.subtle.importKey on every sign and verify.
 function jwtKey(): crypto.KeyObject {
-  if (!_key) {
-    // `||`, not `??`: an empty JWT_SECRET is an unset one. Treating "" as an
-    // explicit secret makes jose refuse to sign with a zero-length HS256 key.
-    _key = crypto.createSecretKey(Buffer.from(process.env.JWT_SECRET || persistedSecret(), "utf8"));
-  }
+  if (!_key) _key = crypto.createSecretKey(Buffer.from(signingSecret(), "utf8"));
   return _key;
 }
 
