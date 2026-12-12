@@ -5,14 +5,12 @@ import { MonthSelect } from "@/components/MonthSelect";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Container } from "@/components/ds/Container";
 import type { UploadSignIn } from "@/lib/viewer";
+import { Mark } from "@/components/ds/Mark";
 
 function Wordmark() {
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-5)" }}>
-      <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
-        <path d="M32 8 L32 52 L8 52 Z" fill="var(--mark-light)" />
-        <path d="M32 8 L44 52 L32 52 Z" fill="var(--mark-dark)" />
-      </svg>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-5)", color: "var(--text-primary)" }}>
+      <Mark size={36} />
       <span
         style={{
           fontFamily: "var(--font-display-gn)",

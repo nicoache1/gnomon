@@ -207,8 +207,8 @@ class DocsMetricsSyncTest(unittest.TestCase):
         self.assertNotIn("landing.js", html)
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.js").exists())
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.css").exists())
-        # Only the old landing used the dark mark; the favicon and the redirect use the light one.
-        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "gnomon-mark-dark.svg").exists())
+        # The old landing's assets are gone; the favicon lives at docs/assets/gnomon-mark.svg.
+        self.assertFalse((ROOT / "docs" / "assets" / "landing").exists())
         for href in set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html)):
             with self.subTest(href=href):
                 target = ROOT / "docs" / href.rstrip("/")

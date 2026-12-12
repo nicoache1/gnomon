@@ -3,6 +3,7 @@ import json
 import os
 import re
 
+from gnomon.sources._compressed import open_text
 from gnomon.sources._util import _texts
 from gnomon.config import parse_ts
 from gnomon.taxonomy import WRITE_TOOLS, _canon_tool, _canon_input, is_substantive_tool
@@ -468,7 +469,7 @@ def _codex_is_injected(text):
 def _codex_events(fp, codex_exec_links=None):
     rows = []
     try:
-        with open(fp, "r", errors="replace") as handle:
+        with open_text(fp) as handle:
             for line in handle:
                 line = line.strip()
                 if line:
