@@ -120,7 +120,7 @@ function Field({
         // Filled, rounded input whose border turns pink on focus — the
         // landing's control shape.
         className={`w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base
-          text-ink outline-none focus:border-accent placeholder:text-ink-30 ${inputClassName}`}
+          text-ink outline-none focus:border-accent placeholder:text-[var(--slate-500)] ${inputClassName}`}
       />
     </div>
   );

@@ -6,7 +6,7 @@ export type ColumnDatum = { label: string; value: number; emphasis?: boolean };
  * The landing's month blocks: wide rounded bars, the emphasised month in full
  * pink, the one before it a step lighter, older ones pale. The caption under
  * each bar reads "Jun · 74" — the value sits in its own span so it can be
- * found on its own.
+ * found on its own. A value of 0 means no data: no bar, and "—" as the value.
  */
 export function ColumnChart({
   data,
@@ -30,7 +30,7 @@ export function ColumnChart({
   return (
     <div
       role="img"
-      aria-label={ariaLabel ?? data.map((d) => `${d.label} ${d.value}`).join(", ")}
+      aria-label={ariaLabel ?? data.map((d) => `${d.label} ${d.value > 0 ? d.value : "no data"}`).join(", ")}
       style={{ display: "flex", alignItems: "flex-end", gap: gap ?? "var(--space-5)", height }}
     >
       {data.map((d, i) => (
@@ -50,7 +50,7 @@ export function ColumnChart({
               whiteSpace: "nowrap",
             }}
           >
-            {d.label} · <span style={{ fontVariantNumeric: "tabular-nums" }}>{d.value}</span>
+            {d.label} · <span style={{ fontVariantNumeric: "tabular-nums" }}>{d.value > 0 ? d.value : "—"}</span>
           </span>
         </div>
       ))}
