@@ -18,6 +18,7 @@ import { Tooltip } from "@/components/ds/Tooltip";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { publicOrigin, uploadCommand } from "@/lib/public-origin";
+import { CopyCommand } from "@/components/CopyCommand";
 import { PeopleTable } from "@/components/PeopleTable";
 import { TierSplit } from "@/components/TierSplit";
 import { TeamCoaching } from "@/components/TeamCoaching";
@@ -54,21 +55,7 @@ export default async function TeamDashboardPage({
               body={
                 <span style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
                   <span>Each teammate runs this once, then signs in with the team token:</span>
-                  <code
-                    style={{
-                      display: "block",
-                      fontFamily: "var(--font-figure)",
-                      fontSize: "var(--size-body)",
-                      padding: "var(--space-3) var(--space-4)",
-                      borderRadius: "var(--radius-md)",
-                      background: "var(--surface-sunken)",
-                      color: "var(--text-primary)",
-                      whiteSpace: "pre",
-                      overflowX: "auto",
-                    }}
-                  >
-                    {uploadCommand(publicOrigin(await headers()))}
-                  </code>
+                  <CopyCommand command={uploadCommand(publicOrigin(await headers()))} />
                 </span>
               }
             />
@@ -90,10 +77,9 @@ export default async function TeamDashboardPage({
               label={monthLabel}
               title={`Nobody uploaded sessions in ${monthLabel}.`}
               body={
-                <span>
-                  Data shows up once someone runs{" "}
-                  <code style={{ fontFamily: "var(--font-figure)", fontSize: 14 }}>gnomon push</code> pointed at this
-                  server.
+                <span style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                  <span>Data for the month shows up once a teammate runs:</span>
+                  <CopyCommand command={uploadCommand(publicOrigin(await headers()))} />
                 </span>
               }
               action={

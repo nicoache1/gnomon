@@ -23,6 +23,18 @@ test.describe("Flow 1 · a fresh deployment", () => {
     await page.screenshot(shot("01-empty-state"));
   });
 
+  test("the command copies with one click", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: EMPTY });
+    await page.goto(EMPTY);
+
+    const copy = page.getByRole("button", { name: "Copy command" });
+    await copy.click();
+    await expect(copy).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `uvx gnomon-cli --dashboard-url=${EMPTY}`
+    );
+  });
+
   test("a seeded dashboard shows the team instead", async ({ page }) => {
     await page.goto(SEEDED);
     await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
