@@ -28,7 +28,11 @@ fi
 trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
 if [ -n "$oidc_set" ]; then
   oidc_invalid=""
-  case "$(trim "$OIDC_ISSUER")" in
+  # In these globs `?` is "one more character": something after the scheme.
+  # No whitespace inside either URL, as the deploy workflow's regexes require.
+  issuer="$(trim "$OIDC_ISSUER")"
+  case "$issuer" in
+    *[[:space:]]*) oidc_invalid="$oidc_invalid OIDC_ISSUER" ;;
     http://?*|https://?*) ;;
     *) oidc_invalid="$oidc_invalid OIDC_ISSUER" ;;
   esac
@@ -39,7 +43,7 @@ if [ -n "$oidc_set" ]; then
   case "$origin_url" in
     http://?*|https://?*)
       case "${host%/}" in
-        ""|*/*|*\?*|*#*) oidc_invalid="$oidc_invalid PUBLIC_URL" ;;
+        ""|*/*|*\?*|*#*|*[[:space:]]*) oidc_invalid="$oidc_invalid PUBLIC_URL" ;;
       esac ;;
     *) oidc_invalid="$oidc_invalid PUBLIC_URL" ;;
   esac

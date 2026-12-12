@@ -39,12 +39,6 @@ check  "app.env carries DASHBOARD_KEY"           'for key in .*DASHBOARD_KEY'
 for key in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ALLOWED_DOMAINS PUBLIC_URL OIDC_PROVIDER_NAME; do
   check "$key reaches app.env"                   "$key: \\\$\\{\\{ secrets\\.$key \\}\\}"
 done
-# The entrypoint's rule, checked before shipping: TEAM_TOKEN is optional only
-# with OIDC fully set, and a partial OIDC never reaches the box.
-check  "a partial OIDC config stops the deploy"  'OIDC is partially configured'
-check  "a blank OIDC secret counts as unset"     '\[\[ "\$\{!key\}" =~ \[\^\[:space:\]\] \]\]'
-check  "the deploy applies the entrypoint's shape rules" 'OIDC is misconfigured'
-check  "TEAM_TOKEN is required only without OIDC" 'if \[ -z "\$oidc_set" \] && \[ -z "\$TEAM_TOKEN" \]'
 # Secrets reach the box as a copied file. On an ssh command line they would be
 # visible in `ps` to every other user on the VM and land in shell history.
 # ssh/scp invocations wrap across backslash continuations, so a line-based
@@ -60,5 +54,39 @@ check_joined() { if grep -Eq "$2" <<<"$joined"; then echo "ok   - $1"; else echo
 for key in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ALLOWED_DOMAINS PUBLIC_URL OIDC_PROVIDER_NAME; do
   check_joined "app.env carries $key" "for key in TEAM_TOKEN [A-Z_ ]*$key"
 done
+
+# Behaviour, not text: run the "Render app.env" step's script as the runner
+# would, with only the given secrets set, and look at what it decides.
+render="$(awk '
+  /- name: Render app.env/ { in_step = 1; next }
+  in_step && /^ *run: \|/ { in_run = 1; match($0, /^ */); indent = RLENGTH + 2; next }
+  in_run && /^ *- name:/ { exit }
+  in_run { print substr($0, indent + 1) }
+' "$wf")"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+printf '%s\n' "$render" > "$scratch/render.sh"
+render_run() { # <env assignments...> -> "rc=<n> <error> | <app.env keys>"
+  rm -f "$scratch/app.env"
+  out="$(cd "$scratch" && env -i PATH="$PATH" "$@" bash -e render.sh 2>&1)"
+  rc=$?
+  keys="$( [ -f "$scratch/app.env" ] && cut -d= -f1 "$scratch/app.env" | tr '\n' ' ')"
+  printf 'rc=%s %s | %s' "$rc" "$(grep -o '::error::[^.]*' <<<"$out" | head -1)" "$keys"
+}
+expect() { # <description> <output> <extended-regex>
+  if grep -Eq "$3" <<<"$2"; then echo "ok   - $1"; else echo "FAIL - $1"; echo "       $2"; fail=1; fi
+}
+good=(OIDC_ISSUER=https://idp.example.com OIDC_CLIENT_ID=c OIDC_CLIENT_SECRET=s
+  OIDC_ALLOWED_DOMAINS=example.com PUBLIC_URL=https://gnomon.example.com)
+expect "renders a full OIDC set without TEAM_TOKEN" "$(render_run "${good[@]}")" '^rc=0 .*PUBLIC_URL'
+expect "renders TEAM_TOKEN alone, as before OIDC"  "$(render_run TEAM_TOKEN=t)" '^rc=0  \| TEAM_TOKEN $'
+expect "stops without TEAM_TOKEN or OIDC"          "$(render_run)" '^rc=1 ::error::TEAM_TOKEN'
+expect "stops on a partial OIDC set"               "$(render_run OIDC_CLIENT_ID=c)" '^rc=1 ::error::OIDC is partially configured'
+expect "a blank OIDC secret counts as unset"       "$(render_run "${good[@]}" "PUBLIC_URL=  ")" 'partially configured .*\| $'
+for bad in "OIDC_ISSUER=idp.example.com" "PUBLIC_URL=https://gnomon.example.com/base" \
+  "PUBLIC_URL=https://gnomon.example.com/?x=1" "PUBLIC_URL=https://gnomon example.com" "OIDC_ALLOWED_DOMAINS= , "; do
+  expect "stops on $bad" "$(render_run "${good[@]}" "$bad")" "^rc=1 ::error::OIDC is misconfigured.*${bad%%=*}"
+done
+expect "accepts PUBLIC_URL with a trailing slash"  "$(render_run "${good[@]}" PUBLIC_URL=https://gnomon.example.com/)" '^rc=0'
 
 exit "$fail"
