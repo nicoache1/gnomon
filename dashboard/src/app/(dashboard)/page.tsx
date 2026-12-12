@@ -13,12 +13,11 @@ import { Hero, HeroLead, HeroTitle } from "@/components/ds/Hero";
 import { SectionLabel } from "@/components/ds/SectionLabel";
 import { PillarBar } from "@/components/ds/PillarBar";
 import { DonutChart } from "@/components/ds/DonutChart";
-import { EmptyState } from "@/components/ds/EmptyState";
 import { Tooltip } from "@/components/ds/Tooltip";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { publicOrigin, uploadCommand } from "@/lib/public-origin";
-import { CopyCommand } from "@/components/CopyCommand";
+import { UploadSteps } from "@/components/UploadSteps";
 import { PeopleTable } from "@/components/PeopleTable";
 import { TierSplit } from "@/components/TierSplit";
 import { TeamCoaching } from "@/components/TeamCoaching";
@@ -45,23 +44,19 @@ export default async function TeamDashboardPage({
   // the h1 — replace the whole content region, and always offer a way out.
   if (o.people.length === 0) {
     return (
-      <>
-        <Hero copy={title} />
-        <Body>
-          <Card padding={11}>
-            <EmptyState
-              title="Nobody has uploaded sessions yet."
-              width={720}
-              body={
-                <span style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-                  <span>Each teammate runs this once, then signs in with the team token:</span>
-                  <CopyCommand command={uploadCommand(publicOrigin(await headers()))} />
-                </span>
-              }
-            />
-          </Card>
-        </Body>
-      </>
+      <Hero
+        fill
+        copy={
+          <>
+            <HeroTitle>Team</HeroTitle>
+            <HeroLead>
+              Nobody has uploaded sessions yet. Each teammate uploads their own month from the command line, and this
+              page fills in as they do.
+            </HeroLead>
+          </>
+        }
+        aside={<FirstUploadCard title="Upload the first month" command={uploadCommand(publicOrigin(await headers()))} />}
+      />
     );
   }
 
@@ -69,33 +64,26 @@ export default async function TeamDashboardPage({
   if (o.currentMonth !== null && o.coverage.withCurrentMonth === 0) {
     const backTo = o.availableMonths.find((m) => m !== o.currentMonth) ?? null;
     return (
-      <>
-        <Hero copy={title} />
-        <Body>
-          <Card padding={11}>
-            <EmptyState
-              label={monthLabel}
-              title={`Nobody uploaded sessions in ${monthLabel}.`}
-              body={
-                <span style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
-                  <span>Data for the month shows up once a teammate runs:</span>
-                  <CopyCommand command={uploadCommand(publicOrigin(await headers()))} />
-                </span>
-              }
-              action={
-                backTo && (
-                  <Link
-                    href={`/?month=${backTo}`}
-                    style={{ font: "var(--type-body)", color: "var(--accent)", borderBottom: "var(--rule-width) solid currentColor" }}
-                  >
-                    ← Back to {fmtMonthLabel(backTo)}
-                  </Link>
-                )
-              }
-            />
-          </Card>
-        </Body>
-      </>
+      <Hero
+        fill
+        copy={
+          <>
+            {title}
+            <HeroLead>Nobody uploaded sessions in {monthLabel}. The month fills in once a teammate uploads it.</HeroLead>
+            {backTo && (
+              <p style={{ margin: "var(--space-8) 0 0" }}>
+                <Link
+                  href={`/?month=${backTo}`}
+                  style={{ font: "var(--type-body)", color: "var(--accent)", borderBottom: "var(--rule-width) solid currentColor" }}
+                >
+                  ← Back to {fmtMonthLabel(backTo)}
+                </Link>
+              </p>
+            )}
+          </>
+        }
+        aside={<FirstUploadCard title={`Upload ${monthLabel}`} command={uploadCommand(publicOrigin(await headers()))} />}
+      />
     );
   }
 
@@ -191,6 +179,16 @@ function Body({ children }: { children: React.ReactNode }) {
     <Container style={{ display: "flex", flexDirection: "column", gap: "var(--layout-section-gap)", paddingTop: "var(--space-11)" }}>
       {children}
     </Container>
+  );
+}
+
+/** The hero's lifted card on an empty board: the steps that fill it. */
+function FirstUploadCard({ title, command }: { title: string; command: string }) {
+  return (
+    <Card padding={9} style={{ borderRadius: "var(--radius-xl)", boxShadow: "var(--shadow-hero)" }}>
+      <h2 style={{ margin: "0 0 var(--space-8)", font: "var(--type-title-md)", letterSpacing: "var(--tracking-title)" }}>{title}</h2>
+      <UploadSteps command={command} />
+    </Card>
   );
 }
 
