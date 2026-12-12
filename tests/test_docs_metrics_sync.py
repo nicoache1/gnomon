@@ -207,6 +207,8 @@ class DocsMetricsSyncTest(unittest.TestCase):
         self.assertNotIn("landing.js", html)
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.js").exists())
         self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.css").exists())
+        # Only the old landing used the dark mark; the favicon and the redirect use the light one.
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "gnomon-mark-dark.svg").exists())
         for href in set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html)):
             with self.subTest(href=href):
                 target = ROOT / "docs" / href.rstrip("/")
@@ -215,6 +217,14 @@ class DocsMetricsSyncTest(unittest.TestCase):
                 else:
                     self.assertTrue(target.with_suffix(".md").is_file() or (target / "index.md").is_file(),
                                     f"no page for {href}")
+
+    def test_header_logo_stays_in_the_docs(self):
+        # Material links the logo to index.md, which now forwards to the landing; point it at a docs page.
+        config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        match = re.search(r"^extra:\n(?:  .*\n)*?  homepage: (\S+)$", config, re.MULTILINE)
+        self.assertIsNotNone(match, "mkdocs.yml sets no extra.homepage")
+        self.assertTrue((ROOT / "docs" / (match.group(1).rstrip("/") + ".md")).is_file(),
+                        f"no page for {match.group(1)}")
 
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()

@@ -47,6 +47,10 @@ theme:
 extra_css:
   - assets/stylesheets/gnomon.css
 
+# index.md forwards to the landing, so the header logo opens the docs' first page instead.
+extra:
+  homepage: get-started/why-gnomon/
+
 plugins:
   - search
   - macros:
