@@ -1,6 +1,8 @@
 """Standalone CLI entry point for the generic Gnomon client."""
 
 import sys
+import urllib.parse
+from importlib import metadata as importlib_metadata
 
 from gnomon.cli import local
 from gnomon.cli.period import resolve_period
@@ -114,6 +116,19 @@ def _pipeline_argv(argv):
     return _absolutize_dir_flags(forwarded)
 
 
+def _cli_version():
+    try:
+        return importlib_metadata.version("gnomon-cli")
+    except importlib_metadata.PackageNotFoundError:
+        return "dev"
+
+
+def _announce_start(quiet, action):
+    """Print one line before any slow work, so a long start never looks frozen."""
+    if not quiet:
+        print(f"  gnomon {_cli_version()} -- {action}", flush=True)
+
+
 def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -136,6 +151,7 @@ def main(argv=None):
     if "--local" in argv:
         local_argv = _local_argv(argv)
         period = resolve_period(local_argv)
+        _announce_start(quiet, "analyzing your AI sessions locally")
         _maybe_offer_retention(dry_run, quiet, local_argv,
                                default_window=(period.since, period.until))
         local.main(argv=local_argv, output_dir=output_dir)
@@ -153,6 +169,7 @@ def main(argv=None):
         # Without a URL a normal run still produces the local report; --dry-run
         # promises no side effects, so it only reports the missing URL.
         if not dry_run:
+            _announce_start(quiet, "analyzing your AI sessions locally")
             local.main(argv=_local_argv(argv), output_dir=output_dir)
         print(
             "dashboard URL required to upload; use --local or --dashboard-url=URL",
@@ -160,6 +177,8 @@ def main(argv=None):
         )
         raise SystemExit(1)
 
+    _announce_start(quiet, "uploading to "
+                    + (urllib.parse.urlparse(dashboard_url).netloc or dashboard_url))
     no_open = "--no-open" in argv
     verbose = "--verbose" in argv
     console = "--console" in argv
