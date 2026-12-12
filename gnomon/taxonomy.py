@@ -518,7 +518,11 @@ _SHELL_TEST_RE = re.compile(
     r'|jest|vitest|mocha|jasmine|ava|cypress|playwright\s+test|wtr|web-test-runner|karma'
     r'|(?:node|tsx)\s+(?:[^\s;&|)]+\s+)*?--test'                     # node/tsx built-in runner
     # Go / Rust
-    r'|go\s+test|gotestsum|cargo\s+test|cargo\s+nextest'
+    # cargo: a toolchain (+nightly) or flags may come first; nextest, insta, llvm-cov and
+    # hack run the test suite too. check/clippy/build are not test runs.
+    r'|go\s+test|gotestsum'
+    r'|cargo(?:\s+(?:\+[^\s;&|)]+|-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?))*?'
+    r'\s+(?:test|t|nextest|insta\s+test|llvm-cov|hack\s+test)'
     # Ruby
     r'|rspec|minitest|rails\s+test|rake\s+(?:test|spec)'
     # PHP
@@ -536,8 +540,11 @@ _SHELL_TEST_RE = re.compile(
     r'|lein\s+(?:[^\s;&|)]+\s+)*?test|scala-cli\s+test'
     # .NET
     r'|dotnet\s+test|xunit|nunit'
-    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand)
-    r'|(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|t)'
+    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand), also after a
+    # monorepo filter or flag: pnpm --filter web test, npm --prefix web test, yarn workspace
+    r'|(?:npm|yarn|pnpm|bun)(?:\s+(?:-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?'
+    r'|workspace\s+[^\s;&|)]+))*?\s+(?:run\s+)?(?:test|t)'
+    r'|just\s+test'
     # misc
     r'|bazel\s+test|elixir\s+test|mix\s+test|swift\s+test|flutter\s+test|deno\s+test|dart\s+test'
     r')(?=$|[\s;&|):])', re.I)   # trailing guard kills ava.json / nox/ / tox.ini / *cache; ':' keeps npm test:unit

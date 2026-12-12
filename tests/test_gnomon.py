@@ -1931,6 +1931,28 @@ class TestDetektVariantTasks(unittest.TestCase):
             self.assertFalse(bash_runs_tests(cmd), cmd)
 
 
+class TestTestRunnersWithFlags(unittest.TestCase):
+    """A package manager or cargo flag before the test command (a monorepo filter, a
+    toolchain, a cargo subcommand that runs the tests) is still a test run."""
+
+    def test_monorepo_and_cargo_forms_are_test_runs(self):
+        from gnomon.taxonomy import bash_runs_tests
+        for cmd in ("pnpm --filter web test", "pnpm --filter=web test", "pnpm -C apps/web test",
+                    "pnpm -r test", "pnpm --filter web run test", "npm --prefix web test",
+                    "npm -w web test", "yarn workspace web test", "bun --cwd web test",
+                    "cargo t", "cargo +nightly test", "cargo --locked test -p core",
+                    "cargo insta test", "cargo llvm-cov", "cargo llvm-cov nextest",
+                    "cargo hack test", "just test"):
+            self.assertTrue(bash_runs_tests(cmd), cmd)
+
+    def test_other_commands_stay_out(self):
+        from gnomon.taxonomy import bash_runs_tests
+        for cmd in ("pnpm --filter web build", "pnpm install", "npm --prefix web run lint",
+                    "yarn workspace web add left-pad", "cargo check", "cargo clippy",
+                    "cargo build --tests", "cargo +nightly fmt", "just build"):
+            self.assertFalse(bash_runs_tests(cmd), cmd)
+
+
 class TestConfigurablePlanNeedles(unittest.TestCase):
     """GNOMON_PLAN_SKILL_NEEDLES extends (never replaces) the built-in plan-skill needles."""
 
