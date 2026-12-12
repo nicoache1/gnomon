@@ -19,8 +19,8 @@ const ok = {
 const post = (fields: Record<string, string>) =>
   POST(postForm("http://test/api/cli-auth", fields));
 
-/** The callback URL the CLI's loopback server would receive. */
-const callbackOf = (res: Response) => new URL(res.headers.get("location")!);
+/** The URL a response redirects to; a relative Location resolves against the request's host. */
+const callbackOf = (res: Response) => new URL(res.headers.get("location")!, "http://test");
 
 describe("POST /api/cli-auth", () => {
   beforeEach(() => {
@@ -77,6 +77,15 @@ describe("POST /api/cli-auth", () => {
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toContain("/cli-auth?");
     expect(res.headers.get("location")).toContain("error=");
+  });
+
+  it("bounces back to the form on the public host, not the container's bind address", async () => {
+    // The standalone server binds 0.0.0.0, and req.url carries that address
+    // behind a platform proxy; a Location built from it sends the browser
+    // nowhere. Relative keeps the browser on whatever host it used.
+    const res = await POST(postForm("http://0.0.0.0:3000/api/cli-auth", { ...ok, team_token: "wrong" }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toMatch(/^\/cli-auth\?/);
   });
 
   it("rejects non-loopback redirect_uri with 400", async () => {
