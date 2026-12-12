@@ -31,6 +31,13 @@ describe("columnHeight", () => {
 
   it("draws no bar for a month with no data", () => {
     expect(columnHeight(null, 100, 60)).toBe(0);
+    expect(columnHeight(Number.NaN, 100, 60)).toBe(0);
+    expect(columnValueText(Number.NaN)).toBe("—");
+  });
+
+  it("keeps a negative value on the baseline with its number", () => {
+    expect(columnHeight(-3, 100, 60)).toBe(2);
+    expect(columnValueText(-3)).toBe("-3");
   });
 
   it("draws nothing when the chart has no top to scale against", () => {

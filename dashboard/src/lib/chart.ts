@@ -10,7 +10,7 @@ export function columnFocus(data: { emphasis?: boolean }[]): number {
   return data.every((d) => d.emphasis === undefined) ? data.length - 1 : -1;
 }
 
-/** A column has data unless its value is null; 0 is a real score. */
+/** A column has data unless its value is null (or not a finite number); 0 is a real score. */
 export function hasColumnData(value: number | null): value is number {
   return value !== null && Number.isFinite(value);
 }
@@ -18,7 +18,8 @@ export function hasColumnData(value: number | null): value is number {
 /**
  * A column's height in px. Values are clamped to the chart's top so an explicit
  * `max` never lets a bar overflow; any positive value stays at least 6px tall; a
- * real 0 is a 2px baseline; a month with no data (null) gets no bar at all.
+ * real 0 (or a negative, which AQ never is) is a 2px baseline; a month with no
+ * data (null) gets no bar at all.
  */
 export function columnHeight(value: number | null, top: number, area: number): number {
   if (!hasColumnData(value) || top <= 0) return 0;
