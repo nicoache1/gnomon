@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from types import MappingProxyType
 
+from gnomon.sources._compressed import open_text
 from gnomon.sources.codex import _SHELL_NAMES, _codex_is_injected, _shell_name
 
 
@@ -29,7 +30,7 @@ def _timestamp(value):
 
 def _rows(fp):
     try:
-        with open(fp, encoding="utf-8", errors="replace") as handle:
+        with open_text(fp, encoding="utf-8") as handle:
             for line in handle:
                 try:
                     row = json.loads(line)
