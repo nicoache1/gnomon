@@ -218,9 +218,10 @@ class TestGoldenHtmlOutput(unittest.TestCase):
 
     def test_growth_edges_full_equality(self):
         """Full tuple equality guard — pins every character of each HTML string."""
+        # S9: Grounding is descriptive, not a graded Craft axis, so the third edge moves to
+        # the next thinnest scored signal (Breadth · Orchestration).
         edges = paxel.growth_edges(self.stats, self.scores)
-        # Craft has no knowledge-tool axis, so no knowledge-tool growth edge fires;
-        # Grounding is the thinnest graded Craft axis.
+        # Craft has no knowledge-tool axis, so no knowledge-tool growth edge fires.
         expected = [
             (
                 "Stop the grind",
@@ -239,11 +240,12 @@ class TestGoldenHtmlOutput(unittest.TestCase):
                 " for design and review.",
             ),
             (
-                "Read before you write",
-                "Make the agent explore before it edits",
-                "<b>Craft · Grounding</b> is your thinnest AQ signal. Your explore-to-doing"
-                " ratio is <b>0.2</b> — edits outpace reading. Ask for a read-the-code pass"
-                " before changes; grounded edits fail less.",
+                "Multiply yourself",
+                "Run agents in parallel, not in series",
+                "<b>Breadth · Orchestration</b> is your thinnest AQ signal. <b>3</b> distinct"
+                " subagent types with a median fan-out of <b>1</b>. When a task splits into"
+                " independent pieces, hand them to parallel subagents in one orchestrating"
+                " session instead of grinding through them serially.",
             ),
         ]
         self.assertEqual(edges, expected)

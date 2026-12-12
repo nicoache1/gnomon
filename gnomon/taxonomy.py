@@ -53,7 +53,10 @@ PLAN_SKILL_NEEDLES = ("brainstorm", "writing-plan", "plan", "spec", "office-hour
                       "autoplan", "grill", "ceo-review", "eng-review", "design-review",
                       # SDD planning phases run as Agent subagent_types (sdd-spec already
                       # matches "spec"); explore is grounding, not planning, so it's excluded.
-                      "sdd-propose", "sdd-design", "sdd-tasks")
+                      "sdd-propose", "sdd-design", "sdd-tasks",
+                      # Grooming an epic or a ticket into scoped work (epic-groom,
+                      # ticket-groom). Not a bare "sdd": sdd-apply/verify/archive build.
+                      "groom")
 # Extend (never replace) the built-in needles from the environment, so custom planning-skill
 # names are detectable without a code change. Comma-separated, e.g.
 # GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner". Mirrors config.py's env-var convention.
@@ -454,16 +457,18 @@ def classify_bash_tool(name: str, command: str) -> str:
     segments = list(_commands(_NEUTRAL_REDIRECT_RX.sub(" ", command)))
     if not segments:
         return "execute"
+    saw_read = False
     for segment in segments:
         if not segment:
             continue
         directory, _, head = segment[0].rpartition("/")
         if directory and directory not in _SYSTEM_BIN_DIRS:
             return "execute"
-        if head == "cd":
+        if head in {"cd", "echo", "printf", "pwd"}:
             continue
         if head not in _READ_ONLY_SHELL_HEADS:
             return "execute"
+        saw_read = True
         if head == "git":
             args = segment[1:]
             if any(re.match(r"^(?:-c(?:$|.)|--config-env(?:=|$)|--exec-path(?:=|$))", arg)
@@ -484,7 +489,7 @@ def classify_bash_tool(name: str, command: str) -> str:
             options = [token for token in segment[1:] if token.startswith("-")]
             scripts = [token for token in segment[1:] if not token.startswith("-")]
             if (not options or any(option not in _SED_PRINT_ONLY_OPTIONS for option in options)
-                    or not any(option in {"--quiet", "--silent"} or "n" in option
+                    or not any(option in {"--quiet", "--silent"} or (not option.startswith("--") and "n" in option)
                                for option in options)
                     or not scripts or not _SED_PRINT_ONLY_SCRIPT_RX.match(scripts[0])):
                 return "execute"
@@ -501,7 +506,7 @@ def classify_bash_tool(name: str, command: str) -> str:
                 args = args[1:]
             if not args or classify_bash_tool("Bash", " ".join(args)) != "explore":
                 return "execute"
-    return "explore"
+    return "explore" if saw_read else "execute"
 
 
 _SHELL_TEST_RE = re.compile(
@@ -513,7 +518,11 @@ _SHELL_TEST_RE = re.compile(
     r'|jest|vitest|mocha|jasmine|ava|cypress|playwright\s+test|wtr|web-test-runner|karma'
     r'|(?:node|tsx)\s+(?:[^\s;&|)]+\s+)*?--test'                     # node/tsx built-in runner
     # Go / Rust
-    r'|go\s+test|gotestsum|cargo\s+test|cargo\s+nextest'
+    # cargo: a toolchain (+nightly) or flags may come first; nextest, insta, llvm-cov and
+    # hack run the test suite too. check/clippy/build are not test runs.
+    r'|go\s+test|gotestsum'
+    r'|cargo(?:\s+(?:\+[^\s;&|)]+|-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?))*?'
+    r'\s+(?:test|t|nextest|insta\s+test|llvm-cov(?!\s+(?:report|clean|show-env))|hack\s+test)'
     # Ruby
     r'|rspec|minitest|rails\s+test|rake\s+(?:test|spec)'
     # PHP
@@ -531,8 +540,15 @@ _SHELL_TEST_RE = re.compile(
     r'|lein\s+(?:[^\s;&|)]+\s+)*?test|scala-cli\s+test'
     # .NET
     r'|dotnet\s+test|xunit|nunit'
-    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand)
-    r'|(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|t)'
+    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand), also after a
+    # monorepo filter or flag: pnpm --filter web test, npm --prefix web test, yarn workspace
+    # A filter flag always takes its value, so a package named `test` is not the script.
+    r'|(?:npm|yarn|pnpm|bun)(?:\s+(?:(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)'
+    r'(?:=[^\s;&|)]+|\s+[^\s;&|)]+)'
+    r'|(?!(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)(?:[\s=]|$))'
+    r'-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?'
+    r'|workspace\s+[^\s;&|)]+))*?\s+(?:run\s+)?(?:test|t)'
+    r'|just\s+test'
     # misc
     r'|bazel\s+test|elixir\s+test|mix\s+test|swift\s+test|flutter\s+test|deno\s+test|dart\s+test'
     r')(?=$|[\s;&|):])', re.I)   # trailing guard kills ava.json / nox/ / tox.ini / *cache; ':' keeps npm test:unit
