@@ -29,6 +29,14 @@ describe("columnHeight", () => {
     expect(columnHeight(-3, 100, 60)).toBe(0);
   });
 
+  it("keeps a tiny positive value at the 6px floor", () => {
+    expect(columnHeight(0.001, 100, 60)).toBe(6);
+  });
+
+  it("draws nothing when the chart has no top to scale against", () => {
+    expect(columnHeight(5, 0, 60)).toBe(0);
+  });
+
   it("never grows past the chart when a value exceeds an explicit max", () => {
     expect(columnHeight(140, 100, 60)).toBe(60);
   });
