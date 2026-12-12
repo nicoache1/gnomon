@@ -20,7 +20,12 @@ export function columnHeight(value: number, top: number, area: number): number {
   return Math.max(6, Math.round((Math.min(value, top) / top) * area));
 }
 
-/** The caption value for a column: the number, or "—" when there is no data (0 or less). */
+/** A column has data when its value is above 0; 0 or less means nobody was measured. */
+export function hasColumnData(value: number): boolean {
+  return value > 0;
+}
+
+/** The caption value for a column: the number, or "—" when there is no data. */
 export function columnValueText(value: number): string {
-  return value > 0 ? String(value) : "—";
+  return hasColumnData(value) ? String(value) : "—";
 }
