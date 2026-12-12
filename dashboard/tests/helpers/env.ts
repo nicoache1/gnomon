@@ -7,6 +7,7 @@ import { _resetSecretForTests } from "@/lib/auth";
 
 export const TEST_JWT_SECRET = "test-jwt-secret-at-least-32-bytes!!";
 export const TEST_TEAM_TOKEN = "sekret-team";
+export const TEST_DASHBOARD_KEY = "sekret-dashboard";
 
 /**
  * Point the module singletons at a throwaway DB file and a known secret.
@@ -15,6 +16,7 @@ export const TEST_TEAM_TOKEN = "sekret-team";
  */
 export function useTempDbEnv(): void {
   process.env.TEAM_TOKEN = TEST_TEAM_TOKEN;
+  process.env.DASHBOARD_KEY = TEST_DASHBOARD_KEY;
   process.env.JWT_SECRET = TEST_JWT_SECRET;
   process.env.GNOMON_DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gnomon-")), "t.db");
   _resetDbForTests();

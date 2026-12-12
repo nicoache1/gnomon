@@ -3,10 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { _resetSecretForTests, issueTokens, verifyToken } from "@/lib/auth";
+import { _resetSecretForTests, checkDashboardKey, dashboardKey, issueTokens, verifyToken } from "@/lib/auth";
 import { SESSION_COOKIE, issueViewerSession, loginErrorMessage, safeNext, verifyViewerSession } from "@/lib/session";
 import { proxy } from "@/proxy";
-import { useTempDbEnv } from "./helpers/env";
+import { useTempDbEnv, TEST_DASHBOARD_KEY, TEST_TEAM_TOKEN } from "./helpers/env";
 
 const page = (path: string, cookie?: string) =>
   new NextRequest(`http://test${path}`, cookie ? { headers: { cookie: `${SESSION_COOKIE}=${cookie}` } } : {});
@@ -32,10 +32,16 @@ describe("viewer sessions", () => {
     expect(await verifyToken(await issueViewerSession())).toBeNull();
   });
 
-  it("stops verifying once TEAM_TOKEN is rotated", async () => {
+  it("stops verifying once DASHBOARD_KEY is rotated", async () => {
+    const session = await issueViewerSession();
+    process.env.DASHBOARD_KEY = "rotated-dashboard-key";
+    expect(await verifyViewerSession(session)).toBe(false);
+  });
+
+  it("keeps verifying when only TEAM_TOKEN is rotated: the upload secret no longer guards the pages", async () => {
     const session = await issueViewerSession();
     process.env.TEAM_TOKEN = "rotated-team-token";
-    expect(await verifyViewerSession(session)).toBe(false);
+    expect(await verifyViewerSession(session)).toBe(true);
   });
 
   it("expires after 30 days", async () => {
@@ -48,10 +54,42 @@ describe("viewer sessions", () => {
     expect(await verifyViewerSession(session)).toBe(false);
   });
 
-  it("refuses every session when TEAM_TOKEN is unset", async () => {
+  it.each([
+    ["unset", () => delete process.env.DASHBOARD_KEY],
+    ["empty", () => (process.env.DASHBOARD_KEY = "")],
+    ["equal to TEAM_TOKEN", () => (process.env.DASHBOARD_KEY = process.env.TEAM_TOKEN)],
+  ])("refuses every session when DASHBOARD_KEY is %s", async (_label, unconfigure) => {
     const session = await issueViewerSession();
-    delete process.env.TEAM_TOKEN;
+    unconfigure();
     expect(await verifyViewerSession(session)).toBe(false);
+  });
+
+  it("will not issue a session while DASHBOARD_KEY is unconfigured", async () => {
+    delete process.env.DASHBOARD_KEY;
+    await expect(issueViewerSession()).rejects.toThrow(/DASHBOARD_KEY/);
+  });
+});
+
+describe("the dashboard key", () => {
+  beforeEach(() => useTempDbEnv());
+
+  it("accepts DASHBOARD_KEY and nothing else", () => {
+    expect(checkDashboardKey(TEST_DASHBOARD_KEY)).toBe(true);
+    expect(checkDashboardKey(TEST_TEAM_TOKEN)).toBe(false);
+    expect(checkDashboardKey("")).toBe(false);
+    expect(checkDashboardKey("wrong")).toBe(false);
+  });
+
+  it.each([
+    ["unset", () => delete process.env.DASHBOARD_KEY],
+    ["empty", () => (process.env.DASHBOARD_KEY = "")],
+    ["equal to TEAM_TOKEN", () => (process.env.DASHBOARD_KEY = process.env.TEAM_TOKEN)],
+  ])("counts as unconfigured when %s, and then accepts nothing", (_label, unconfigure) => {
+    const value = process.env.DASHBOARD_KEY;
+    unconfigure();
+    expect(dashboardKey()).toBeNull();
+    expect(checkDashboardKey(value ?? "")).toBe(false);
+    expect(checkDashboardKey(process.env.DASHBOARD_KEY ?? "")).toBe(false);
   });
 });
 
@@ -108,7 +146,7 @@ describe("proxy", () => {
 
 describe("loginErrorMessage", () => {
   it("maps a known code to its fixed message", () => {
-    expect(loginErrorMessage("invalid")).toBe("Invalid team token");
+    expect(loginErrorMessage("invalid")).toBe("Invalid dashboard key");
     expect(loginErrorMessage("throttled")).toBe("Too many attempts. Try again in a minute.");
   });
 

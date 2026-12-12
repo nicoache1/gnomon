@@ -6,14 +6,34 @@ import { dataDir } from "@/lib/paths";
 
 const MAX_TOKENS = 12; // mirror _MAX_BACKFILL in gnomon/upload/mirdash.py
 
-export function checkTeamToken(input: string): boolean {
-  const expected = process.env.TEAM_TOKEN ?? "";
+function secretMatches(input: string, expected: string): boolean {
   if (!expected || !input) return false;
   // Hash both to fixed-length digests so the compare is constant-time
   // regardless of input length (no early length-based return leak).
   const a = crypto.createHash("sha256").update(input).digest();
   const b = crypto.createHash("sha256").update(expected).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+/** TEAM_TOKEN authorizes uploads from the CLI; it does not open the pages. */
+export function checkTeamToken(input: string): boolean {
+  return secretMatches(input, process.env.TEAM_TOKEN ?? "");
+}
+
+/**
+ * DASHBOARD_KEY, the only secret that opens the dashboard pages, or null when
+ * it is not usable. A key equal to TEAM_TOKEN counts as unset: everyone who
+ * uploads would read the whole team again, which is what the split prevents.
+ * Null keeps the dashboard closed rather than falling back to TEAM_TOKEN.
+ */
+export function dashboardKey(): string | null {
+  const key = process.env.DASHBOARD_KEY ?? "";
+  if (!key || key === (process.env.TEAM_TOKEN ?? "")) return null;
+  return key;
+}
+
+export function checkDashboardKey(input: string): boolean {
+  return secretMatches(input, dashboardKey() ?? "");
 }
 
 let _key: crypto.KeyObject | null = null;
