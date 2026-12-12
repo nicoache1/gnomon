@@ -12,7 +12,7 @@ Branch: `moscow/ptbp1` · Design: `docs/specs/2026-12-11-dashboard-key-design.md
 | ID | Task | S# | Route | Risk | Status | Commit / evidence |
 |---|---|---|---|---|---|---|
 | T1 | `DASHBOARD_KEY` check, session binding, `/api/login`, `/login` page, unit + e2e tests, smoke script, image CI env | S1,S2 | inline (one unit, no Writer trigger) | item 2 (auth), item 3 (config contract) | done | 7ef6e40. RED: 22 failing (session, login route, new login-page test). GREEN: vitest 246/246, tsc ok, Playwright 27/27 (scratch copy outside $HOME), smoke-e2e 8/8 vs standalone; unconfigured standalone shows "Dashboard closed", `/api/login` 303 to `/login?next=%2F`, `/api/cli-auth` still issues tokens |
-| T2 | VM deploy workflow, Railway recipe, deploy README, team docs | S3 | inline | item 5 (deploy) | done (`.env.example` pending) | c76c51f. RED: new `workflow_test.sh` checks fail against the base workflow; GREEN: deploy shell tests 4/4, mkdocs --strict ok |
+| T2 | VM deploy workflow, Railway recipe, deploy README, team docs | S3 | inline | item 5 (deploy) | done | c76c51f. RED: new `workflow_test.sh` checks fail against the base workflow; GREEN: deploy shell tests 4/4, mkdocs --strict ok |
 
 ## Log
 
@@ -28,3 +28,4 @@ Branch: `moscow/ptbp1` · Design: `docs/specs/2026-12-11-dashboard-key-design.md
 - **L10 (review):** native review of 28bebaa..7d99de3 (lenses risk, readability, reliability; consent granted per the standing instruction in railway-deploy-button L10): approved and acknowledged, lineage review-1934b336322720ed, authority burned. Risk lens: no findings (constant-time compare reused, fail closed, unconfigured path opens no brute-force route). Advisory, not done: R2-001/R3-001 (`docs/teams/dashboard.md:22` asks to set `DASHBOARD_KEY` after copying `.env.example`, which lacks it; same as L6) and R3-002 (Flow 0 adds a second failed attempt to the shared throttle; the full e2e run spends 3 of 5 per minute, so no flake today).
 - **L11 (state):** T1 done; T2 partial only on `.env.example` (L6). Next: user adds `DASHBOARD_KEY=` to `.env.example` and to the Railway template `WjICSD` (and any live Railway service); push/PR is the user's call.
 - **L12 (2026-12-11, user):** "Quedo 1 y 2, abri el pr" — Railway template updated by the user (`DASHBOARD_KEY` added, `TEAM_TOKEN` description changed). `.env.example` is still unchanged on this branch at PR time, so T2 stays partial on it.
+- **L13 (2026-12-11, user):** "Guarde el .env que faltaba" — the user added the `DASHBOARD_KEY=` block (empty on purpose, so an untouched copy fails closed) to `.env.example`; committed. T2 done. The verifier's `grep -q '^DASHBOARD_KEY=' .env.example` probe is not a committed test: no existing suite reads `.env.example`.
