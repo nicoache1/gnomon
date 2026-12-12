@@ -138,7 +138,7 @@ describe("metrics", () => {
 
   it("returns an empty overview for an empty database", () => {
     expect(buildTeamOverview(db)).toEqual({
-      people: [], avgAq: null, avgAqDelta: null, currentMonth: null,
+      people: [], avgAq: null, avgAqDelta: null, currentMonth: null, previousMonth: null,
       coverage: { withCurrentMonth: 0, total: 0 },
       tokensCurrentMonth: 0, costCurrentMonth: 0, tokensDelta: null, costDelta: null, usageOverTime: [],
       availableMonths: [], pillarAverages: [], modelMix: [], teamAqTrend: [],
@@ -388,6 +388,17 @@ describe("metrics", () => {
       // The Equipo table row is unaffected — still Ada's own latest, June.
       expect(o.people[0].monthKey).toBe("2026-06");
       expect(o.people[0].aq).toBe(90);
+    });
+
+    it("names the month the AQ delta compares against, even when a later month exists", () => {
+      const ada = upsertPerson(db, "ada@example.com", "Ada");
+      for (const [mk, aq] of [["2026-05", 70], ["2026-06", 80], ["2026-07", 85]] as const) {
+        put(db, ada.id, mk, makeSummary({ profile: { aq: { aq_0_100: aq, tier: "Proficient" } } }));
+      }
+      const june = buildTeamOverview(db, "2026-06");
+      expect(june.avgAqDelta).toBe(10);
+      expect(june.previousMonth).toBe("2026-05");
+      expect(buildTeamOverview(db, "2026-05").previousMonth).toBeNull();
     });
 
     it("falls back to latest on an unknown month, without throwing", () => {

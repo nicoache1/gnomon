@@ -203,6 +203,8 @@ export type TeamOverview = {
   avgAq: number | null;
   avgAqDelta: number | null;
   currentMonth: string | null;
+  /** The uploaded month just before `currentMonth`, which "vs <month>" names; null when there is none. */
+  previousMonth: string | null;
   coverage: { withCurrentMonth: number; total: number };
   tokensCurrentMonth: number;
   costCurrentMonth: number;
@@ -396,6 +398,7 @@ export function buildTeamOverview(db: Db, month?: string): TeamOverview {
     avgAq: avg(covered.map((c) => c.aq)),
     avgAqDelta: avg(covered.map((c) => c.delta).filter((x): x is number => x !== null)),
     currentMonth: selectedMonth,
+    previousMonth: prevMonth ?? null,
     coverage: { withCurrentMonth: covered.length, total: people.length },
     tokensCurrentMonth: sumTokens(monthByModel),
     costCurrentMonth: sumCost(monthByModel),

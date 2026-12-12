@@ -88,6 +88,7 @@ export function DonutChart({
               strokeWidth={0.8}
               tabIndex={0}
               focusable="true"
+              role="img"
               aria-label={`${s.label}: ${s.pct}%`}
               onMouseEnter={() => setActive(i)}
               onMouseLeave={() => setActive(-1)}

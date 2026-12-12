@@ -98,8 +98,7 @@ export default async function TeamDashboardPage({
     );
   }
 
-  const prevMonthShort =
-    o.teamAqTrend.length > 1 ? fmtMonthShort(o.teamAqTrend[o.teamAqTrend.length - 2].monthKey) : undefined;
+  const prevMonthShort = o.previousMonth ? fmtMonthShort(o.previousMonth) : undefined;
   const uploaded = o.coverage.withCurrentMonth;
 
   return (
