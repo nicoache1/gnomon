@@ -3,10 +3,14 @@ import { Container } from "./Container";
 /**
  * The landing's hero: a dark band that continues the header. `copy` sits on
  * the band (light text); `aside` is usually a white Card lifted off it.
+ * `fill` stretches the band down to the footer, for a page that is only the hero.
  */
-export function Hero({ copy, aside }: { copy: React.ReactNode; aside?: React.ReactNode }) {
+export function Hero({ copy, aside, fill }: { copy: React.ReactNode; aside?: React.ReactNode; fill?: boolean }) {
   return (
-    <section style={{ background: "var(--surface-band)", paddingBottom: "var(--space-12)" }}>
+    <section
+      className={fill ? "gn-hero-fill" : undefined}
+      style={{ background: "var(--surface-band)", paddingBottom: "var(--space-12)" }}
+    >
       <Container
         style={{
           display: "flex",

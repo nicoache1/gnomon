@@ -121,6 +121,8 @@ One person's profile for one month, with links to their previous and next months
 
 Reading the dashboard needs the same `TEAM_TOKEN` as uploading. The first visit opens a sign-in page, and the browser then keeps a session for 30 days. Changing `TEAM_TOKEN` signs every browser out at once, so rotate it when someone leaves the team; the CLI asks for the new one at its next sign-in.
 
+While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for the token, so a signed-in teammate can paste it into the CLI sign-in. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover the token: if a laptop with a session is lost, rotate `TEAM_TOKEN`.
+
 `TEAM_TOKEN` is one secret shared by the whole team, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
 
 ## Deploying to a Linux VM
