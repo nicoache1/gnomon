@@ -12,16 +12,19 @@ only; nothing is uploaded.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from urllib.parse import urlsplit, urlunsplit
 
 REPO_URL = "https://github.com/xmartlabs/gnomon"
 MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
 
 
 _DISTRIBUTIONS = (".whl", ".tar.gz", ".zip")
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S*")
 
 
 def _is_local_version(spec):
@@ -40,6 +43,26 @@ def resolve_spec(spec):
         # uv runs in a per-version workdir, so a relative path must not stay relative.
         return os.path.abspath(spec)
     return "git+{}@{}".format(REPO_URL, spec)
+
+
+def public_spec(spec):
+    """How diff.json names a resolved version: no local path, no URL credentials."""
+    if "://" in spec:
+        # A PEP 508 direct reference (`name @ git+https://...`) puts the URL after a prefix.
+        match = _URL_RE.search(spec)
+        if not match:
+            return "URL"
+        parts = urlsplit(match.group(0))
+        if parts.scheme.lower().endswith("file"):
+            return "local file"
+        # Only scheme, host and path survive: userinfo, query and fragment can hold a token.
+        host = parts.netloc.rpartition("@")[2]
+        return spec[:match.start()] + urlunsplit((parts.scheme, host, parts.path, "", ""))
+    if "==" in spec:
+        return spec
+    if os.path.isfile(spec):
+        return "local distribution"
+    return "local checkout"
 
 
 def check_window(since, until, today=None):
@@ -230,7 +253,7 @@ def run(base, head, since, until, out, runner=subprocess.run):
                    for label, spec in specs.items()}
         measures = {label: future.result() for label, future in futures.items()}
     diff = diff_measures(measures["base"], measures["head"])
-    diff["specs"] = specs
+    diff["specs"] = {label: public_spec(spec) for label, spec in specs.items()}
     with open(os.path.join(out, "diff.json"), "w", encoding="utf-8") as fh:
         json.dump(diff, fh, indent=2, sort_keys=True)
     with open(os.path.join(out, "diff.md"), "w", encoding="utf-8") as fh:

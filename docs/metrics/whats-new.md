@@ -12,7 +12,7 @@ Scores from gnomon 0.5.0 carry contract `19:19:19`. This page describes contract
 
 Verification used to score review skills per tool call against a fixed rate. Newer models make many more tool calls per session, so the same review habit scored lower each time the models got busier.
 
-Verification now asks a per-session question, the same way it already did for tests: of the sessions that changed code, how many ended with a review after the last code write? A review is a review skill, a review subagent, or a review lifecycle command such as `gentle-ai review`, `codex review` or `gh pr review`. Verification is half test coverage and half review coverage. See [Verification](craft/verification.md).
+Verification now asks a per-session question, the same way it already did for tests: of the sessions that changed code, how many had a review after their first code write? A review is a review skill, whether the agent calls it or you type it as a slash command such as `/code-review`, a review subagent, or a review lifecycle command such as `gentle-ai review`, `codex review`, `gh pr review` or `tribunal-engine run`. A review that leads to fixes still counts: what matters is that it came after code was written. Review skill names also changed: a plural `-reviews` name such as `responding-to-pr-reviews` now counts, and `ready-for-review`, which only lists PRs, no longer does. Only a review inside the session that changed the code counts; a review you run from a separate session, such as a scheduled reviewer of your PRs, does not cover it yet. Test runs also count when a monorepo filter or a flag comes first, such as `pnpm --filter web test`, `npm --prefix web test` or `cargo +nightly test`, and through `cargo insta test`, `cargo llvm-cov`, `cargo hack test` and `just test`. Verification is half test coverage and half review coverage. See [Verification](craft/verification.md).
 
 ### Grounding is reported but no longer scored
 
@@ -24,7 +24,7 @@ The ratio is still reported, with and without thinking, but it no longer counts 
 
 Planning practice used to divide by every session, so a quick question or a lookup without a plan counted against you.
 
-Now only sessions that change code count. A session is planned when its root conversation used plan mode, a planning skill or a planning subagent, or when it wrote a task document under `odd/tasks/` before the first code write. Planning that happens inside a delegated session, such as a worker reading a planning skill on its own, does not count, because the developer did not ask for it. The target stays at 30%. Claude Code, Codex, OpenCode and Cursor can tell a root session from a delegated one. gnomon reports sessions from other tools as unmeasured, never as unplanned. See [Discipline](breadth/discipline.md).
+Now only sessions that change code count. A session is planned when its root conversation used plan mode, a planning skill or a planning subagent, or when it wrote a task document under `odd/tasks/` before the first code write. Grooming skills such as `epic-groom` and `ticket-groom` now count as planning skills. Planning done in a separate session, such as a spec written before you start a fresh session to build it, does not count for the session that builds, so a developer who plans that way can see this axis go down. Planning that happens inside a delegated session, such as a worker reading a planning skill on its own, does not count, because the developer did not ask for it. The target stays at 30%. Claude Code, Codex, OpenCode and Cursor can tell a root session from a delegated one. gnomon reports sessions from other tools as unmeasured, never as unplanned. See [Discipline](breadth/discipline.md).
 
 ### Workers are not developer sessions
 
@@ -37,7 +37,7 @@ When no launching session can be found, a `codex exec` session with a single pro
 Version 20 fixed attribution and classification. It changed no target or weight, so scores move only for transcripts that contain the affected activity.
 
 - **Codex shell results resolve.** A shell command inside a Codex `exec` script now records whether it passed or failed. Test runs count toward Verification, and failed commands and the recoveries after them count toward Recovery. Before, every Codex command looked like a success.
-- **Codex scripts in template literals are read.** Shell calls inside an `exec` script written as a JavaScript template literal now count as tool calls, so Codex tool volume can rise slightly.
+- **Codex scripts in template literals are read.** An `exec` script written as a JavaScript template literal is now read like any other: its shell calls count as tool calls, its patches as code writes, and its skill reads and CLIs count too. A Codex session can become a change session, and Codex tool, skill and CLI counts can rise.
 - **Delegation from Codex counts.** Codex workers launched from Claude Code, and Codex `send_message` dispatches, count as delegation.
 - **Reading through the shell is exploring.** Newer models often read code with `cat`, `grep` or `git log` instead of a read tool. A shell command that only reads now counts as exploring, not executing.
 - **Fable is a model tier.** Anthropic's Fable models rank above Opus when gnomon checks which model tier handled each piece of work.

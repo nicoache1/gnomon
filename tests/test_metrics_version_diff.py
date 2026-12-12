@@ -262,6 +262,54 @@ class RunTest(unittest.TestCase):
                              ["python", "-I"])
         self.assertIn("git+https://github.com/xmartlabs/gnomon@main", calls[0][0] + calls[1][0])
 
+    def test_diff_json_names_versions_without_local_paths_or_url_credentials(self):
+        compare = _load()
+
+        def fake_runner(command, cwd, capture_output, text):
+            out = command[command.index("--out") + 1]
+            os.makedirs(out, exist_ok=True)
+            measure = BASE if "secret-token" in " ".join(command) else HEAD
+            with open(os.path.join(out, "measure.json"), "w") as fh:
+                json.dump(measure, fh)
+            return type("Done", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+
+        with tempfile.TemporaryDirectory() as checkout, tempfile.TemporaryDirectory() as out:
+            Path(checkout, "pyproject.toml").write_text("[project]\nname = 'gnomon-cli'\n")
+            base = "git+https://someone:secret-token@example.com/fork/gnomon@topic"
+            compare.run(base, checkout, "2026-11-01", "2026-11-30", out, runner=fake_runner)
+            written = Path(out, "diff.json").read_text()
+            specs = json.loads(written)["specs"]
+        self.assertNotIn("secret-token", written)
+        self.assertNotIn("someone", written)
+        self.assertNotIn(os.path.basename(checkout), written)
+        self.assertEqual(specs["base"], "git+https://example.com/fork/gnomon@topic")
+        self.assertEqual(specs["head"], "local checkout")
+
+    def test_public_refs_and_package_pins_stay_readable_in_diff_json(self):
+        compare = _load()
+        self.assertEqual(compare.public_spec(compare.resolve_spec("main")),
+                         "git+https://github.com/xmartlabs/gnomon@main")
+        self.assertEqual(compare.public_spec("gnomon-cli==0.5.0"), "gnomon-cli==0.5.0")
+        with tempfile.TemporaryDirectory() as tmp:
+            wheel = Path(tmp, "gnomon_cli-0.6.0-py3-none-any.whl")
+            wheel.write_text("")
+            self.assertEqual(compare.public_spec(str(wheel)), "local distribution")
+
+    def test_url_query_fragment_and_file_urls_never_reach_diff_json(self):
+        compare = _load()
+        self.assertEqual(
+            compare.public_spec("git+https://example.com/gnomon@topic?token=abc#frag=xyz"),
+            "git+https://example.com/gnomon@topic")
+        self.assertEqual(compare.public_spec("git+ssh://git@example.com/fork/gnomon"),
+                         "git+ssh://example.com/fork/gnomon")
+        self.assertEqual(compare.public_spec("FILE:///home/someone/gnomon.whl"), "local file")
+        self.assertEqual(
+            compare.public_spec("gnomon-cli @ git+https://someone:secret@example.com/gnomon?t=1"),
+            "gnomon-cli @ git+https://example.com/gnomon")
+        self.assertEqual(compare.public_spec("gnomon-cli @ file:///home/someone/gnomon"),
+                         "local file")
+        self.assertEqual(compare.public_spec("git+file:///home/someone/gnomon"), "local file")
+
     def test_a_missing_uv_names_the_tool(self):
         compare = _load()
 
