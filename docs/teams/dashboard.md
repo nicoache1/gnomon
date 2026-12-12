@@ -98,10 +98,10 @@ A month selector offers the three most recent months with uploads. Every team fi
 - **Team AQ and its change.** The average AQ of the people who uploaded, rounded. The change is the average of each person's change from their previous upload.
 - **Team trend.** The team AQ for each of the three months in the selector.
 - **Tokens and cost.** Total tokens for the month, and an estimated cost, each with the change from the previous month. Each person counts once, from their upload for that exact month.
-- **Pillar averages.** The average score of each AQ pillar, shown against the pillar's weight.
+- **Pillar averages.** The average 0-100 score of each AQ pillar, with its share of AQ beside it.
 - **Model mix.** Each model's share of the month's tokens. The three largest models are shown and the rest are grouped as "Other".
 - **Tier distribution.** How many people are at each of the six AQ levels, from Novice to Elite. Levels with nobody in them are still shown.
-- **People table.** One row per person from their latest upload: AQ, level, change from the previous upload, an AQ sparkline, their strongest pillar, tokens and cost. The strongest pillar is the one with the highest score relative to its weight, so a heavy pillar doesn't win just by carrying more points.
+- **People table.** One row per person from their latest upload: AQ, level, change from the previous upload, an AQ sparkline, their strongest pillar, tokens and cost. The strongest pillar is the one with the highest 0-100 score. A pillar's weight is only its share of AQ, so it doesn't factor into the pick.
 
 Cost is an estimate, not a bill. Tokens are priced per model from approximate list prices in [`dashboard/src/lib/pricing.ts`](https://github.com/xmartlabs/gnomon/blob/main/dashboard/src/lib/pricing.ts): input, output, cache reads and cache writes each have their own price per million tokens. The price is picked by matching the model name (`opus`, `sonnet`, `haiku`, `gpt`, `gemini`), and an unknown model gets the mid-tier price. Edit that file to match what your team actually pays.
 

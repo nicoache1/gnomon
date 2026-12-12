@@ -146,14 +146,14 @@ export default async function PersonProfilePage({
                   <Card key={name} padding={8}>
                     <div style={{ display: "flex", alignItems: "baseline", gap: "var(--space-3)" }}>
                       <span style={leadNumber}>{Math.round(pillar.score)}</span>
-                      <span style={{ fontSize: 15, color: "var(--text-secondary)" }}>of {pillar.weight}</span>
+                      <span style={{ fontSize: 15, color: "var(--text-secondary)" }}>of 100 · {pillar.weight}% of AQ</span>
                     </div>
                     <h3 style={{ margin: "var(--space-5) 0 var(--space-6)", font: "var(--type-title-md)", fontFamily: "var(--font-ui)", fontWeight: "var(--weight-semibold)" }}>
                       {pillar.name}
                     </h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
                       {pillar.axes.map((axis) => (
-                        <PillarBar key={axis.name} name={axis.name} value={Number(axis.score.toFixed(1))} max={10} size="sm" />
+                        <PillarBar key={axis.name} name={axis.name} value={Number(axis.score.toFixed(1))} max={axis.weight || 100} size="sm" />
                       ))}
                     </div>
                   </Card>

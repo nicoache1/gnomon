@@ -74,6 +74,12 @@ describe("metrics", () => {
     expect(row.tokens).toBe(TOTAL_TOKENS);
   });
 
+  it("personRow picks the top pillar by its 0-100 score, not score over weight", () => {
+    // Breadth 96 is the best pillar; dividing by weight would crown Savvy (88/15).
+    seed(db);
+    expect(buildTeamOverview(db).people[0].topPillar).toBe("Breadth");
+  });
+
   it("buildTeamOverview aggregates avg, coverage, usage over time", () => {
     seed(db);
     const o = buildTeamOverview(db);
