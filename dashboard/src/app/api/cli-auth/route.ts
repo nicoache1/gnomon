@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { checkTeamToken, isLoopbackRedirect, teamTokenConfigured } from "@/lib/auth";
-import { backToCli, backToCliForm } from "@/lib/cli-callback";
+import { backToCli, backToCliForm, cliTokens } from "@/lib/cli-callback";
 import { OIDC_FLOW_COOKIE, OIDC_FLOW_MAX_AGE_S, OIDC_FLOW_PATH, startSignIn } from "@/lib/oidc";
 import { oidcState } from "@/lib/oidc-config";
 import { clearFails, clientIp, isRateLimited, recordFail } from "@/lib/rate-limit";
+import { cliAuthErrorMessage } from "@/lib/session";
 
+/**
+ * Signs the CLI in with TEAM_TOKEN plus a name and email. The browser form gets
+ * a redirect to the CLI's loopback callback. A CLI that already holds the token
+ * (`gnomon --team-token`) asks with `Accept: application/json` instead, and
+ * gets the same tokens and history as JSON, without a browser or a callback.
+ * Both share one failed-attempt budget. With OIDC on the provider signs the
+ * CLI in through the browser instead, and the JSON sign-in is refused.
+ */
 export async function POST(req: Request): Promise<Response> {
   const ip = clientIp(req);
+  const wantsJson = (req.headers.get("accept") ?? "").includes("application/json");
   const now = Date.now();
   const oidc = oidcState();
 
@@ -33,7 +43,7 @@ export async function POST(req: Request): Promise<Response> {
   const requested = Number(form.get("count"));
   const count = Number.isFinite(requested) ? Math.trunc(requested) : 1;
 
-  if (!isLoopbackRedirect(redirectUri)) {
+  if (!wantsJson && !isLoopbackRedirect(redirectUri)) {
     // Backstop only — the page refuses to render a form for a bad redirect_uri,
     // so a human never reaches this.
     return NextResponse.json(
@@ -42,18 +52,33 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // JSON answers the CLI directly; the browser form goes back to /cli-auth.
+  const refuse = (code: string, status: number) =>
+    wantsJson
+      ? NextResponse.json({ error: cliAuthErrorMessage(code) ?? code }, { status })
+      : backToCliForm(code, redirectUri, count);
+
+  // A typed name and email prove nothing; with OIDC on only the provider says
+  // who uploads, and that needs the browser. Refused before the token check,
+  // so it spends none of the failed-attempt budget.
+  if (wantsJson && oidc.mode === "on") {
+    return NextResponse.json(
+      {
+        error: `This dashboard signs in with ${oidc.settings.providerName}. Run gnomon without --name and --email to sign in in the browser.`,
+      },
+      { status: 409 }
+    );
+  }
+
   if (askToken) {
     if (!checkTeamToken(teamToken)) {
       recordFail("team-token", ip, now);
       console.warn(`[cli-auth] invalid team token from ${ip}`);
-      return backToCliForm("token", redirectUri, count);
+      return refuse("token", 401);
     }
   }
 
   if (oidc.mode === "on") {
-    // The provider, not this form, says who is uploading: any typed name or
-    // email is ignored. Spend the throttle's failures only once the token
-    // checked out, as the typed-email path does below.
     if (askToken) clearFails("team-token", ip);
     let started: Awaited<ReturnType<typeof startSignIn>>;
     try {
@@ -74,10 +99,10 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const name = (form.get("name") ?? "").trim();
-  // Case is normalized by upsertPerson, which owns person identity.
   const email = (form.get("email") ?? "").trim();
-  if (!name || !/.+@.+\..+/.test(email)) return backToCliForm("identity", redirectUri, count);
+  if (!name || !/.+@.+\..+/.test(email)) return refuse("identity", 400);
   clearFails("team-token", ip);
 
+  if (wantsJson) return NextResponse.json(await cliTokens({ email, name }, count));
   return backToCli(redirectUri, { email, name }, count);
 }

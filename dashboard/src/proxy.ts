@@ -18,10 +18,11 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Public: the sign-in pages, the CLI's endpoints (they carry their own
-  // auth), the OIDC round trip, the health check, and Next's static assets. Each public route is
-  // anchored to a whole segment, so /loginx or /cli-authx are still gated.
+  // Public: the sign-in pages, the upload confirmation (it shows no data), the
+  // CLI's endpoints (they carry their own auth), the OIDC round trip, the
+  // health check, and Next's static assets. Each public route is anchored to a
+  // whole segment, so /loginx or /cli-authx are still gated.
   matcher: [
-    "/((?!(?:login|cli-auth|api/login|api/cli-auth|api/oidc|api/gnomon/ingest|api/health)(?:/|$)|_next/static/|_next/image|icon\\.svg$|favicon\\.ico$).*)",
+    "/((?!(?:login|uploaded|cli-auth|api/login|api/cli-auth|api/oidc|api/gnomon/ingest|api/health)(?:/|$)|_next/static/|_next/image|icon\\.svg$|favicon\\.ico$).*)",
   ],
 };

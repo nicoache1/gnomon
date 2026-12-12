@@ -87,6 +87,9 @@ These apply when a run uploads your profile: `gnomon --dashboard-url=URL` sends 
 | `--dry-run` | Show what would be uploaded, and why, without uploading |
 | `--mirdash-base=URL` | Upload to another server, such as your [self-hosted dashboard](../teams/dashboard.md#point-the-cli-at-your-dashboard) |
 | `--dashboard-url=URL` | Same as `--mirdash-base`, and wins when both are given |
+| `--team-token=TOKEN` | `gnomon` only: the team token to sign in with (or `GNOMON_TEAM_TOKEN`). With `--name` and `--email` it uploads without a browser; alone it prefills the sign-in form. See [Sign in without the browser form](../teams/dashboard.md#sign-in-without-the-browser-form) |
+| `--name=NAME` | `gnomon` only: your name for that sign-in (or `GNOMON_NAME`) |
+| `--email=EMAIL` | `gnomon` only: your email for that sign-in (or `GNOMON_EMAIL`) |
 | `--allow-stale-cli` | `xl-ai-insights` only: continue after a confirmed out-of-date CLI warning |
 | `--console` | Show progress in the terminal instead of the browser |
 | `--quiet` | Print only errors and the final report URL |

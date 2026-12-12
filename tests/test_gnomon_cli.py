@@ -220,5 +220,89 @@ class TestGnomonCli(unittest.TestCase):
             self.assertEqual(gnomon_cli._cli_version(), "dev")
 
 
+class TestGnomonCliTeamToken(unittest.TestCase):
+    """--team-token/--name/--email (or GNOMON_TEAM_TOKEN/_NAME/_EMAIL)."""
+
+    URL = "--dashboard-url=https://dashboard.example"
+    CRED_ENV = ("GNOMON_TEAM_TOKEN", "GNOMON_NAME", "GNOMON_EMAIL")
+
+    def _run(self, argv, env=None):
+        from gnomon.cli import gnomon_cli
+
+        clean = {k: v for k, v in os.environ.items() if k not in self.CRED_ENV}
+        clean.update(env or {})
+        with patch.dict(os.environ, clean, clear=True), patch(
+            "gnomon.cli.gnomon_cli._maybe_offer_retention"
+        ), patch("gnomon.cli.gnomon_cli._main_web") as main_web, patch(
+            "gnomon.cli.gnomon_cli._main_console"
+        ) as main_console:
+            gnomon_cli.main(argv)
+        return main_web, main_console
+
+    def test_full_credentials_upload_without_a_browser(self):
+        main_web, main_console = self._run(
+            [self.URL, "--team-token=T0K", "--name=Ada", "--email=ada@example.com", "claude"]
+        )
+        main_web.assert_not_called()
+        kwargs = main_console.call_args.kwargs
+        self.assertEqual(
+            kwargs["credentials"],
+            {"team_token": "T0K", "name": "Ada", "email": "ada@example.com"},
+        )
+        self.assertEqual(kwargs["paxel_forward"], ["claude"])
+
+    def test_separate_values_are_consumed_and_never_forwarded_to_paxel(self):
+        _, main_console = self._run(
+            [self.URL, "--team-token", "T0K", "--name", "Ada", "--email", "ada@example.com", "claude"]
+        )
+        kwargs = main_console.call_args.kwargs
+        self.assertEqual(kwargs["credentials"]["team_token"], "T0K")
+        self.assertEqual(kwargs["paxel_forward"], ["claude"])
+
+    def test_environment_supplies_the_credentials(self):
+        env = {"GNOMON_TEAM_TOKEN": "ENV", "GNOMON_NAME": "Ada", "GNOMON_EMAIL": "ada@example.com"}
+        main_web, main_console = self._run([self.URL, "claude"], env)
+        main_web.assert_not_called()
+        self.assertEqual(main_console.call_args.kwargs["credentials"]["team_token"], "ENV")
+
+    def test_flag_beats_environment(self):
+        env = {"GNOMON_TEAM_TOKEN": "ENV", "GNOMON_NAME": "Ada", "GNOMON_EMAIL": "ada@example.com"}
+        _, main_console = self._run([self.URL, "--team-token=FLAG", "claude"], env)
+        self.assertEqual(main_console.call_args.kwargs["credentials"]["team_token"], "FLAG")
+
+    def test_token_alone_keeps_the_browser_sign_in_with_the_token_prefilled(self):
+        main_web, main_console = self._run([self.URL, "--team-token=T0K", "claude"])
+        main_console.assert_not_called()
+        self.assertEqual(
+            main_web.call_args.kwargs["credentials"],
+            {"team_token": "T0K", "name": "", "email": ""},
+        )
+        self.assertEqual(main_web.call_args.kwargs["paxel_forward"], ["claude"])
+
+    def test_without_a_token_the_sign_in_is_unchanged(self):
+        main_web, _ = self._run([self.URL, "claude"])
+        self.assertIsNone(main_web.call_args.kwargs["credentials"])
+
+    def test_local_mode_drops_the_credential_options(self):
+        from gnomon.cli import gnomon_cli
+
+        with patch("gnomon.cli.gnomon_cli.local.main") as local_main, patch(
+            "gnomon.cli.gnomon_cli._maybe_offer_retention"
+        ):
+            gnomon_cli.main(["--local", "--team-token", "T0K", "--name=Ada", "claude"])
+        self.assertEqual(local_main.call_args.kwargs["argv"], ["claude", "--summary"])
+
+    def test_help_lists_the_credential_options(self):
+        from gnomon.cli import gnomon_cli
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
+            gnomon_cli.main(["--help"])
+        for text in ("--team-token=TOKEN", "--name=NAME", "--email=EMAIL",
+                     "GNOMON_TEAM_TOKEN", "GNOMON_NAME", "GNOMON_EMAIL"):
+            with self.subTest(text=text):
+                self.assertIn(text, output.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

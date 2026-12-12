@@ -57,6 +57,29 @@ They sign in with the shared `TEAM_TOKEN` plus their name and email. Both comman
 
 Because the rules are shared, an exported `GNOMON_DASHBOARD_URL` or a `dashboard_url` config entry also sends `xl-ai-insights` uploads to that server. Pass `--mirdash-base` to send a single run elsewhere.
 
+### Sign in without the browser form
+
+`gnomon` can take the sign-in values itself, so nobody has to paste `TEAM_TOKEN` into the form on every run:
+
+```bash
+export GNOMON_TEAM_TOKEN=...   # or --team-token=...
+uvx gnomon-cli --dashboard-url=https://your-server.example.com --name="Grace Hopper" --email=grace@company.com
+```
+
+| Value | Flag | Environment variable |
+|-------|------|----------------------|
+| Team token | `--team-token=TOKEN` | `GNOMON_TEAM_TOKEN` |
+| Name | `--name=NAME` | `GNOMON_NAME` |
+| Email | `--email=EMAIL` | `GNOMON_EMAIL` |
+
+Each flag beats its environment variable. With all three set, `gnomon` signs in and uploads without opening a browser, which also works on a headless machine or in CI. With only the team token, it opens the usual form with the token already filled in, and you type your name and email.
+
+This is for a dashboard without OIDC. With [sign-in with your company account](#signing-in-with-your-company-account) on, a typed name and email prove nothing, so the dashboard refuses this sign-in and `gnomon` reports why: run it without `--name` and `--email`, and sign in in the browser.
+
+Prefer the environment variable for the token: a flag stays in your shell history. A prefilled form carries the token in its URL (`/cli-auth?team_token=...`), so it also reaches your browser history and the server's request logs. `TEAM_TOKEN` only uploads, but anyone holding it can upload under any name, so rotate it if it leaks.
+
+After an upload, the CLI opens a confirmation page that anyone can see. It shows no metrics; its link to your profile asks for `DASHBOARD_KEY`.
+
 The config file lives outside the repository, so it is never committed. Without any of these, `xl-ai-insights` keeps using the default server, so a self-hosted dashboard is entirely opt-in. Without a URL, `gnomon` still runs the local analysis and then exits with `dashboard URL required to upload; use --local or --dashboard-url=URL`; `gnomon --local` behaves like `xl-ai-insights --local`.
 
 ### From Python
@@ -131,7 +154,7 @@ Seeing the whole team needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TO
 
 Changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
 
-The key form stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Without OIDC, teammates cannot see their own profile on the dashboard; they read their results in the CLI.
+The key form stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Without OIDC, teammates cannot see their own profile on the dashboard; they read their results in the CLI and in the `profile.html` each run writes.
 
 While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for `TEAM_TOKEN`, so whoever holds the dashboard key can paste it into the CLI sign-in or pass it to the team. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover `TEAM_TOKEN`: if a laptop with a session is lost, rotate `DASHBOARD_KEY`, which signs that browser out, and `TEAM_TOKEN`. A manager signed in with the provider is signed out by removing their email from `OIDC_MANAGER_EMAILS` instead: rotating the key does not touch that session.
 

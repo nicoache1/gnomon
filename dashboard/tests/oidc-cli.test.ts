@@ -111,6 +111,22 @@ describe("CLI sign-in with OIDC on", () => {
     expect(listPeople(getDb()).map((p) => p.email)).toEqual(["grace@example.com"]);
   });
 
+  it("refuses the CLI's browserless JSON sign-in: a typed email proves nothing", async () => {
+    oidcOn();
+    const res = await POST(
+      new Request("http://internal:3000/api/cli-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+        body: new URLSearchParams({ team_token: TEST_TEAM_TOKEN, name: "Mallory", email: "boss@example.com", count: "1" }).toString(),
+      })
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.tokens).toBeUndefined();
+    expect(body.error).toContain("Run gnomon without --name and --email");
+    expect(listPeople(getDb())).toEqual([]);
+  });
+
   it("matches a person who already uploaded, by email", async () => {
     const db = getDb();
     const grace = upsertPerson(db, "grace@example.com", "Grace");
