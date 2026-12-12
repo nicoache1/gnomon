@@ -96,9 +96,10 @@ jobs:
             echo "::error::TEAM_TOKEN secret is unset — without OIDC the container refuses to boot without it."
             exit 1
           fi
-          # Not fatal: uploads still work, and the dashboard fails closed.
+          # Not fatal: uploads still work, the key form fails closed, and
+          # OIDC_MANAGER_EMAILS can still open the team view.
           if [ -z "$DASHBOARD_KEY" ] || [ "$DASHBOARD_KEY" = "$TEAM_TOKEN" ]; then
-            echo "::warning::DASHBOARD_KEY secret is unset or equal to TEAM_TOKEN — the dashboard pages will stay closed until it is set to a different value."
+            echo "::warning::DASHBOARD_KEY secret is unset or equal to TEAM_TOKEN — the dashboard key sign-in stays closed until it is set to a different value; only emails in OIDC_MANAGER_EMAILS, with OIDC on, can see the whole team."
           fi
           umask 077
           : > app.env

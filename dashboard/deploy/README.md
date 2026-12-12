@@ -62,7 +62,7 @@ Design rationale: [`docs/specs/2026-09-01-dashboard-vm-deploy-design.md`](https:
 | `DEPLOY_SSH_KEY` | yes | private half of the dedicated deploy key |
 | `DEPLOY_SSH_KNOWN_HOSTS` | yes | pinned host key from `ssh-keyscan` |
 | `TEAM_TOKEN` | yes, unless OIDC is on | shared team secret for uploading from the CLI; without OIDC the container refuses to boot without it. Generate with `openssl rand -hex 24` |
-| `DASHBOARD_KEY` | yes, to read the dashboard | the only secret that opens the pages; must differ from `TEAM_TOKEN`. Without it the container boots and accepts uploads, but the dashboard stays closed. Generate with `openssl rand -hex 24` |
+| `DASHBOARD_KEY` | yes, to read the dashboard, unless `OIDC_MANAGER_EMAILS` is set | the secret that opens the whole team's pages; must differ from `TEAM_TOKEN`. Without it the container boots and accepts uploads, and only the emails in `OIDC_MANAGER_EMAILS` can see the team. Generate with `openssl rand -hex 24` |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_DOMAINS`, `PUBLIC_URL` | no, all or none | sign-in with your company account; see [Signing in with your company account](https://xmartlabs.github.io/gnomon/teams/dashboard/#signing-in-with-your-company-account). The deploy stops if only some are set |
 | `OIDC_PROVIDER_NAME` | no | the "Sign in with …" label |
 | `OIDC_MANAGER_EMAILS` | no | comma-separated emails that see the whole team after signing in with the provider |

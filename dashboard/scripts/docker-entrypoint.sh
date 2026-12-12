@@ -64,11 +64,12 @@ if [ -z "$oidc_set" ] && [ -z "${TEAM_TOKEN:-}" ]; then
   exit 1
 fi
 
-# DASHBOARD_KEY is the only secret that opens the dashboard pages. Without a
-# usable one the app keeps them closed while uploads keep working, so this
-# only warns; the value itself is never printed.
+# DASHBOARD_KEY opens the whole team's pages; with OIDC, so does signing in
+# under an email in OIDC_MANAGER_EMAILS. Without a usable key the key form
+# stays closed while uploads keep working, so this only warns; the value
+# itself is never printed.
 if [ -z "${DASHBOARD_KEY:-}" ] || [ "${DASHBOARD_KEY}" = "${TEAM_TOKEN}" ]; then
-  echo "WARNING: DASHBOARD_KEY is unset or equal to TEAM_TOKEN — the dashboard pages stay closed until it is set to a different secret (see .env.example). Uploads keep working." >&2
+  echo "WARNING: DASHBOARD_KEY is unset or equal to TEAM_TOKEN — the dashboard key sign-in stays closed until it is set to a different secret (see .env.example); only emails in OIDC_MANAGER_EMAILS, with OIDC on, can see the whole team. Uploads keep working." >&2
 fi
 
 # The image declares no VOLUME (Railway refuses to build one), so a container

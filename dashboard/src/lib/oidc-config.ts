@@ -65,7 +65,19 @@ function httpUrl(raw: string): URL | null {
   return url && (url.protocol === "https:" || url.protocol === "http:") ? url : null;
 }
 
-/** A comma-separated setting, trimmed and lowercased: domains, or whole emails. */
+/**
+ * Plain ASCII entries only, checked before lowercasing, for the same reason as
+ * emailDomainAllowed: "\u212Arace@example.com" would otherwise lowercase onto
+ * krace@example.com and hand someone else the team view.
+ */
+function parseManagerEmails(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((e) => e.trim())
+    .filter((e) => /^[\x21-\x7e]+$/.test(e))
+    .map((e) => e.toLowerCase());
+}
+
 export function parseDomains(raw: string): string[] {
   return raw.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
 }
@@ -102,7 +114,7 @@ export function oidcState(): OidcState {
       publicUrl: origin,
       callbackUrl: `${origin}${CALLBACK_PATH}`,
       providerName: env("OIDC_PROVIDER_NAME") || DEFAULT_PROVIDER_NAME,
-      managerEmails: parseDomains(env("OIDC_MANAGER_EMAILS")),
+      managerEmails: parseManagerEmails(env("OIDC_MANAGER_EMAILS")),
     },
   };
 }

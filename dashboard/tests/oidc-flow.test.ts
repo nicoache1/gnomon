@@ -332,6 +332,13 @@ describe("member sessions", () => {
     expect(await readSession(await memberToken())).toEqual({ kind: "manager" });
   });
 
+  it("ignores an OIDC_MANAGER_EMAILS entry that only lowercases onto a member's email", async () => {
+    // U+212A KELVIN SIGN lowercases to "k"; the entry is not krace@example.com.
+    process.env.OIDC_MANAGER_EMAILS = "\u212Arace@example.com";
+    const token = cookieValue(setCookies(await signIn({ ...GOOD, email: "krace@example.com" })).get(SESSION_COOKIE))!;
+    expect(await readSession(token)).toEqual({ kind: "member", email: "krace@example.com" });
+  });
+
   it("takes the team view away when the email leaves OIDC_MANAGER_EMAILS", async () => {
     process.env.OIDC_MANAGER_EMAILS = "grace@example.com";
     const token = await memberToken();

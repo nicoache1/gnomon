@@ -81,7 +81,7 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 | Variable | Required | What it does |
 |----------|----------|--------------|
 | `TEAM_TOKEN` | Yes, unless OIDC is on | Shared secret your team enters in the CLI to upload. It does not open the dashboard. Without OIDC the container won't start without it; with OIDC it is optional, and when unset nobody is asked for it |
-| `DASHBOARD_KEY` | Yes, to read the dashboard | The only secret that opens the dashboard, which shows every person's metrics. Give it only to whoever should see the whole team. Unset, empty or equal to `TEAM_TOKEN`, the dashboard stays closed; uploads keep working |
+| `DASHBOARD_KEY` | Yes, to read the dashboard, unless `OIDC_MANAGER_EMAILS` is set | The secret that opens the dashboard on every person's metrics. Give it only to whoever should see the whole team. Unset, empty or equal to `TEAM_TOKEN`, the key sign-in stays closed and only `OIDC_MANAGER_EMAILS` can see the team; uploads keep working |
 | `OIDC_ISSUER` | No, see [Signing in with your company account](#signing-in-with-your-company-account) | Your identity provider's issuer URL, e.g. `https://accounts.google.com` |
 | `OIDC_CLIENT_ID` | With OIDC | The client you registered with the provider |
 | `OIDC_CLIENT_SECRET` | With OIDC | That client's secret |
@@ -127,13 +127,13 @@ One person's profile for one month, with links to their previous and next months
 
 ## Signing in to the dashboard
 
-Reading the dashboard needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TOKEN` your team uploads with. Everyone who uploads has `TEAM_TOKEN`; only whoever should see the whole team gets `DASHBOARD_KEY`. The first visit opens a sign-in page, and the browser then keeps a session for 30 days.
+Seeing the whole team needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TOKEN` your team uploads with, or, with OIDC on, signing in under an email listed in `OIDC_MANAGER_EMAILS`. Everyone who uploads has `TEAM_TOKEN`; only whoever should see the whole team gets `DASHBOARD_KEY`. The first visit opens a sign-in page, and the browser then keeps a session for 30 days.
 
 Changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
 
 The key form stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Without OIDC, teammates cannot see their own profile on the dashboard; they read their results in the CLI.
 
-While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for `TEAM_TOKEN`, so whoever holds the dashboard key can paste it into the CLI sign-in or pass it to the team. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover `TEAM_TOKEN`: if a laptop with a session is lost, rotate `DASHBOARD_KEY`, which signs that browser out, and `TEAM_TOKEN`.
+While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for `TEAM_TOKEN`, so whoever holds the dashboard key can paste it into the CLI sign-in or pass it to the team. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover `TEAM_TOKEN`: if a laptop with a session is lost, rotate `DASHBOARD_KEY`, which signs that browser out, and `TEAM_TOKEN`. A manager signed in with the provider is signed out by removing their email from `OIDC_MANAGER_EMAILS` instead: rotating the key does not touch that session.
 
 `DASHBOARD_KEY` is still one shared secret, and without OIDC an upload does not prove who sent it, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
 
