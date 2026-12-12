@@ -10,22 +10,23 @@ export function columnFocus(data: { emphasis?: boolean }[]): number {
   return data.every((d) => d.emphasis === undefined) ? data.length - 1 : -1;
 }
 
+/** A column has data unless its value is null; 0 is a real score. */
+export function hasColumnData(value: number | null): value is number {
+  return value !== null && Number.isFinite(value);
+}
+
 /**
  * A column's height in px. Values are clamped to the chart's top so an explicit
- * `max` never lets a bar overflow; any positive value stays at least 6px tall;
- * zero (a month with no data) gets no bar at all, so it never reads as a low score.
+ * `max` never lets a bar overflow; any positive value stays at least 6px tall; a
+ * real 0 is a 2px baseline; a month with no data (null) gets no bar at all.
  */
-export function columnHeight(value: number, top: number, area: number): number {
-  if (value <= 0 || top <= 0) return 0;
+export function columnHeight(value: number | null, top: number, area: number): number {
+  if (!hasColumnData(value) || top <= 0) return 0;
+  if (value <= 0) return 2;
   return Math.max(6, Math.round((Math.min(value, top) / top) * area));
 }
 
-/** A column has data when its value is above 0; 0 or less means nobody was measured. */
-export function hasColumnData(value: number): boolean {
-  return value > 0;
-}
-
 /** The caption value for a column: the number, or "—" when there is no data. */
-export function columnValueText(value: number): string {
+export function columnValueText(value: number | null): string {
   return hasColumnData(value) ? String(value) : "—";
 }

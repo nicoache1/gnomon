@@ -404,6 +404,8 @@ describe("metrics", () => {
       const o = buildTeamOverview(db, "2026-06");
       expect(o.coverage).toEqual({ withCurrentMonth: 0, total: 1 });
       expect(o.avgAq).toBeNull();
+      // Nobody scored that month: the trend says "no data", never an AQ of 0.
+      expect(o.teamAqTrend).toEqual([{ monthKey: "2026-06", aq: null }]);
     });
 
     it("compares tokens/cost against the exact prior month, not a window-spanning total", () => {

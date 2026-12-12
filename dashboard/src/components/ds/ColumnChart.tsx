@@ -1,13 +1,14 @@
 import { columnFocus, columnHeight, columnValueText, hasColumnData } from "@/lib/chart";
 
-export type ColumnDatum = { label: string; value: number; emphasis?: boolean };
+/** `value` is null for a month with no data; 0 is a real score. */
+export type ColumnDatum = { label: string; value: number | null; emphasis?: boolean };
 
 /**
  * The landing's month blocks: wide rounded bars, the emphasised month in full
  * pink, the one before it a step lighter, older ones pale. The caption under
  * each bar reads "Jun · 74" — the value sits in its own span so it can be
- * found on its own. A value of 0 or less means no data: no bar, "—" as the value and
- * "no data" for screen readers.
+ * found on its own. A null value means no data: no bar, "—" as the value and "no data"
+ * for screen readers. A real 0 keeps a thin baseline and its number.
  */
 export function ColumnChart({
   data,
@@ -22,7 +23,7 @@ export function ColumnChart({
   max?: number;
   ariaLabel?: string;
 }) {
-  const top = max ?? Math.max(...data.map((d) => d.value), 1);
+  const top = max ?? Math.max(...data.map((d) => d.value ?? 0), 1);
   const focus = columnFocus(data);
   const barArea = height - 22; // room for the caption
 
@@ -35,7 +36,8 @@ export function ColumnChart({
       style={{ display: "flex", alignItems: "flex-end", gap: gap ?? "var(--space-5)", height }}
     >
       {data.map((d, i) => (
-        <div key={d.label} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: "var(--space-3)" }}>
+        // Short month labels repeat across years, so the index keeps keys unique.
+        <div key={`${i}-${d.label}`} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: "var(--space-3)" }}>
           <div
             style={{
               height: columnHeight(d.value, top, barArea),

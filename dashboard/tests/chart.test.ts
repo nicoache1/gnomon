@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnFocus, columnHeight, columnValueText } from "@/lib/chart";
+import { columnFocus, columnHeight, columnValueText, hasColumnData } from "@/lib/chart";
 
 describe("columnFocus", () => {
   it("focuses the bar marked as emphasised", () => {
@@ -22,15 +22,15 @@ describe("columnHeight", () => {
 
   it("keeps a small positive value visible", () => {
     expect(columnHeight(1, 100, 60)).toBe(6);
-  });
-
-  it("draws zero or no data as an empty slot, not a low score", () => {
-    expect(columnHeight(0, 100, 60)).toBe(0);
-    expect(columnHeight(-3, 100, 60)).toBe(0);
-  });
-
-  it("keeps a tiny positive value at the 6px floor", () => {
     expect(columnHeight(0.001, 100, 60)).toBe(6);
+  });
+
+  it("draws a real score of 0 as a thin baseline, not as missing", () => {
+    expect(columnHeight(0, 100, 60)).toBe(2);
+  });
+
+  it("draws no bar for a month with no data", () => {
+    expect(columnHeight(null, 100, 60)).toBe(0);
   });
 
   it("draws nothing when the chart has no top to scale against", () => {
@@ -43,12 +43,14 @@ describe("columnHeight", () => {
 });
 
 describe("columnValueText", () => {
-  it("prints a real value", () => {
+  it("prints a real value, including a real 0", () => {
     expect(columnValueText(74)).toBe("74");
+    expect(columnValueText(0)).toBe("0");
   });
 
-  it("prints a dash for a month with no data, never a score of 0", () => {
-    expect(columnValueText(0)).toBe("—");
-    expect(columnValueText(-1)).toBe("—");
+  it("prints a dash for a month with no data", () => {
+    expect(columnValueText(null)).toBe("—");
+    expect(hasColumnData(null)).toBe(false);
+    expect(hasColumnData(0)).toBe(true);
   });
 });
