@@ -105,20 +105,32 @@ describe("POST /api/login", () => {
     expect(res.headers.get("location")).toBe("/login?error=throttled&next=%2F");
   });
 
-  it("shares the throttle with the CLI sign-in, so two forms don't double the guesses", async () => {
-    for (let i = 0; i < 5; i++) {
-      await cliAuthPost(
-        postForm("http://test/api/cli-auth", {
-          team_token: "wrong",
-          name: "Ada",
-          email: "ada@example.com",
-          redirect_uri: "http://127.0.0.1:8799/callback",
-          count: "1",
-        })
-      );
-    }
+  const cliSignIn = (teamToken: string) =>
+    cliAuthPost(
+      postForm("http://test/api/cli-auth", {
+        team_token: teamToken,
+        name: "Ada",
+        email: "ada@example.com",
+        redirect_uri: "http://127.0.0.1:8799/callback",
+        count: "1",
+      })
+    );
+
+  it("does not let a valid CLI sign-in reset the dashboard key budget", async () => {
+    // An uploader holds TEAM_TOKEN; signing in with it must not buy more
+    // guesses at DASHBOARD_KEY.
+    for (let i = 0; i < 4; i++) await post({ dashboard_key: "wrong", next: "/" });
+    expect((await cliSignIn(TEST_TEAM_TOKEN)).status).toBe(302);
+    await post({ dashboard_key: "wrong", next: "/" });
     const res = await post({ dashboard_key: TEST_DASHBOARD_KEY, next: "/" });
     expect(res.headers.get("location")).toBe("/login?error=throttled&next=%2F");
     expect(sessionOf(res)).toBeNull();
+  });
+
+  it("keeps its own budget: wrong CLI tokens do not lock the dashboard sign-in", async () => {
+    for (let i = 0; i < 5; i++) await cliSignIn("wrong");
+    const res = await post({ dashboard_key: TEST_DASHBOARD_KEY, next: "/" });
+    expect(res.headers.get("location")).toBe("/");
+    expect(sessionOf(res)).not.toBeNull();
   });
 });

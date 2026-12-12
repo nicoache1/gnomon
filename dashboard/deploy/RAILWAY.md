@@ -37,7 +37,7 @@ In Railway, open **Templates → New Template** and add one service:
    Leave `TRUST_PROXY` unset. All traffic reaches the container through
    Railway's proxy, and with `TRUST_PROXY=1` the sign-in throttle would key on
    the leftmost `x-forwarded-for` address, which the client controls. Unset,
-   every client shares one throttle bucket, so a flood of wrong secrets can
+   every client shares one throttle bucket per secret, so a flood of wrong secrets can
    lock sign-in for a minute but cannot buy unlimited guesses.
 
    Leave `JWT_SECRET` unset as well. A service with a volume runs one replica,

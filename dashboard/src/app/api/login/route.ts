@@ -21,22 +21,22 @@ export async function POST(req: Request): Promise<Response> {
   // form shows the not-configured message itself.
   if (!dashboardKey()) return seeOther(`/login?${new URLSearchParams({ next })}`);
 
-  // The same throttle as the CLI sign-in: both forms guess a shared secret
-  // (DASHBOARD_KEY here, TEAM_TOKEN there), and one budget per address is the
-  // stricter choice. A browser posted this form, so it goes back to the form
+  // Its own budget, apart from the CLI sign-in's: an uploader holds TEAM_TOKEN,
+  // and a shared counter would let a valid CLI sign-in reset the guesses at
+  // DASHBOARD_KEY. A browser posted this form, so it goes back to the form
   // with a message, and the destination, rather than to a bare JSON 429.
-  if (isRateLimited(ip, now)) {
+  if (isRateLimited("dashboard-key", ip, now)) {
     console.warn(`[login] rate-limited failed auth from ${ip}`);
     return seeOther(`/login?${new URLSearchParams({ error: "throttled", next })}`);
   }
 
   if (!checkDashboardKey(form.get("dashboard_key") ?? "")) {
-    recordFail(ip, now);
+    recordFail("dashboard-key", ip, now);
     console.warn(`[login] invalid dashboard key from ${ip}`);
     const back = new URLSearchParams({ error: "invalid", next });
     return seeOther(`/login?${back}`);
   }
-  clearFails(ip);
+  clearFails("dashboard-key", ip);
 
   const res = seeOther(next);
   res.cookies.set(SESSION_COOKIE, await issueViewerSession(), {

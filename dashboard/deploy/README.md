@@ -179,7 +179,7 @@ otherwise — is wired separately.
 **Do not set `TRUST_PROXY=1` until port 80 is unreachable except through your
 proxy.** While the port is open to the internet, trusting `x-forwarded-for` lets
 any client mint a fresh sign-in throttle bucket per request and brute-force the
-shared `TEAM_TOKEN` unthrottled. See the comment block in
+shared `TEAM_TOKEN` or `DASHBOARD_KEY` unthrottled. See the comment block in
 `dashboard/src/lib/rate-limit.ts`.
 
 ## Troubleshooting

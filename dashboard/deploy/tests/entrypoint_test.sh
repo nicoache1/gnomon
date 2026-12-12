@@ -26,7 +26,7 @@ printf '%s\n' \
   > "$work/spaced"
 
 run() { # <mountinfo file> [DATA_DIR] -> combined output
-  PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DATA_DIR="${2:-/data}" GNOMON_MOUNTINFO="$1" \
+  PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DASHBOARD_KEY=dummy-dashboard DATA_DIR="${2:-/data}" GNOMON_MOUNTINFO="$1" \
     sh "$entrypoint" 2>&1 || true
 }
 
@@ -114,5 +114,22 @@ chmod +x "$work/badbin/readlink"
 out="$(PATH="$work/badbin:$work/bin:$PATH" TEAM_TOKEN=dummy DATA_DIR="$work/to-volume" \
   GNOMON_MOUNTINFO="$work/linked" sh "$entrypoint" 2>&1 || true)"
 check "starts the server even when readlink fails" "$out" "node started" match
+
+# DASHBOARD_KEY is optional at boot (uploads still work), but an unusable one
+# keeps every browser out, so the operator must hear about it in the logs.
+key_run() { # <DASHBOARD_KEY value> -> combined output
+  PATH="$work/bin:$PATH" TEAM_TOKEN=dummy DASHBOARD_KEY="$1" GNOMON_MOUNTINFO="$work/mounted" \
+    sh "$entrypoint" 2>&1 || true
+}
+out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/mounted" sh "$entrypoint" 2>&1 || true)"
+check "warns when DASHBOARD_KEY is unset" "$out" "WARNING: DASHBOARD_KEY" match
+check "still starts the server without DASHBOARD_KEY" "$out" "node started" match
+out="$(key_run "")"
+check "warns when DASHBOARD_KEY is empty" "$out" "WARNING: DASHBOARD_KEY" match
+out="$(key_run dummy)"
+check "warns when DASHBOARD_KEY equals TEAM_TOKEN" "$out" "WARNING: DASHBOARD_KEY" match
+check "never prints the key's value" "$out" "=dummy|: dummy" nomatch
+out="$(key_run another-secret)"
+quiet "stays quiet with a distinct DASHBOARD_KEY" "$out"
 
 exit "$fail"
