@@ -53,7 +53,10 @@ PLAN_SKILL_NEEDLES = ("brainstorm", "writing-plan", "plan", "spec", "office-hour
                       "autoplan", "grill", "ceo-review", "eng-review", "design-review",
                       # SDD planning phases run as Agent subagent_types (sdd-spec already
                       # matches "spec"); explore is grounding, not planning, so it's excluded.
-                      "sdd-propose", "sdd-design", "sdd-tasks")
+                      "sdd-propose", "sdd-design", "sdd-tasks",
+                      # Grooming an epic or a ticket into scoped work (epic-groom,
+                      # ticket-groom). Not a bare "sdd": sdd-apply/verify/archive build.
+                      "groom")
 # Extend (never replace) the built-in needles from the environment, so custom planning-skill
 # names are detectable without a code change. Comma-separated, e.g.
 # GNOMON_PLAN_SKILL_NEEDLES="roadmap,my-planner". Mirrors config.py's env-var convention.
@@ -515,7 +518,11 @@ _SHELL_TEST_RE = re.compile(
     r'|jest|vitest|mocha|jasmine|ava|cypress|playwright\s+test|wtr|web-test-runner|karma'
     r'|(?:node|tsx)\s+(?:[^\s;&|)]+\s+)*?--test'                     # node/tsx built-in runner
     # Go / Rust
-    r'|go\s+test|gotestsum|cargo\s+test|cargo\s+nextest'
+    # cargo: a toolchain (+nightly) or flags may come first; nextest, insta, llvm-cov and
+    # hack run the test suite too. check/clippy/build are not test runs.
+    r'|go\s+test|gotestsum'
+    r'|cargo(?:\s+(?:\+[^\s;&|)]+|-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?))*?'
+    r'\s+(?:test|t|nextest|insta\s+test|llvm-cov(?!\s+(?:report|clean|show-env))|hack\s+test)'
     # Ruby
     r'|rspec|minitest|rails\s+test|rake\s+(?:test|spec)'
     # PHP
@@ -533,8 +540,15 @@ _SHELL_TEST_RE = re.compile(
     r'|lein\s+(?:[^\s;&|)]+\s+)*?test|scala-cli\s+test'
     # .NET
     r'|dotnet\s+test|xunit|nunit'
-    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand)
-    r'|(?:npm|yarn|pnpm|bun)\s+(?:run\s+)?(?:test|t)'
+    # package-manager script aliases (incl. 'npm t' / 'yarn t' shorthand), also after a
+    # monorepo filter or flag: pnpm --filter web test, npm --prefix web test, yarn workspace
+    # A filter flag always takes its value, so a package named `test` is not the script.
+    r'|(?:npm|yarn|pnpm|bun)(?:\s+(?:(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)'
+    r'(?:=[^\s;&|)]+|\s+[^\s;&|)]+)'
+    r'|(?!(?:--filter|-F|-C|--dir|--prefix|-w|--workspace|--cwd)(?:[\s=]|$))'
+    r'-[-\w]*(?:=[^\s;&|)]+)?(?:\s+[^-\s;&|)][^\s;&|)]*)?'
+    r'|workspace\s+[^\s;&|)]+))*?\s+(?:run\s+)?(?:test|t)'
+    r'|just\s+test'
     # misc
     r'|bazel\s+test|elixir\s+test|mix\s+test|swift\s+test|flutter\s+test|deno\s+test|dart\s+test'
     r')(?=$|[\s;&|):])', re.I)   # trailing guard kills ava.json / nox/ / tox.ini / *cache; ':' keeps npm test:unit

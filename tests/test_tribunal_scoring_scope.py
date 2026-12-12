@@ -136,7 +136,9 @@ class TestLinkedWorkerRoutingPerSource(unittest.TestCase):
         self.assertEqual(stats["behavior"]["linked_model_routing_state"], "measured")
         self.assertEqual(by_source["claude"]["behavior"]["linked_model_routing_state"],
                          "measured")
-        # The linked worker belongs to its Claude parent, so Codex has no pair left to judge.
+        # The linked worker belongs to its Claude parent, so Codex has no pair left to
+        # judge. "measured" means no routing link was left incomplete; zero pairs on a
+        # source that supports routing is still measured, not unmeasured.
         self.assertEqual(by_source["codex"]["behavior"]["linked_model_routing_state"],
                          "measured")
 

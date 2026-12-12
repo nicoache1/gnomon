@@ -62,12 +62,25 @@ python3 -m unittest tests.test_documentation_contract -v
 ## Changing the scoring contract
 
 `SCORE_CONTRACT_ID` lives in `gnomon/scoring/versioning.py` (currently
-`20:20:20`). Any change to scoring inputs, AQ, or GStack requires bumping it
-**and** updating the version strings in `docs/metrics/scoring-reference.md`
+`21:21:21`). Any change to scoring inputs, AQ, or GStack requires bumping all three
+versions, adding a replay input-version boundary when persisted inputs cannot reproduce the
+new measure, appending the computed calibration fingerprint (never rewriting history), and
+updating the version strings in `docs/metrics/scoring-reference.md` and the metrics data.
 ([Scoring reference](https://xmartlabs.github.io/gnomon/metrics/scoring-reference/))
 that `test_documentation_contract.py` checks. Scores are only comparable across
 matching contract IDs — that's the entire point of the ID, so silent
 recalibration isn't acceptable.
+
+Before proposing a recalibration, load the `metrics-research` skill
+(`skills/metrics-research/SKILL.md`). It checks whether a model or harness change,
+rather than developer practice, moved a metric, and simulates each proposal on a real
+corpus before anyone decides. Every contract bump also adds an entry to
+`docs/metrics/whats-new.md`.
+
+To see how a contract bump moves one person's score, load the `metrics-version-diff`
+skill (`skills/metrics-version-diff/SKILL.md`). It scores the same local corpus with two
+gnomon versions and explains each axis move as a documented measurement change, a suspect
+measurement for `skills/miraudit`, or a practice gap.
 
 ## Code style
 

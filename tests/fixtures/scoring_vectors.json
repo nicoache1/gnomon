@@ -3,7 +3,7 @@
     "expected": {
       "aggregate": {
         "aq_diagnostic": {
-          "aq_0_100": 85,
+          "aq_0_100": 87,
           "pillars": [
             {
               "name": "Breadth",
@@ -12,7 +12,7 @@
             },
             {
               "name": "Craft",
-              "score": 92.5,
+              "score": 100.0,
               "weight": 35
             },
             {
@@ -26,7 +26,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -292,7 +292,13 @@
       "by_source": {
         "claude": {
           "aq": {
-            "aq_0_100": 85,
+            "aq_0_100": 87,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.7,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 1500,
               "cli_distinct": 25,
@@ -377,42 +383,10 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 1.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 35.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 80,
-                      "review_skills_per_call": 0.02,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 120,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 4000
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.7,
-                    "score": 17.5,
-                    "signals": {
-                      "planning_ratio": 0.7
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Context Intelligence",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "coverage": 0.72,
                       "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -422,13 +396,13 @@
                       "total_sessions": 40,
                       "write_sessions": 25
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
                     "name": "Compounding",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "compounding_skills_matched": true,
                       "compounding_writes": 20,
@@ -436,11 +410,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 4000
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 92.5,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 100.0,
                 "weight": 35
               },
               {
@@ -507,7 +484,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -917,13 +894,13 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
       "aggregate": {
         "aq_diagnostic": {
-          "aq_0_100": 38,
+          "aq_0_100": 42,
           "pillars": [
             {
               "name": "Breadth",
@@ -932,7 +909,7 @@
             },
             {
               "name": "Craft",
-              "score": 19.5,
+              "score": 30.0,
               "weight": 35
             },
             {
@@ -946,11 +923,11 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Apprentice"
         },
         "archetype": {
-          "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is craft \u2014 that's where the next gain is.",
+          "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is breadth \u2014 that's where the next gain is.",
           "title": "Apprentice"
         },
         "canonical_aq": "profile.aq",
@@ -1210,7 +1187,13 @@
       "by_source": {
         "cursor": {
           "aq": {
-            "aq_0_100": 38,
+            "aq_0_100": 42,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.3,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 100,
               "cli_distinct": 8,
@@ -1300,38 +1283,6 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 0.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 0.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 0,
-                      "review_skills_per_call": 0.0,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 5,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 500
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.3,
-                    "score": 7.5,
-                    "signals": {
-                      "planning_ratio": 0.3
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Context Intelligence",
                     "normalized_score": 0.0,
@@ -1345,7 +1296,7 @@
                       "total_sessions": 10,
                       "write_sessions": 8
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
@@ -1356,7 +1307,7 @@
                       "total": 2,
                       "weight_scored": 0.4
                     },
-                    "score": 12.0,
+                    "score": 30.0,
                     "signals": {
                       "compounding_skills_matched": false,
                       "compounding_writes": 1,
@@ -1364,11 +1315,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 500
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 19.5,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 30.0,
                 "weight": 35
               },
               {
@@ -1415,7 +1369,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 6.0,
               "state": "withheld_unvalidated_band"
@@ -1427,7 +1381,7 @@
             }
           },
           "archetype": {
-            "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is craft \u2014 that's where the next gain is.",
+            "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is breadth \u2014 that's where the next gain is.",
             "title": "Apprentice"
           },
           "growth_edges": [
@@ -1743,13 +1697,13 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
       "aggregate": {
         "aq_diagnostic": {
-          "aq_0_100": 80,
+          "aq_0_100": 82,
           "pillars": [
             {
               "name": "Breadth",
@@ -1758,7 +1712,7 @@
             },
             {
               "name": "Craft",
-              "score": 84.4,
+              "score": 92.2,
               "weight": 35
             },
             {
@@ -1772,7 +1726,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -2039,7 +1993,13 @@
       "by_source": {
         "claude": {
           "aq": {
-            "aq_0_100": 85,
+            "aq_0_100": 87,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.7,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 1500,
               "cli_distinct": 25,
@@ -2124,42 +2084,10 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 1.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 35.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 80,
-                      "review_skills_per_call": 0.02,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 120,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 4000
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.7,
-                    "score": 17.5,
-                    "signals": {
-                      "planning_ratio": 0.7
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Context Intelligence",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "coverage": 0.72,
                       "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -2169,13 +2097,13 @@
                       "total_sessions": 40,
                       "write_sessions": 25
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
                     "name": "Compounding",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "compounding_skills_matched": true,
                       "compounding_writes": 20,
@@ -2183,11 +2111,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 4000
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 92.5,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 100.0,
                 "weight": 35
               },
               {
@@ -2254,7 +2185,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -2511,7 +2442,13 @@
         },
         "cursor": {
           "aq": {
-            "aq_0_100": 38,
+            "aq_0_100": 42,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.3,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 100,
               "cli_distinct": 8,
@@ -2601,38 +2538,6 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 0.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 0.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 0,
-                      "review_skills_per_call": 0.0,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 5,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 500
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.3,
-                    "score": 7.5,
-                    "signals": {
-                      "planning_ratio": 0.3
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Context Intelligence",
                     "normalized_score": 0.0,
@@ -2646,7 +2551,7 @@
                       "total_sessions": 10,
                       "write_sessions": 8
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
@@ -2657,7 +2562,7 @@
                       "total": 2,
                       "weight_scored": 0.4
                     },
-                    "score": 12.0,
+                    "score": 30.0,
                     "signals": {
                       "compounding_skills_matched": false,
                       "compounding_writes": 1,
@@ -2665,11 +2570,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 500
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 19.5,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 30.0,
                 "weight": 35
               },
               {
@@ -2716,7 +2624,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 6.0,
               "state": "withheld_unvalidated_band"
@@ -2728,7 +2636,7 @@
             }
           },
           "archetype": {
-            "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is craft \u2014 that's where the next gain is.",
+            "quote": "Still developing \u2014 the habits aren't compounding yet. Your thinnest pillar is breadth \u2014 that's where the next gain is.",
             "title": "Apprentice"
           },
           "growth_edges": [
@@ -3194,13 +3102,13 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
       "aggregate": {
         "aq_diagnostic": {
-          "aq_0_100": 79,
+          "aq_0_100": 73,
           "pillars": [
             {
               "name": "Breadth",
@@ -3209,7 +3117,7 @@
             },
             {
               "name": "Craft",
-              "score": 76.5,
+              "score": 60.0,
               "weight": 35
             },
             {
@@ -3223,12 +3131,12 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
-          "tier": "Advanced"
+          "score_contract_id": "21:21:21",
+          "tier": "Proficient"
         },
         "archetype": {
-          "quote": "You operate at the top \u2014 broad machinery, well used. Your thinnest pillar is breadth \u2014 that's where the next gain is.",
-          "title": "Advanced"
+          "quote": "Proficient and consistent, but not yet at the top tier. Your thinnest pillar is craft \u2014 that's where the next gain is.",
+          "title": "Proficient"
         },
         "canonical_aq": "profile.aq",
         "combination": {
@@ -3489,7 +3397,13 @@
       "by_source": {
         "claude-boundary": {
           "aq": {
-            "aq_0_100": 79,
+            "aq_0_100": 73,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.7,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 1500,
               "cli_distinct": 25,
@@ -3574,42 +3488,10 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 1.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 35.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 80,
-                      "review_skills_per_call": 0.02,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 120,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 4000
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.7,
-                    "score": 17.5,
-                    "signals": {
-                      "planning_ratio": 0.7
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Context Intelligence",
                     "normalized_score": 0.2,
-                    "score": 4.0,
+                    "score": 10.0,
                     "signals": {
                       "coverage": 0.12,
                       "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -3619,13 +3501,13 @@
                       "total_sessions": 40,
                       "write_sessions": 25
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
                     "name": "Compounding",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "compounding_skills_matched": true,
                       "compounding_writes": 20,
@@ -3633,11 +3515,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 4000
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 76.5,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 60.0,
                 "weight": 35
               },
               {
@@ -3704,20 +3589,20 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
             },
-            "tier": "Advanced",
+            "tier": "Proficient",
             "tool_diversity": {
               "distinct": 30,
               "entropy": 0.8
             }
           },
           "archetype": {
-            "quote": "You operate at the top \u2014 broad machinery, well used. Your thinnest pillar is breadth \u2014 that's where the next gain is.",
-            "title": "Advanced"
+            "quote": "Proficient and consistent, but not yet at the top tier. Your thinnest pillar is craft \u2014 that's where the next gain is.",
+            "title": "Proficient"
           },
           "growth_edges": [
             {
@@ -4099,13 +3984,13 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "expected": {
       "aggregate": {
         "aq_diagnostic": {
-          "aq_0_100": 8,
+          "aq_0_100": 14,
           "pillars": [
             {
               "name": "Breadth",
@@ -4114,7 +3999,7 @@
             },
             {
               "name": "Craft",
-              "score": 6.0,
+              "score": 24.0,
               "weight": 35
             },
             {
@@ -4128,7 +4013,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Novice"
         },
         "archetype": {
@@ -4388,7 +4273,13 @@
       "by_source": {
         "no-tool-activity": {
           "aq": {
-            "aq_0_100": 8,
+            "aq_0_100": 14,
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 0,
               "cli_distinct": 0,
@@ -4462,42 +4353,10 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "name": "Verification",
-                    "normalized_score": 0.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 0.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 0,
-                      "review_skills_per_call": null,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 0,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 0
-                    },
-                    "weight": 44
-                  },
-                  {
-                    "base_weight": 25,
-                    "name": "Grounding",
-                    "normalized_score": 0.0,
-                    "score": 0.0,
-                    "signals": {
-                      "planning_ratio": 0
-                    },
-                    "weight": 31
-                  },
-                  {
                     "base_weight": 20,
                     "name": "Compounding",
                     "normalized_score": 0.24,
-                    "score": 6.0,
+                    "score": 24.0,
                     "signals": {
                       "compounding_skills_matched": false,
                       "compounding_writes": 0,
@@ -4505,14 +4364,15 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 0
                     },
-                    "weight": 25
+                    "weight": 100
                   }
                 ],
                 "name": "Craft",
                 "not_applicable": [
+                  "Verification",
                   "Context Intelligence"
                 ],
-                "score": 6.0,
+                "score": 24.0,
                 "weight": 35
               },
               {
@@ -4579,7 +4439,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 0,
               "state": "withheld_unvalidated_band"
@@ -4915,7 +4775,7 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   },
   {
     "bucket_metadata": [
@@ -5085,7 +4945,7 @@
             },
             {
               "name": "Craft",
-              "score": 93.3,
+              "score": 94.2,
               "weight": 35
             },
             {
@@ -5099,7 +4959,7 @@
               "weight": 15
             }
           ],
-          "score_contract_id": "20:20:20",
+          "score_contract_id": "21:21:21",
           "tier": "Advanced"
         },
         "archetype": {
@@ -5388,6 +5248,12 @@
               ],
               "full_aq": 81
             },
+            "descriptive": {
+              "grounding": {
+                "planning_ratio": 0.5,
+                "planning_ratio_without_thinking": null
+              }
+            },
             "mcp_vs_cli": {
               "cli_calls": 1500,
               "cli_distinct": 25,
@@ -5610,104 +5476,6 @@
               {
                 "axes": [
                   {
-                    "base_weight": 35,
-                    "components": [
-                      {
-                        "effective_weight": 0.65,
-                        "id": "recent_30d",
-                        "normalized_score": 1.0,
-                        "partial_terms": {
-                          "scored": 1,
-                          "total": 2,
-                          "weight_scored": 0.5
-                        },
-                        "score": 35.0,
-                        "signals": {
-                          "eligible_change_sessions": 0,
-                          "review_skills": 80,
-                          "review_skills_per_call": 0.02,
-                          "review_skills_per_call_target": 0.004,
-                          "shell_test_runs": 100,
-                          "test_coverage": null,
-                          "test_covered_change_sessions": null,
-                          "tool_calls": 4000
-                        }
-                      },
-                      {
-                        "effective_weight": 0.35,
-                        "id": "full_window",
-                        "normalized_score": 1.0,
-                        "partial_terms": {
-                          "scored": 1,
-                          "total": 2,
-                          "weight_scored": 0.5
-                        },
-                        "score": 35.0,
-                        "signals": {
-                          "eligible_change_sessions": 0,
-                          "review_skills": 80,
-                          "review_skills_per_call": 0.02,
-                          "review_skills_per_call_target": 0.004,
-                          "shell_test_runs": 30,
-                          "test_coverage": null,
-                          "test_covered_change_sessions": null,
-                          "tool_calls": 4000
-                        }
-                      }
-                    ],
-                    "name": "Verification",
-                    "normalized_score": 1.0,
-                    "partial_terms": {
-                      "scored": 1,
-                      "total": 2,
-                      "weight_scored": 0.5
-                    },
-                    "score": 35.0,
-                    "signals": {
-                      "eligible_change_sessions": 0,
-                      "review_skills": 80,
-                      "review_skills_per_call": 0.02,
-                      "review_skills_per_call_target": 0.004,
-                      "shell_test_runs": 100,
-                      "test_coverage": null,
-                      "test_covered_change_sessions": null,
-                      "tool_calls": 4000
-                    },
-                    "weight": 35
-                  },
-                  {
-                    "base_weight": 25,
-                    "components": [
-                      {
-                        "effective_weight": 0.65,
-                        "id": "recent_30d",
-                        "normalized_score": 1.0,
-                        "partial_terms": null,
-                        "score": 25.0,
-                        "signals": {
-                          "planning_ratio": 1.0
-                        }
-                      },
-                      {
-                        "effective_weight": 0.35,
-                        "id": "full_window",
-                        "normalized_score": 0.5,
-                        "partial_terms": null,
-                        "score": 12.5,
-                        "signals": {
-                          "planning_ratio": 0.5
-                        }
-                      }
-                    ],
-                    "name": "Grounding",
-                    "normalized_score": 0.825,
-                    "score": 20.6,
-                    "signals": {
-                      "planning_ratio": 1.0
-                    },
-                    "weight": 25
-                  },
-                  {
                     "base_weight": 20,
                     "components": [
                       {
@@ -5715,7 +5483,7 @@
                         "id": "recent_30d",
                         "normalized_score": 1.0,
                         "partial_terms": null,
-                        "score": 20.0,
+                        "score": 50.0,
                         "signals": {
                           "coverage": 1.0,
                           "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -5731,7 +5499,7 @@
                         "id": "full_window",
                         "normalized_score": 0.666666666666667,
                         "partial_terms": null,
-                        "score": 13.3,
+                        "score": 33.3,
                         "signals": {
                           "coverage": 0.4,
                           "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -5745,7 +5513,7 @@
                     ],
                     "name": "Context Intelligence",
                     "normalized_score": 0.8833333333333334,
-                    "score": 17.7,
+                    "score": 44.2,
                     "signals": {
                       "coverage": 1.0,
                       "grounded_session_rule": "knowledge-MCP call OR explore-class project/data/design MCP call before a later Edit/Write/MultiEdit/NotebookEdit in the same session",
@@ -5755,7 +5523,7 @@
                       "total_sessions": 10,
                       "write_sessions": 10
                     },
-                    "weight": 20
+                    "weight": 50
                   },
                   {
                     "base_weight": 20,
@@ -5765,7 +5533,7 @@
                         "id": "recent_30d",
                         "normalized_score": 1.0,
                         "partial_terms": null,
-                        "score": 20.0,
+                        "score": 50.0,
                         "signals": {
                           "compounding_skills_matched": true,
                           "compounding_writes": 20,
@@ -5779,7 +5547,7 @@
                         "id": "full_window",
                         "normalized_score": 1.0,
                         "partial_terms": null,
-                        "score": 20.0,
+                        "score": 50.0,
                         "signals": {
                           "compounding_skills_matched": true,
                           "compounding_writes": 20,
@@ -5791,7 +5559,7 @@
                     ],
                     "name": "Compounding",
                     "normalized_score": 1.0,
-                    "score": 20.0,
+                    "score": 50.0,
                     "signals": {
                       "compounding_skills_matched": true,
                       "compounding_writes": 20,
@@ -5799,11 +5567,14 @@
                       "compounding_writes_per_call_target": 0.0018,
                       "tool_calls": 4000
                     },
-                    "weight": 20
+                    "weight": 50
                   }
                 ],
                 "name": "Craft",
-                "score": 93.3,
+                "not_applicable": [
+                  "Verification"
+                ],
+                "score": 94.2,
                 "weight": 35
               },
               {
@@ -5966,7 +5737,7 @@
                 "weight": 15
               }
             ],
-            "score_contract_id": "20:20:20",
+            "score_contract_id": "21:21:21",
             "steering_leverage": {
               "actions_per_prompt": 13.0,
               "state": "withheld_unvalidated_band"
@@ -6369,6 +6140,6 @@
         }
       }
     },
-    "scoring_inputs_version": 20
+    "scoring_inputs_version": 21
   }
 ]
