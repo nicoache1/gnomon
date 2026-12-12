@@ -1,3 +1,4 @@
+import { teamTokenConfigured } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
 import { publicOrigin } from "@/lib/public-origin";
 import { SESSION_COOKIE, verifyViewerSession } from "@/lib/session";
@@ -29,7 +30,10 @@ function fromThisSite(req: Request): boolean {
  * DASHBOARD_KEY, not TEAM_TOKEN: revealing the upload secret to them is
  * deliberate, since whoever reads the whole team also hands out the token.
  * Rotating DASHBOARD_KEY ends every session; rotating TEAM_TOKEN alone does
- * not, and the button then reveals the new token.
+ * not, and the button then reveals the new token. Members signed in with OIDC
+ * never get it: with TEAM_TOKEN set, it limits uploads to the people the
+ * manager handed it to. With OIDC on and no TEAM_TOKEN there is nothing to
+ * reveal.
  */
 export async function POST(req: Request): Promise<Response> {
   if (!(await verifyViewerSession(sessionCookie(req)))) {
@@ -37,6 +41,9 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (!fromThisSite(req)) {
     return Response.json({ error: "forbidden" }, { status: 403, headers: NO_STORE });
+  }
+  if (!teamTokenConfigured()) {
+    return Response.json({ error: "not found" }, { status: 404, headers: NO_STORE });
   }
   console.info(`[team-token] revealed to a page session from ${clientIp(req)}`);
   return Response.json({ token: process.env.TEAM_TOKEN }, { headers: NO_STORE });

@@ -1,13 +1,60 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, verifyViewerSession } from "@/lib/session";
+import { teamTokenConfigured } from "@/lib/auth";
+import { getDb, getPersonByEmail, uploadedMonths, type Db } from "@/lib/db";
+import { oidcSettings } from "@/lib/oidc-config";
+import { SESSION_COOKIE, readSession, type Session } from "@/lib/session";
+
+type Person = { id: number; email: string; name: string };
+
+/**
+ * Who is reading. The manager (DASHBOARD_KEY) sees everyone; a member (OIDC)
+ * sees only their own person, which is null until their first upload, since
+ * signing in to the pages never creates one.
+ */
+export type Viewer = { kind: "manager" } | { kind: "member"; email: string; person: Person | null };
+
+export function resolveViewer(db: Db, session: Session): Viewer {
+  if (session.kind === "manager") return { kind: "manager" };
+  return { kind: "member", email: session.email, person: getPersonByEmail(db, session.email) ?? null };
+}
 
 /**
  * Called first by every dashboard page. proxy.ts already redirects requests
  * without a session; checking again next to the data means a matcher mistake
- * cannot quietly publish the team's metrics.
+ * cannot quietly publish the team's metrics. Each page then applies its own
+ * rule for members (canSeeProfile, memberHome).
  */
-export async function requireViewer(): Promise<void> {
-  const session = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!(await verifyViewerSession(session))) redirect("/login");
+export async function requireViewer(): Promise<Viewer> {
+  const session = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session) redirect("/login");
+  return resolveViewer(getDb(), session);
+}
+
+/**
+ * A member's landing page: the month they asked for (the header's month
+ * picker sends everyone to `/?month=`) when they uploaded it, else their
+ * latest, or null before the first upload.
+ */
+export function memberHome(db: Db, personId: number, month?: string): string | null {
+  const months = uploadedMonths(db, personId).map((m) => m.monthKey);
+  const target = month && months.includes(month) ? month : months.at(-1);
+  return target ? `/p/${personId}/${target}` : null;
+}
+
+export function canSeeProfile(viewer: Viewer, personId: number): boolean {
+  return viewer.kind === "manager" || viewer.person?.id === personId;
+}
+
+/**
+ * The upload guide's sign-in step. `reveal`: the manager may reveal TEAM_TOKEN.
+ * `ask-manager`: a member needs it but never sees it here; it exists to limit
+ * uploads to people the manager gave it to. `none`: no token to mention.
+ */
+export type UploadSignIn = { provider: string | null; token: "reveal" | "ask-manager" | "none" };
+
+export function uploadSignIn(viewer: Viewer): UploadSignIn {
+  const provider = oidcSettings()?.providerName ?? null;
+  if (!teamTokenConfigured()) return { provider, token: "none" };
+  return { provider, token: viewer.kind === "manager" ? "reveal" : "ask-manager" };
 }

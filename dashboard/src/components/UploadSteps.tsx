@@ -1,24 +1,52 @@
 import { CopyCommand } from "@/components/CopyCommand";
 import { RevealToken } from "@/components/RevealToken";
+import type { UploadSignIn } from "@/lib/viewer";
 
-/** How a teammate gets a month onto this dashboard, in the order they do it. */
-export function UploadSteps({ command }: { command: string }) {
+/**
+ * How a teammate gets a month onto this dashboard, in the order they do it.
+ * `forSelf`: a member reading their own empty profile, not the manager
+ * setting up the team.
+ */
+export function UploadSteps({
+  command,
+  signIn,
+  forSelf = false,
+}: {
+  command: string;
+  signIn: UploadSignIn;
+  forSelf?: boolean;
+}) {
   return (
     <ol className="gn-steps">
       <Step n={1} title="Run this in a terminal">
         <CopyCommand command={command} />
       </Step>
-      <Step n={2} title="Sign in with the team token">
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
-          <span>A browser tab opens. Paste the team token there:</span>
-          <RevealToken />
-        </div>
+      <Step n={2} title={signIn.provider ? `Sign in with ${signIn.provider}` : "Sign in with the team token"}>
+        <SignInStep signIn={signIn} />
       </Step>
       <Step n={3} title="Refresh this page">
-        Their month shows up here, scored. Everyone else repeats steps 1 and 2.
+        {forSelf
+          ? "Your month shows up here, scored."
+          : "Their month shows up here, scored. Everyone else repeats steps 1 and 2."}
       </Step>
     </ol>
   );
+}
+
+function SignInStep({ signIn }: { signIn: UploadSignIn }) {
+  const signInThere = signIn.provider ? `, then sign in with ${signIn.provider}` : "";
+  if (signIn.token === "reveal") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+        <span>A browser tab opens. Paste the team token there{signInThere}:</span>
+        <RevealToken />
+      </div>
+    );
+  }
+  if (signIn.token === "ask-manager") {
+    return <span>A browser tab opens. Paste the team token your manager gave you{signInThere}.</span>;
+  }
+  return <span>A browser tab opens. Sign in with {signIn.provider} there.</span>;
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
