@@ -31,6 +31,18 @@ run() { # <mountinfo file> [DATA_DIR] -> combined output
 }
 
 fail=0
+# A quiet start: no warning, AND the server started. Without the second half an
+# entrypoint that aborted before printing anything would pass as "quiet".
+quiet() { # <description> <output>
+  if ! grep -q "WARNING" <<<"$2" && grep -q "node started" <<<"$2"; then
+    echo "ok   - $1"
+  else
+    echo "FAIL - $1"
+    printf '%s\n' "$2" | sed 's/^/       /'
+    fail=1
+  fi
+}
+
 check() { # <description> <output> <extended-regex> <expect: match|nomatch>
   if grep -Eq "$3" <<<"$2"; then found=match; else found=nomatch; fi
   if [ "$found" = "$4" ]; then
@@ -47,20 +59,20 @@ check "warns when /data is not a mount" "$out" "WARNING: /data is not a mounted 
 check "still starts the server without a mount" "$out" "node started" match
 
 out="$(run "$work/mounted")"
-check "stays quiet when /data is a mount" "$out" "WARNING" nomatch
+quiet "stays quiet when /data is a mount" "$out"
 check "starts the server with a mount" "$out" "node started" match
 
 out="$(run "$work/does-not-exist")"
-check "stays quiet where there is no mount table to read" "$out" "WARNING" nomatch
+quiet "stays quiet where there is no mount table to read" "$out"
 
 out="$(run "$work/mounted" /data/gnomon)"
-check "stays quiet when the data directory sits inside a mount" "$out" "WARNING" nomatch
+quiet "stays quiet when the data directory sits inside a mount" "$out"
 
 out="$(run "$work/mounted" /data/)"
-check "stays quiet with a trailing slash on the data directory" "$out" "WARNING" nomatch
+quiet "stays quiet with a trailing slash on the data directory" "$out"
 
 out="$(run "$work/spaced" "/srv/my data")"
-check "decodes escaped spaces in the mount table" "$out" "WARNING" nomatch
+quiet "decodes escaped spaces in the mount table" "$out"
 
 out="$(run "$work/mounted" /database)"
 check "a sibling path with the same prefix is not inside the mount" "$out" "WARNING: /database" match
@@ -69,7 +81,7 @@ out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/unmounted
 check "defaults the data directory to /data" "$out" "WARNING: /data is not a mounted volume" match
 
 out="$(PATH="$work/bin:$PATH" TEAM_TOKEN=dummy GNOMON_MOUNTINFO="$work/unmounted" sh "$entrypoint" 2>/dev/null || true)"
-check "writes the warning to stderr, not stdout" "$out" "WARNING" nomatch
+quiet "writes the warning to stderr, not stdout" "$out"
 
 # A symlinked data directory counts where it points. pwd -P because the
 # temporary directory itself may sit behind a symlink (/var on macOS).
@@ -82,7 +94,7 @@ printf '%s\n' \
   "23 22 8:1 /x $real/volume rw,relatime - ext4 /dev/sda1 rw" \
   > "$work/linked"
 out="$(run "$work/linked" "$work/to-volume")"
-check "follows a symlink into a mount" "$out" "WARNING" nomatch
+quiet "follows a symlink into a mount" "$out"
 out="$(run "$work/linked" "$work/to-plain")"
 check "warns for a symlink to an unmounted directory" "$out" "WARNING" match
 
@@ -93,7 +105,7 @@ printf '%s\n' \
   "23 22 8:1 /x $real/back\\134slash rw,relatime - ext4 /dev/sda1 rw" \
   > "$work/backslash"
 out="$(run "$work/backslash" "$real/back\\slash")"
-check "decodes escaped backslashes and keeps them in the data path" "$out" "WARNING" nomatch
+quiet "decodes escaped backslashes and keeps them in the data path" "$out"
 
 # The check is advisory: a failing readlink must not stop the server.
 mkdir "$work/badbin"
