@@ -265,7 +265,7 @@ function TeamSummaryCard({
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
         {o.pillarAverages.map((p) => (
-          <PillarBar key={p.name} name={p.name} weight={`${p.weight}%`} value={Math.round(p.avgScore)} max={p.weight} />
+          <PillarBar key={p.name} name={p.name} weight={`${p.weight}%`} value={Math.round(p.avgScore)} />
         ))}
       </div>
     </Card>

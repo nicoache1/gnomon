@@ -123,16 +123,19 @@ export function makeSummary(overrides: Record<string, any> = {}) {
       aq: {
         aq_0_100: 93,
         tier: "Elite",
+        // Real compute_aq shape: each pillar score is 0-100 (the sum of its axis
+        // points), weight is its % share of AQ, and each axis score is points out
+        // of that axis's weight. 0.30*96 + 0.35*94 + 0.20*90 + 0.15*88 = 92.9.
         pillars: [
           {
             name: "Breadth",
             weight: 30,
-            score: 27.0,
+            score: 96.0,
             axes: [{ name: "Discipline", weight: 10, score: 1.2, signals: {} }],
           },
-          { name: "Craft", weight: 35, score: 33.0, axes: [] },
-          { name: "Efficiency", weight: 20, score: 18.0, axes: [] },
-          { name: "Savvy", weight: 15, score: 15.0, axes: [] },
+          { name: "Craft", weight: 35, score: 94.0, axes: [] },
+          { name: "Efficiency", weight: 20, score: 90.0, axes: [] },
+          { name: "Savvy", weight: 15, score: 88.0, axes: [] },
         ],
       },
       archetype: { title: "Blueprint, then bulldozer", quote: "Plan wide, then grind narrow" },
