@@ -57,6 +57,17 @@ test.describe("Flow 1 · a fresh deployment", () => {
     await expect(page.getByRole("button", { name: "Reveal team token" })).toBeVisible();
   });
 
+  test("revealing after the session is gone asks to sign in again, never shows the token", async ({ page, context }) => {
+    await page.goto(EMPTY);
+    await context.clearCookies();
+
+    await page.getByRole("button", { name: "Reveal team token" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Your session expired" })).toHaveText(
+      "Your session expired. Reload the page to sign in again."
+    );
+    await expect(page.getByText("e2e-team-token")).toHaveCount(0);
+  });
+
   test("a seeded dashboard shows the team instead", async ({ page }) => {
     await page.goto(SEEDED);
     await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();

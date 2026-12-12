@@ -33,6 +33,11 @@ export function RevealToken() {
         setState({ kind: "error", message: "Your session expired. Reload the page to sign in again." });
         return;
       }
+      if (res.status === 403) {
+        // Retrying cannot fix this: the server could not tell the request came from this page.
+        setState({ kind: "error", message: "The server refused this request. Copy the token from whoever set up the dashboard." });
+        return;
+      }
       const body = (await res.json()) as { token?: string };
       if (!res.ok || !body.token) throw new Error(`status ${res.status}`);
       setState({ kind: "shown", token: body.token });

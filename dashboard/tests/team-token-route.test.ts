@@ -26,6 +26,12 @@ describe("POST /api/team-token", () => {
     expect(res.status).toBe(200);
   });
 
+  it("finds the session among the browser's other cookies", async () => {
+    const cookie = `theme=dark; ${await signedIn()}; other=a=b`;
+    const res = await reveal({ cookie, origin: ORIGIN });
+    expect(res.status).toBe(200);
+  });
+
   it("refuses without a page session", async () => {
     const res = await reveal({ origin: ORIGIN });
     expect(res.status).toBe(401);
