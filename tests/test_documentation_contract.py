@@ -41,9 +41,9 @@ class TestPublicDocumentationContract(unittest.TestCase):
 
     def test_public_docs_publish_current_contract_only(self):
         expected = (
-            "scoring inputs version 20",
-            "AQ version 20",
-            "GStack version 20",
+            "scoring inputs version 21",
+            "AQ version 21",
+            "GStack version 21",
             SCORE_CONTRACT_ID,
         )
         document = self.reference
@@ -109,7 +109,7 @@ class TestPublicDocumentationContract(unittest.TestCase):
             encoding="utf-8")
         calibration = (ROOT / "gnomon" / "scoring" / "calibration.py").read_text(
             encoding="utf-8")
-        self.assertEqual(SCORE_CONTRACT_ID, "20:20:20")
+        self.assertEqual(SCORE_CONTRACT_ID, "21:21:21")
         self.assertEqual(HARNESS_TEAM_SESSION_TYPES, 3)
         self.assertEqual(HARNESS_BELOW_TEAM_CREDIT, 0.6)
         self.assertIn("unmeasured delegation", source)

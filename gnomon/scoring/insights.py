@@ -252,10 +252,6 @@ def _growth_edges_pool(stats, scores):
                 lead + f'<b>{round(sig.get("cli_share", 0) * 100)}%</b> of tool traffic goes through '
                 f'CLIs (vs MCP). Prefer CLIs for bulk operations and load MCP schemas on demand — '
                 f'a leaner context buys longer, sharper runs.')
-        if axis == "Grounding":
-            return ("Read before you write", "Make the agent explore before it edits",
-                lead + f'Your explore-to-doing ratio is <b>{sig.get("planning_ratio", 0)}</b> — edits '
-                f'outpace reading. Ask for a read-the-code pass before changes; grounded edits fail less.')
         return None
 
     for p in (stats.get("agentic") or {}).get("pillars", []):

@@ -43,6 +43,7 @@ from gnomon.scoring.versioning import (
     IncompatibleScoreContract, SCORE_CONTRACT_ID, SCORING_INPUTS_VERSION,
     SKILL_DEDUP_INPUTS_VERSION, TOP_LEVEL_ACTIONS_INPUTS_VERSION,
     MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
+    CHANGE_SESSION_COVERAGE_INPUTS_VERSION,
 )
 
 # Sentinel for "this payload has no `context.window_months` key at all", which is a
@@ -494,6 +495,12 @@ class BlendedAqExact(unittest.TestCase):
         # the score (full-window dilutes the two; recent_30d sees only the edits).
         for i in range(5):
             rows += _dense_session(f"recent-{i}", recent_ts + timedelta(hours=i), calls=40, tool="Edit")
+        # S9 took Grounding (the Read-vs-Edit contrast) out of the score, so the recent slice
+        # also uses tools the history never touched: the two windows then differ on a scored
+        # axis and the blend still moves the AQ.
+        for i, tool in enumerate(("Grep", "Glob", "Write", "WebFetch", "NotebookEdit")):
+            rows += _dense_session(f"recent-wide-{i}", recent_ts + timedelta(hours=6 + i),
+                                   calls=40, tool=tool)
         cls._stats, summary = _run_claude_summary(cls, rows)
         bucket_since = (now - timedelta(days=30)).strftime("%Y-%m-%d")
         bucket_stats, _ = _run_claude_summary(
@@ -513,7 +520,9 @@ class BlendedAqExact(unittest.TestCase):
         published aq_diagnostic's own blend record instead)."""
         aq = self._summary["profile"]["aq"]
         self.assertIn("blend", aq, "fixture produced no blend at all")
-        self.assertNotEqual(aq["blend"]["full_aq"], aq["aq_0_100"])
+        components = {b["id"]: b["component_aq"] for b in aq["blend"]["buckets"]}
+        self.assertNotEqual(components["recent_30d"], components["full_window"],
+                            "both windows score the same, so the blend is vacuous")
 
     def test_replayed_blended_aq_matches_canonical_exactly(self):
         result = replay(self._summary)
@@ -891,7 +900,7 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         `_require_comparable_actions_per_prompt` and
         tests/test_top_level_actions_per_prompt.py. The two floors stay separate constants
         because a caller enumerating an archive needs to know WHICH one it hit."""
-        for version in range(MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION,
+        for version in range(CHANGE_SESSION_COVERAGE_INPUTS_VERSION,
                              SCORING_INPUTS_VERSION + 1):
             with self.subTest(scoring_inputs_version=version):
                 payload = self._payload(version)
@@ -908,6 +917,16 @@ class PreDedupPayloadIsRefusedRatherThanRescored(unittest.TestCase):
         self.assertIn("category", str(caught.exception).lower())
         self.assertIn("window block", str(caught.exception).lower())
         self.assertIn("delegate", str(caught.exception).lower())
+
+    def test_v20_payload_is_refused_without_v21_change_session_inputs(self):
+        with self.assertRaises(IncompatibleScoringInputs) as caught:
+            replay(self._payload(20))
+        message = str(caught.exception).lower()
+        self.assertIn("review_covered_change_sessions", message)
+        self.assertIn("planning", message)
+        self.assertIn("unmeasured", message)
+        self.assertIn("descriptive", message)
+        self.assertIn("grounding", message)
 
 
 class WiderWindowPayloadIsNotLaunderedIntoTheLiveContract(unittest.TestCase):
