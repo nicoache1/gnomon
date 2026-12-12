@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as login } from "@/app/api/oidc/login/route";
 import { GET as callback } from "@/app/api/oidc/callback/route";
@@ -199,6 +199,42 @@ describe("OIDC page sign-in", () => {
     const res = await signIn(GOOD, grant);
     expect(res.headers.get("location")).toBe("/login?error=failed");
     expect(setCookies(res).has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("sends the client credentials in the body when the provider accepts that, as Google requires", async () => {
+    // Google advertises client_secret_post and reads Basic credentials without
+    // decoding them, so the RFC's `-` as `%2D` is a client it does not know.
+    const google = await startFakeProvider({
+      authMethods: ["client_secret_post", "client_secret_basic"],
+      basicDecodes: false,
+    });
+    const original = provider;
+    provider = google;
+    try {
+      oidcOn();
+      const res = await signIn(GOOD);
+      expect(res.headers.get("location")).toBe("/p/1/2026-06");
+      expect(google.tokenRequests.at(-1)?.get("client_secret")).toBe(google.clientSecret);
+    } finally {
+      provider = original;
+      await google.close();
+    }
+  });
+
+  it("logs the provider's OAuth error code when the token exchange is refused", async () => {
+    oidcOn();
+    const { authorize, flow } = await startPageSignIn();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      // No grant was registered for this code, so the token endpoint answers invalid_grant.
+      const res = await backFromProvider({ code: "code-never-issued", state: authorize.searchParams.get("state")! }, flow);
+      expect(res.headers.get("location")).toBe("/login?error=failed");
+      const logged = warn.mock.calls.map((c) => c.join(" ")).join("\n");
+      expect(logged).toContain("invalid_grant");
+      expect(logged).not.toContain("code-never-issued");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("refuses a nonce that does not match the one sent", async () => {

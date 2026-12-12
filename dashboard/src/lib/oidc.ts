@@ -50,13 +50,10 @@ function providerConfig(settings: OidcSettings): Promise<client.Configuration> {
     // misrouted or intercepted token endpoint cannot vouch for anyone.
     const execute = [client.enableNonRepudiationChecks];
     if (insecure) execute.push(client.allowInsecureRequests);
-    const config = client.discovery(
-      issuer,
-      settings.clientId,
-      undefined,
-      client.ClientSecretBasic(settings.clientSecret),
-      { execute, timeout: 5 }
-    );
+    const config = client.discovery(issuer, settings.clientId, undefined, clientAuth(settings.clientSecret), {
+      execute,
+      timeout: 5,
+    });
     const entry = { key, config };
     cached = entry;
     config.catch(() => {
@@ -64,6 +61,19 @@ function providerConfig(settings: OidcSettings): Promise<client.Configuration> {
     });
   }
   return cached!.config;
+}
+
+/**
+ * Client credentials in the token request body when the provider lists
+ * client_secret_post, else HTTP Basic. Basic form-urlencodes the id and secret
+ * first (RFC 6749 2.3.1), which Google does not undo: a client id with `-`
+ * becomes `%2D` and Google answers invalid_client.
+ */
+function clientAuth(secret: string): client.ClientAuth {
+  const post = client.ClientSecretPost(secret);
+  const basic = client.ClientSecretBasic(secret);
+  return (as, c, body, headers) =>
+    (as.token_endpoint_auth_methods_supported?.includes("client_secret_post") ? post : basic)(as, c, body, headers);
 }
 
 /** Its own key, so a flow cookie cannot pass as a page session or upload token. */
@@ -150,9 +160,13 @@ export async function finishSignIn(req: Request, settings: OidcSettings): Promis
     });
     claims = tokens.claims();
   } catch (err) {
-    // The name and code only: messages can echo request parameters.
+    // The name and code only: messages can echo request parameters. A refused
+    // token exchange adds the provider's OAuth error code (`invalid_grant`,
+    // `invalid_client`…), a fixed word that says which setting is wrong.
     const code = (err as { code?: string }).code ?? "";
-    console.warn(`[oidc] sign-in failed: ${(err as Error).name} ${code}`.trim());
+    const oauthError = (err as { error?: unknown }).error;
+    const reason = typeof oauthError === "string" && /^[\w.-]{1,64}$/.test(oauthError) ? oauthError : "";
+    console.warn(`[oidc] sign-in failed: ${(err as Error).name} ${code} ${reason}`.trim());
     return { ok: false, error: "failed", flow: purpose };
   }
 

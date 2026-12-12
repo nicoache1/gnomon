@@ -32,7 +32,20 @@ export type GrantOptions = {
   foreignKey?: boolean;
 };
 
-export async function startFakeProvider(): Promise<FakeProvider> {
+export type ProviderOptions = {
+  /** What discovery advertises in token_endpoint_auth_methods_supported. */
+  authMethods?: string[];
+  /**
+   * Whether Basic credentials are form-urlencoded before Base64, as RFC 6749
+   * 2.3.1 says. Google does not decode them, so `-` sent as `%2D` is a
+   * different client there.
+   */
+  basicDecodes?: boolean;
+};
+
+export async function startFakeProvider(opts: ProviderOptions = {}): Promise<FakeProvider> {
+  const authMethods = opts.authMethods ?? ["client_secret_basic"];
+  const basicDecodes = opts.basicDecodes ?? true;
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const foreign = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256", use: "sig" };
@@ -59,7 +72,7 @@ export async function startFakeProvider(): Promise<FakeProvider> {
         subject_types_supported: ["public"],
         id_token_signing_alg_values_supported: ["RS256"],
         code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["client_secret_basic"],
+        token_endpoint_auth_methods_supported: authMethods,
       });
     }
     if (url.pathname === "/jwks") return json(res, 200, { keys: [jwk] });
@@ -68,11 +81,18 @@ export async function startFakeProvider(): Promise<FakeProvider> {
       for await (const chunk of req) body += chunk;
       const form = new URLSearchParams(body);
       tokenRequests.push(form);
-      // RFC 6749 2.3.1: id and secret are form-urlencoded before Base64.
-      const [user, pass] = Buffer.from((req.headers.authorization ?? "").replace(/^Basic /, ""), "base64")
-        .toString()
-        .split(":")
-        .map((part) => decodeURIComponent(part.replace(/\+/g, " ")));
+      let user: string | null = null;
+      let pass: string | null = null;
+      if (req.headers.authorization) {
+        // RFC 6749 2.3.1: id and secret are form-urlencoded before Base64.
+        [user, pass] = Buffer.from(req.headers.authorization.replace(/^Basic /, ""), "base64")
+          .toString()
+          .split(":")
+          .map((part) => (basicDecodes ? decodeURIComponent(part.replace(/\+/g, " ")) : part));
+      } else if (authMethods.includes("client_secret_post")) {
+        user = form.get("client_id");
+        pass = form.get("client_secret");
+      }
       if (user !== clientId || pass !== clientSecret) return json(res, 401, { error: "invalid_client" });
       const grant = codes.get(form.get("code") ?? "");
       codes.delete(form.get("code") ?? "");
