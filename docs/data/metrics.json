@@ -668,7 +668,7 @@
             ]
           },
           "counts": [
-            "A test command that runs after the first code edit of the session and finishes without an error: pytest, unittest, tox, jest, vitest, playwright test, go test, cargo test, rspec, phpunit and other common runners.",
+            "A test command that runs after the first code edit of the session and finishes without an error: pytest, unittest, tox, jest, vitest, playwright test, go test, cargo test or nextest, rspec, phpunit and other common runners, also after a monorepo filter such as pnpm --filter web test.",
             "Reviews after the first code write, including one that leads to more fixes: a review skill (code-review, requesting-code-review, security-review, any skill named *-review, *-reviews or review-*, verify and judgment-day), called by the agent or typed as a slash command, a review subagent (a subagent type with a word starting review, verif, refut or judge), or a review command (gentle-ai review start, capture-result, capture-validation, capture-correction-plan or acknowledge-approved; codex review; gh pr review; tribunal-engine run). Status, assess and mode commands do not count."
           ],
           "excluded": [
