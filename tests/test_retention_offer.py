@@ -192,6 +192,8 @@ class TestRetentionOfferWiring(unittest.TestCase):
                 _insights, "_check_latest_cli_release", return_value={"status": "current"}))
             # The --local path runs the real local main; keep its outputs out of the repo root.
             stack.enter_context(mock.patch("gnomon.cli.local.OUT_DIR", self._source_tmp.name))
+            # The --local path ends by opening profile.html; a test must never open a browser.
+            stack.enter_context(mock.patch("webbrowser.open", return_value=False))
             stack.enter_context(mock.patch.object(_insights, "_main_web"))
             stack.enter_context(mock.patch.object(_insights, "_main_console"))
             stack.enter_context(mock.patch.object(

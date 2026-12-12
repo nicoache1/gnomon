@@ -8,12 +8,20 @@ This page assumes you have read [How scoring works](how-scoring-works.md). Formu
 
 ## Contract version
 
-Current runtime contract: **scoring inputs version 19**, **AQ version 19**, and **GStack version 19** (`score_contract_id = 19:19:19`). Compare scores only when the contract IDs match.
+Current runtime contract: **scoring inputs version 21**, **AQ version 21**, and **GStack version 21** (`score_contract_id = 21:21:21`). Compare scores only when the contract IDs match.
 
 - The scoring inputs version changes when the meaning of a stored counter changes.
 - The AQ and GStack versions change when a formula, weight or target changes.
 
 Source: `gnomon/scoring/versioning.py`. `tests/test_documentation_contract.py` checks this paragraph against the code, so a contract bump updates it in the same change.
+
+### Version 20
+
+Version 20 corrects attribution and classification without changing calibration constants. Paired Codex shell outcomes now resolve: test runs contribute to Verification, and failed calls and their recoveries feed `error_rate_per_100_tools` and `error_recovery_ratio` (Recovery, GStack Engineering), which read zero errors for Codex before; linked `codex_exec` workers and `send_message` dispatches count as delegation; template literals (including supported escapes) are parsed; read-only Bash is classified as explore, and monthly planning ratios use per-month categories; Anthropic `fable` is tiered above `opus`; the performance-review HR skills (`review-comments`, `review-finalization`, `review-ingest`, `review-plan`, `review-reading`, `review-retro`, `review-walkthrough`) no longer count as review skills; Codex shell skill reads count once per session and skill, and only for visible read commands (`cat`, `sed -n`, `head`, `tail`, `less`, `bat` without a stdout redirect), which lowers skill counts and the planning-skill signal that feeds Discipline. These corrections produce real score deltas only for corpora containing the affected activity. `_MODEL_TIERS` is not a registered calibration constant. Stored v19 payloads lack the monthly categories and linked-worker inputs needed to reproduce these signals, so replay rejects them rather than relabeling a v19-derived result as v20.
+
+### Version 21
+
+Version 21 removes Grounding from the Craft score; its ratio remains descriptive at `compute_aq()["descriptive"]["grounding"]`, with `planning_ratio` and `planning_ratio_without_thinking`. Verification is the equal-weight mean of per-session test coverage and review coverage: the share of eligible change sessions with a review after the first code write (review skill, including one the developer types as a slash command, which Claude Code records as `attributionSkill` on the turns it drives rather than as a Skill call; review subagent; or a gentle-ai review / Codex review / GitHub PR review / `tribunal-engine run` command, matched on the basename of the first token). Review skill names accept a plural `-reviews` tail and reject `ready-for-review` and `performance-reviews`, which moves the `review_skills` diagnostic. Code written after the review, such as the fixes it asked for, keeps the session covered; a review before the first code write does not cover it. It is gated on `skill_reads`; the per-call review rate is a `--tools` diagnostic only. Planning practice uses eligible change sessions from planning-measured sources as its denominator, and reports planning-unmeasured sessions separately; its numerator is a qualified planning signal or an `odd/tasks/*.md` document written before the first code write. The target remains 30%. Orphan `codex_exec` workers with exactly one genuine prompt leave session denominators while retaining tool volume, and linked wrapper-launched workers contribute to the Claude source slice. This is a real score delta and a real calibration delta: `REVIEW_SKILLS_PER_CALL_TARGET` no longer affects a score and is removed from the registered calibration constants. v20 payloads lack review coverage, the revised change-session planning inputs and unmeasured split, and descriptive grounding inputs, so replay refuses them.
 
 ## Scoring window and evidence window
 
@@ -90,6 +98,8 @@ Source: `gnomon/taxonomy.py`, `gnomon/cli/accumulator.py`, `gnomon/scoring/aq.py
 - the payload has no `payload_features` block;
 - its counter definitions (`scoring_inputs_version`) fall outside the range the live code can read;
 - its `actions_per_prompt` basis predates `TOP_LEVEL_ACTIONS_INPUTS_VERSION`;
+- its inputs predate `MONTHLY_CATEGORIES_AND_LINKED_WORKERS_INPUTS_VERSION` (v20), so the monthly category breakdown and linked Codex worker counts mean something else. Every v8 to v19 payload is refused here;
+- its inputs predate `CHANGE_SESSION_COVERAGE_INPUTS_VERSION` (v21), so it carries no change-session review coverage, no measured / unmeasured planning split and no descriptive grounding inputs. Every v20 payload is refused here;
 - it declares a scoring window other than the calibrated one-month window, including `null`.
 
 Replay returns `aq_exactness`. Single-source payloads are `exact`. Multi-source payloads are approximate: `approximate_weighted_mean_unblended` for every current payload, and `approximate_weighted_mean` only for payloads from before version 11 that still carry a recency bucket. `profiles_by_source_status` independently reports whether per-source profiles are `exact` or `not_replayable_by_source_bucket_trimmed`. Consumers must branch on these fields.
