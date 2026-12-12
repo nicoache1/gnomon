@@ -369,6 +369,28 @@ class TestRetentionOfferWiring(unittest.TestCase):
                     offer, _ = self._run_main([*argv, "--quiet"], isatty=True)
                 offer.assert_not_called()
 
+    def test_already_configured_retention_skips_the_history_scan(self):
+        """The scan reads every transcript; it is wasted when no offer could follow."""
+        with open(self.settings_path, "w", encoding="utf-8") as fh:
+            json.dump({"cleanupPeriodDays": 180}, fh)
+        with mock.patch("gnomon.cli.local._claude_history_preflight") as preflight:
+            _, out = self._run_main([], isatty=True, stub_offer=False)
+        preflight.assert_not_called()
+        self.assertNotIn("Checking your Claude Code history", out)
+        with open(self.settings_path, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), {"cleanupPeriodDays": 180})
+
+    def test_non_interactive_run_skips_the_history_scan(self):
+        with mock.patch("gnomon.cli.local._claude_history_preflight") as preflight:
+            _, out = self._run_main([], isatty=False, stub_offer=False)
+        preflight.assert_not_called()
+        self.assertNotIn("Checking your Claude Code history", out)
+
+    def test_history_scan_announces_itself_before_it_runs(self):
+        offer, out = self._run_main([], isatty=True)
+        offer.assert_called_once_with()
+        self.assertIn("Checking your Claude Code history", out)
+
 
 if __name__ == "__main__":
     unittest.main()
