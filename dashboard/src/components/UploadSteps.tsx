@@ -21,7 +21,7 @@ export function UploadSteps({
       <Step n={1} title="Run this in a terminal">
         <CopyCommand command={command} />
       </Step>
-      <Step n={2} title={signIn.provider ? `Sign in with ${signIn.provider}` : "Sign in with the team token"}>
+      <Step n={2} title={signInTitle(signIn)}>
         <SignInStep signIn={signIn} />
       </Step>
       <Step n={3} title="Refresh this page">
@@ -33,7 +33,17 @@ export function UploadSteps({
   );
 }
 
-function SignInStep({ signIn }: { signIn: UploadSignIn }) {
+/** The sign-in step's title: what the browser tab the command opens asks for. */
+export function signInTitle(signIn: UploadSignIn): string {
+  if (signIn.provider) return `Sign in with ${signIn.provider}`;
+  return signIn.token === "none" ? "Sign in" : "Sign in with the team token";
+}
+
+/**
+ * What to do in that tab. The token itself is fetched on click by RevealToken
+ * and only for a manager; a member is told to ask for it.
+ */
+export function SignInStep({ signIn }: { signIn: UploadSignIn }) {
   const signInThere = signIn.provider ? `, then sign in with ${signIn.provider}` : "";
   if (signIn.token === "reveal") {
     return (
@@ -46,7 +56,8 @@ function SignInStep({ signIn }: { signIn: UploadSignIn }) {
   if (signIn.token === "ask-manager") {
     return <span>A browser tab opens. Paste the team token your manager gave you{signInThere}.</span>;
   }
-  return <span>A browser tab opens. Sign in with {signIn.provider} there.</span>;
+  if (signIn.provider) return <span>A browser tab opens. Sign in with {signIn.provider} there.</span>;
+  return <span>A browser tab opens. Enter your name and email there.</span>;
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {

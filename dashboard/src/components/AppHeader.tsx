@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { CopyUploadCommand } from "@/components/CopyUploadCommand";
+import { UploadMetricsButton } from "@/components/UploadMetrics";
 import { MonthSelect } from "@/components/MonthSelect";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Container } from "@/components/ds/Container";
@@ -29,17 +29,17 @@ function Wordmark() {
 
 /**
  * Shared across both screens (app/(dashboard)/layout.tsx) — the wordmark always
- * returns to the team screen. `myMetrics` and `uploadCommand` come from
- * headerLinks: null hides each one.
+ * returns to the team screen. `myMetrics` (null hides it) and `canUpload` come
+ * from headerLinks; the upload dialog itself is rendered by the layout.
  */
 export function AppHeader({
   months,
   myMetrics = null,
-  uploadCommand = null,
+  canUpload = false,
 }: {
   months: string[];
   myMetrics?: string | null;
-  uploadCommand?: string | null;
+  canUpload?: boolean;
 }) {
   return (
     <header className="gn-band" style={{ background: "var(--surface-band)", color: "var(--text-primary)" }}>
@@ -62,7 +62,7 @@ export function AppHeader({
               My metrics
             </Link>
           )}
-          {uploadCommand && <CopyUploadCommand command={uploadCommand} />}
+          {canUpload && <UploadMetricsButton />}
           <Suspense fallback={null}>
             <MonthSelect months={months} />
           </Suspense>

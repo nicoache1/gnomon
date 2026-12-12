@@ -4,6 +4,7 @@ import { getDb, upsertPerson } from "@/lib/db";
 import { canSeeProfile, headerLinks, memberHome, resolveViewer, uploadSignIn } from "@/lib/viewer";
 import { AppHeader } from "@/components/AppHeader";
 import { UploadSteps } from "@/components/UploadSteps";
+import { UploadMetricsDialog } from "@/components/UploadMetrics";
 import { POST as teamToken } from "@/app/api/team-token/route";
 import LoginPage from "@/app/login/page";
 import { issueMemberSession, issueViewerSession, SESSION_COOKIE } from "@/lib/session";
@@ -244,7 +245,7 @@ describe("header links", () => {
     putUpload(db, grace.id, "2026-06", {});
     expect(headerLinks(db, { kind: "member", email: "grace@example.com" }, ORIGIN)).toEqual({
       myMetrics: `/p/${grace.id}/2026-06`,
-      uploadCommand: COMMAND,
+      upload: { command: COMMAND, signIn: { provider: null, token: "ask-manager" } },
     });
   });
 
@@ -258,22 +259,71 @@ describe("header links", () => {
   it("has no own metrics for the dashboard key, or before the first upload", () => {
     const db = getDb();
     upsertPerson(db, "new@example.com", "New");
-    expect(headerLinks(db, { kind: "manager" }, ORIGIN)).toEqual({ myMetrics: null, uploadCommand: COMMAND });
+    expect(headerLinks(db, { kind: "manager" }, ORIGIN)).toEqual({
+      myMetrics: null,
+      upload: { command: COMMAND, signIn: { provider: null, token: "reveal" } },
+    });
     expect(headerLinks(db, { kind: "member", email: "new@example.com" }, ORIGIN).myMetrics).toBeNull();
   });
 
   it("offers nothing without a session", () => {
-    expect(headerLinks(getDb(), null, ORIGIN)).toEqual({ myMetrics: null, uploadCommand: null });
+    expect(headerLinks(getDb(), null, ORIGIN)).toEqual({ myMetrics: null, upload: null });
   });
 
-  it("renders the link and the copy button only when they apply", () => {
-    const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", uploadCommand: COMMAND }));
+  it("gives the upload step the token only the way the viewer may have it", () => {
+    oidcOn();
+    process.env.OIDC_MANAGER_EMAILS = "ada@example.com";
+    const db = getDb();
+    expect(headerLinks(db, { kind: "manager", email: "ada@example.com" }, ORIGIN).upload?.signIn).toEqual({ provider: "Google", token: "reveal" });
+    expect(headerLinks(db, { kind: "member", email: "grace@example.com" }, ORIGIN).upload?.signIn).toEqual({ provider: "Google", token: "ask-manager" });
+    delete process.env.TEAM_TOKEN;
+    expect(headerLinks(db, { kind: "manager", email: "ada@example.com" }, ORIGIN).upload?.signIn).toEqual({ provider: "Google", token: "none" });
+  });
+
+  it("renders the link and the upload button only when they apply", () => {
+    const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", canUpload: true }));
     expect(html).toContain('href="/p/1/2026-06"');
     expect(html).toContain("My metrics");
     expect(html).toContain("Upload metrics");
-    expect(html).toContain("uvx gnomon-cli --dashboard-url=https://gnomon.example.com");
-    const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, uploadCommand: null }));
+    // The dialog sits outside the header, so it does not inherit the dark band's colours.
+    expect(html).not.toContain("<dialog");
+    const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, canUpload: false }));
     expect(bare).not.toContain("My metrics");
     expect(bare).not.toContain("Upload metrics");
+  });
+});
+
+describe("UploadMetricsDialog", () => {
+  const COMMAND = "uvx gnomon-cli --dashboard-url=https://gnomon.example.com";
+  const render = (signIn: Parameters<typeof UploadMetricsDialog>[0]["signIn"]) =>
+    renderToStaticMarkup(UploadMetricsDialog({ command: COMMAND, signIn }));
+
+  it("shows the command for this server", () => {
+    const html = render({ provider: "Google", token: "none" });
+    expect(html).toContain("Upload your metrics");
+    expect(html).toContain("--dashboard-url=");
+    expect(html).toContain("https://gnomon.example.com");
+  });
+
+  it("offers the manager the team token behind a reveal, never in the page", () => {
+    const html = render({ provider: "Google", token: "reveal" });
+    expect(html).toContain("Sign in with Google");
+    expect(html).toContain("Reveal team token");
+    expect(html).not.toContain(TEST_TEAM_TOKEN);
+  });
+
+  it("tells a member to ask the manager for the token", () => {
+    const html = render({ provider: "Google", token: "ask-manager" });
+    expect(html).toContain("your manager gave you");
+    expect(html).not.toContain("Reveal team token");
+  });
+
+  it("says nothing about a token when the server has none", () => {
+    const withProvider = render({ provider: "Google", token: "none" });
+    expect(withProvider).toContain("Sign in with Google there");
+    expect(withProvider).not.toMatch(/team token/i);
+    const plain = render({ provider: null, token: "none" });
+    expect(plain).toContain("Enter your name and email there");
+    expect(plain).not.toMatch(/team token/i);
   });
 });

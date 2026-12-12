@@ -68,15 +68,18 @@ export function uploadSignIn(viewer: Viewer): UploadSignIn {
 /**
  * The header's shortcuts. `myMetrics`: the signed-in person's own latest
  * month, for anyone signed in with the provider who has uploaded, a manager by
- * email included; the DASHBOARD_KEY session is nobody in particular. The
- * upload command goes to anyone signed in.
+ * email included; the DASHBOARD_KEY session is nobody in particular. `upload`:
+ * the command and its sign-in step, for anyone signed in.
  */
 export function headerLinks(
   db: Db,
   session: Session | null,
   origin: string
-): { myMetrics: string | null; uploadCommand: string | null } {
-  if (!session) return { myMetrics: null, uploadCommand: null };
+): { myMetrics: string | null; upload: { command: string; signIn: UploadSignIn } | null } {
+  if (!session) return { myMetrics: null, upload: null };
   const person = session.email ? getPersonByEmail(db, session.email) : undefined;
-  return { myMetrics: person ? memberHome(db, person.id) : null, uploadCommand: uploadCommand(origin) };
+  return {
+    myMetrics: person ? memberHome(db, person.id) : null,
+    upload: { command: uploadCommand(origin), signIn: uploadSignIn(resolveViewer(db, session)) },
+  };
 }
