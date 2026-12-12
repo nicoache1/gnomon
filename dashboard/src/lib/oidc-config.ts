@@ -86,10 +86,17 @@ export function oidcSettings(): OidcSettings | null {
   return state.mode === "on" ? state.settings : null;
 }
 
-/** Exact match on the part after the last @: no subdomains, no suffixes. */
+/**
+ * Exact match on the domain: no subdomains, no suffixes. Only plain ASCII
+ * addresses with a single @: lowercasing folds some other characters onto
+ * ASCII (U+212A KELVIN SIGN becomes "k"), which could land a lookalike
+ * address on an allowed domain or on someone else's person.
+ */
 export function emailDomainAllowed(email: string, allowedDomains: string[]): boolean {
-  const at = email.lastIndexOf("@");
-  if (at < 1) return false;
-  const domain = email.slice(at + 1).trim().toLowerCase();
+  const address = email.trim();
+  if (!/^[\x21-\x7e]+$/.test(address)) return false;
+  const at = address.indexOf("@");
+  if (at < 1 || at !== address.lastIndexOf("@")) return false;
+  const domain = address.slice(at + 1).toLowerCase();
   return domain !== "" && allowedDomains.includes(domain);
 }

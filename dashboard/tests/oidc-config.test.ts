@@ -108,6 +108,16 @@ describe("emailDomainAllowed", () => {
     expect(emailDomainAllowed("a@example.com@gmail.com", domains)).toBe(false);
   });
 
+  it("refuses an address with more than one @", () => {
+    expect(emailDomainAllowed("a@b@example.com", domains)).toBe(false);
+  });
+
+  it("refuses non-ASCII addresses, which lowercasing could fold onto an allowed one", () => {
+    // U+212A KELVIN SIGN lowercases to a plain "k".
+    expect(emailDomainAllowed("g@\u212Aelvin.com", ["kelvin.com"])).toBe(false);
+    expect(emailDomainAllowed("gr\u00e5ce@example.com", domains)).toBe(false);
+  });
+
   it("refuses an address without a domain", () => {
     expect(emailDomainAllowed("grace", domains)).toBe(false);
     expect(emailDomainAllowed("grace@", domains)).toBe(false);

@@ -165,4 +165,10 @@ check "never prints an OIDC value" "$out" "very-secret-value|client-1" nomatch
 out="$(oidc_run TEAM_TOKEN=dummy "${full_oidc[@]}" PUBLIC_URL=)"
 check "an empty OIDC variable counts as missing" "$out" "missing: PUBLIC_URL" match
 
+# The app trims every value, so a blank one is unset there too.
+out="$(oidc_run TEAM_TOKEN=dummy "${full_oidc[@]}" "OIDC_ISSUER=   ")"
+check "a blank OIDC variable counts as missing" "$out" "missing: OIDC_ISSUER" match
+out="$(oidc_run OIDC_ISSUER=" " OIDC_CLIENT_ID=" " OIDC_CLIENT_SECRET=" " OIDC_ALLOWED_DOMAINS=" " PUBLIC_URL=" ")"
+check "all-blank OIDC is off, so TEAM_TOKEN is required again" "$out" "FATAL: TEAM_TOKEN" match
+
 exit "$fail"

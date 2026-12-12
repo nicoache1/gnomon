@@ -10,8 +10,13 @@ set -e
 oidc_set=""
 oidc_missing=""
 for name in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ALLOWED_DOMAINS PUBLIC_URL; do
+  value=""
   eval "value=\${$name:-}"
-  if [ -n "$value" ]; then oidc_set=1; else oidc_missing="$oidc_missing $name"; fi
+  # Blank counts as unset, as it does in the app, which trims every value.
+  case "$value" in
+    *[![:space:]]*) oidc_set=1 ;;
+    *) oidc_missing="$oidc_missing $name" ;;
+  esac
 done
 if [ -n "$oidc_set" ] && [ -n "$oidc_missing" ]; then
   echo "FATAL: OIDC is partially configured — missing:$oidc_missing (set all of them, or none; see .env.example)" >&2
