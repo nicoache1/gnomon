@@ -51,6 +51,24 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(classify_bash_tool("Bash", command), "execute")
 
+    def test_comments_follow_shell_word_rules(self):
+        # A word starting with `#` comments out the rest of its line only; the next
+        # line is still a command, and `#` inside a word is not a comment.
+        for command in ("cat f # note\nrm f", "cat a#b; rm f"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a # note\nhead b"), "explore")
+        # A comment on the last line still ends that line's command.
+        self.assertEqual(classify_bash_tool("Bash", "cat a # note"), "explore")
+        self.assertEqual(classify_bash_tool("Bash", "rm a # cleanup"), "execute")
+        for command in ('grep "#TODO" -r . && rm -rf build', "cat '#notes'; rm f"):
+            self.assertEqual(classify_bash_tool("Bash", command), "execute", command)
+        self.assertEqual(classify_bash_tool("Bash", 'grep -rn "#TODO" src | head'), "explore")
+
+    def test_sed_needs_quiet_mode_not_a_letter_n(self):
+        self.assertEqual(classify_bash_tool("Bash", "sed --regexp-extended 1p f"), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "sed -En 1p f"), "explore")
+
     def test_mixed_pipeline_stays_execute(self):
         self.assertEqual(classify_bash_tool("Bash", "cat file.txt | tee copy.txt"), "execute")
 
@@ -116,6 +134,18 @@ class ReadOnlyShellExploreTests(unittest.TestCase):
         self.assertEqual(classify_bash_tool("Bash", "cd gnomon && git status"), "explore")
         self.assertEqual(classify_bash_tool("Bash", "git -C gnomon status"), "explore")
         self.assertEqual(classify_bash_tool("Bash", "cd gnomon && git reset --hard"), "execute")
+
+    def test_unquoted_newlines_separate_commands_fail_closed(self):
+        for command in ("cat f\nrm f", "ls\nnpm run build", "cat f\n# now delete\nrm f"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a\nhead b"), "explore")
+
+    def test_neutral_only_shell_commands_are_execute_but_reads_remain_explore(self):
+        for command in ("echo done", "printf done", "pwd", "cd x && echo ok"):
+            with self.subTest(command=command):
+                self.assertEqual(classify_bash_tool("Bash", command), "execute")
+        self.assertEqual(classify_bash_tool("Bash", "cat a; echo ---; cat b"), "explore")
 
     def test_process_substitution_and_malformed_chains_fail_closed(self):
         for command in ("cat <(git status)", "cat file.txt | | head", "| cat file.txt", "cat file.txt &&"):
