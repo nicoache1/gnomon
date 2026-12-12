@@ -1,6 +1,7 @@
+import { dashboardKey } from "@/lib/auth";
 import { loginErrorMessage, safeNext } from "@/lib/session";
 
-// Same card as /cli-auth, so both team-token forms read as one product: one
+// Same card as /cli-auth, so both sign-in forms read as one product: one
 // white rounded card on the grey page, the gnomon mark and a Space Grotesk
 // heading, a rounded input and a pink primary button.
 
@@ -12,7 +13,10 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error: errorCode } = await searchParams;
-  const error = loginErrorMessage(errorCode);
+  // Without a usable DASHBOARD_KEY nothing can sign in, so the page says why
+  // instead of offering a form that can only fail.
+  const configured = dashboardKey() !== null;
+  const error = configured ? loginErrorMessage(errorCode) : null;
 
   return (
     // The card stays light in either theme, so pin the accent and focus ring to
@@ -33,43 +37,55 @@ export default async function LoginPage({
           </span>
         </div>
 
-        <h1 className="serif mt-8 mb-2.5 text-[34px] leading-[1.1] font-bold tracking-[-0.01em]">Sign in</h1>
-        <p className="mb-6 max-w-[38ch] text-sm text-ink-60">
-          Enter your team token to see the dashboard. It is the same token the gnomon CLI asks
-          for; whoever runs this dashboard can give it to you.
-        </p>
+        <h1 className="serif mt-8 mb-2.5 text-[34px] leading-[1.1] font-bold tracking-[-0.01em]">
+          {configured ? "Sign in" : "Dashboard closed"}
+        </h1>
+        {configured ? (
+          <p className="mb-6 max-w-[38ch] text-sm text-ink-60">
+            Enter the dashboard key to see the team&apos;s metrics. It is not the team token the gnomon
+            CLI asks for; whoever runs this dashboard holds it.
+          </p>
+        ) : (
+          <p className="max-w-[42ch] text-sm text-ink-60">
+            This dashboard is not configured for sign-in: whoever runs it has to set{" "}
+            <code className="num">DASHBOARD_KEY</code>, a secret different from{" "}
+            <code className="num">TEAM_TOKEN</code>. Uploads from the gnomon CLI keep working meanwhile.
+          </p>
+        )}
 
         {error && <p className="mb-5 text-[13px] font-medium text-accent">{error}</p>}
 
-        <form method="POST" action="/api/login">
-          <input type="hidden" name="next" value={safeNext(next)} />
-          <div className="mb-5">
-            <label
-              htmlFor="team_token"
-              className="mb-[7px] block text-[12px] font-semibold tracking-[.12em] text-ink-60 uppercase"
+        {configured && (
+          <form method="POST" action="/api/login">
+            <input type="hidden" name="next" value={safeNext(next)} />
+            <div className="mb-5">
+              <label
+                htmlFor="dashboard_key"
+                className="mb-[7px] block text-[12px] font-semibold tracking-[.12em] text-ink-60 uppercase"
+              >
+                Dashboard key
+              </label>
+              <input
+                id="dashboard_key"
+                name="dashboard_key"
+                type="password"
+                required
+                autoFocus
+                placeholder="••••••••••••"
+                // The /cli-auth input: slate-500 placeholder (about 5:1 on white)
+                // and a 2px ring so keyboard focus clears 3:1.
+                className="num w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base tracking-[.18em]
+                  text-ink outline-none focus:border-accent focus:ring-2 focus:ring-[var(--focus-ring)] placeholder:text-[var(--slate-500)]"
+              />
+            </div>
+            <button
+              type="submit"
+              className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-[var(--pink-600)] text-base font-bold text-paper transition-colors hover:bg-[var(--pink-700)]"
             >
-              Team token
-            </label>
-            <input
-              id="team_token"
-              name="team_token"
-              type="password"
-              required
-              autoFocus
-              placeholder="••••••••••••"
-              // The /cli-auth input: slate-500 placeholder (about 5:1 on white)
-              // and a 2px ring so keyboard focus clears 3:1.
-              className="num w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base tracking-[.18em]
-                text-ink outline-none focus:border-accent focus:ring-2 focus:ring-[var(--focus-ring)] placeholder:text-[var(--slate-500)]"
-            />
-          </div>
-          <button
-            type="submit"
-            className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-[var(--pink-600)] text-base font-bold text-paper transition-colors hover:bg-[var(--pink-700)]"
-          >
-            Sign in
-          </button>
-        </form>
+              Sign in
+            </button>
+          </form>
+        )}
       </div>
     </main>
   );

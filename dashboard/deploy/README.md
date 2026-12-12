@@ -23,11 +23,10 @@ Design rationale: [`docs/specs/2026-09-01-dashboard-vm-deploy-design.md`](https:
    ```
 
 3. Open port 80 in the host firewall and in any cloud security group,
-   preferably **not to the internet**. The pages ask for `TEAM_TOKEN` before
-   showing anything, but it is one secret shared by the whole team, and the
-   page shows each person's AI-usage metrics. Restricting the port to a
-   security group, a VPN, or an authenticating reverse proxy keeps a leaked
-   token from being enough.
+   preferably **not to the internet**. The pages ask for `DASHBOARD_KEY` before
+   showing anything, but it is one shared secret, and the page shows each
+   person's AI-usage metrics. Restricting the port to a security group, a VPN,
+   or an authenticating reverse proxy keeps a leaked key from being enough.
 
 4. Create a **dedicated** deploy keypair — not your personal key — and install
    the public half:
@@ -62,7 +61,8 @@ Design rationale: [`docs/specs/2026-09-01-dashboard-vm-deploy-design.md`](https:
 | `DEPLOY_USER` | yes | SSH user; its home holds `~/gnomon` |
 | `DEPLOY_SSH_KEY` | yes | private half of the dedicated deploy key |
 | `DEPLOY_SSH_KNOWN_HOSTS` | yes | pinned host key from `ssh-keyscan` |
-| `TEAM_TOKEN` | yes | shared team secret; the container refuses to boot without it. Generate with `openssl rand -hex 24` |
+| `TEAM_TOKEN` | yes | shared team secret for uploading from the CLI; the container refuses to boot without it. Generate with `openssl rand -hex 24` |
+| `DASHBOARD_KEY` | yes, to read the dashboard | the only secret that opens the pages; must differ from `TEAM_TOKEN`. Without it the container boots and accepts uploads, but the dashboard stays closed. Generate with `openssl rand -hex 24` |
 | `JWT_SECRET` | no | leave unset — see below |
 | `LLM_API_KEY` | no | Anthropic key; enables the AI coach card |
 | `LLM_MODEL` | no | coach model override (default `claude-haiku-4-5`) |
@@ -179,7 +179,7 @@ otherwise — is wired separately.
 **Do not set `TRUST_PROXY=1` until port 80 is unreachable except through your
 proxy.** While the port is open to the internet, trusting `x-forwarded-for` lets
 any client mint a fresh sign-in throttle bucket per request and brute-force the
-shared `TEAM_TOKEN` unthrottled. See the comment block in
+shared `TEAM_TOKEN` or `DASHBOARD_KEY` unthrottled. See the comment block in
 `dashboard/src/lib/rate-limit.ts`.
 
 ## Troubleshooting

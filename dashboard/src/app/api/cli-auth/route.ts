@@ -10,7 +10,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Shed throttled callers before reading or parsing the body — that traffic is
   // exactly what the throttle exists to stop paying for.
-  if (isRateLimited(ip, now)) {
+  if (isRateLimited("team-token", ip, now)) {
     // Never log the submitted token — only the outcome and source.
     console.warn(`[cli-auth] rate-limited failed auth from ${ip}`);
     return NextResponse.json({ error: "too many attempts, try again later" }, { status: 429 });
@@ -43,12 +43,12 @@ export async function POST(req: Request): Promise<Response> {
   };
 
   if (!checkTeamToken(teamToken)) {
-    recordFail(ip, now);
+    recordFail("team-token", ip, now);
     console.warn(`[cli-auth] invalid team token from ${ip}`);
     return backToForm("Invalid team token");
   }
   if (!name || !/.+@.+\..+/.test(email)) return backToForm("Name and a valid email are required");
-  clearFails(ip);
+  clearFails("team-token", ip);
 
   const db = getDb();
   const person = upsertPerson(db, email, name);

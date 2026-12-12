@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkTeamToken } from "@/lib/auth";
+import { checkDashboardKey, dashboardKey } from "@/lib/auth";
 import { clearFails, clientIp, isRateLimited, recordFail } from "@/lib/rate-limit";
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, issueViewerSession, safeNext } from "@/lib/session";
 
@@ -16,22 +16,27 @@ export async function POST(req: Request): Promise<Response> {
   const form = new URLSearchParams(await req.text());
   const next = safeNext(form.get("next"));
 
-  // The same throttle as the CLI sign-in: both forms guess the same TEAM_TOKEN,
-  // so they must spend from one budget. A browser posted this form, so it goes
-  // back to the form with a message, and the destination, rather than to a
-  // bare JSON 429.
-  if (isRateLimited(ip, now)) {
+  // Closed until the operator sets a usable DASHBOARD_KEY. Nothing can match,
+  // so this is not a failed guess and spends nothing from the throttle; the
+  // form shows the not-configured message itself.
+  if (!dashboardKey()) return seeOther(`/login?${new URLSearchParams({ next })}`);
+
+  // Its own budget, apart from the CLI sign-in's: an uploader holds TEAM_TOKEN,
+  // and a shared counter would let a valid CLI sign-in reset the guesses at
+  // DASHBOARD_KEY. A browser posted this form, so it goes back to the form
+  // with a message, and the destination, rather than to a bare JSON 429.
+  if (isRateLimited("dashboard-key", ip, now)) {
     console.warn(`[login] rate-limited failed auth from ${ip}`);
     return seeOther(`/login?${new URLSearchParams({ error: "throttled", next })}`);
   }
 
-  if (!checkTeamToken(form.get("team_token") ?? "")) {
-    recordFail(ip, now);
-    console.warn(`[login] invalid team token from ${ip}`);
+  if (!checkDashboardKey(form.get("dashboard_key") ?? "")) {
+    recordFail("dashboard-key", ip, now);
+    console.warn(`[login] invalid dashboard key from ${ip}`);
     const back = new URLSearchParams({ error: "invalid", next });
     return seeOther(`/login?${back}`);
   }
-  clearFails(ip);
+  clearFails("dashboard-key", ip);
 
   const res = seeOther(next);
   res.cookies.set(SESSION_COOKIE, await issueViewerSession(), {

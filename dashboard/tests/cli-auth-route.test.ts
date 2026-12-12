@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { POST } from "@/app/api/cli-auth/route";
+import { POST as loginPost } from "@/app/api/login/route";
 import { _resetRateLimitForTests } from "@/lib/rate-limit";
 import { verifyToken } from "@/lib/auth";
 import { getDb, upsertPerson } from "@/lib/db";
-import { useTempDbEnv, putUpload, TEST_TEAM_TOKEN } from "./helpers/env";
+import { useTempDbEnv, putUpload, TEST_DASHBOARD_KEY, TEST_TEAM_TOKEN } from "./helpers/env";
 import { makeSummary } from "./fixtures/summary";
 import { postForm } from "./helpers/request";
 
@@ -134,6 +135,14 @@ describe("POST /api/cli-auth", () => {
     let last!: Response;
     for (let i = 0; i < 6; i++) last = await post({ ...ok, team_token: "wrong" });
     expect(last.status).toBe(429);
+  });
+
+  it("does not let a valid dashboard sign-in reset the team token budget", async () => {
+    for (let i = 0; i < 4; i++) await post({ ...ok, team_token: "wrong" });
+    const login = await loginPost(postForm("http://test/api/login", { dashboard_key: TEST_DASHBOARD_KEY, next: "/" }));
+    expect(login.headers.get("location")).toBe("/");
+    await post({ ...ok, team_token: "wrong" });
+    expect((await post(ok)).status).toBe(429);
   });
 
   it("clears the throttle counter after a successful sign-in", async () => {

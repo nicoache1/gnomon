@@ -8,9 +8,9 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/WjICSD?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
 
-1. Click the button, sign in to Railway and press **Deploy**. The template creates the dashboard, a volume for its data and a random `TEAM_TOKEN`. Fill in `LLM_API_KEY` if you want the AI coach.
+1. Click the button, sign in to Railway and press **Deploy**. The template creates the dashboard, a volume for its data, a random `TEAM_TOKEN` and a random `DASHBOARD_KEY`. Fill in `LLM_API_KEY` if you want the AI coach.
 2. When the deploy finishes, open the service's **Settings → Networking** for its public URL, such as `https://gnomon-production.up.railway.app`.
-3. Copy `TEAM_TOKEN` from the service's **Variables** tab and share it with your team privately, together with the URL.
+3. Copy `TEAM_TOKEN` from the service's **Variables** tab and share it with your team privately, together with the URL. Keep `DASHBOARD_KEY` for whoever reads the team's metrics: it is the only secret that opens the dashboard.
 4. Each teammate [points the CLI](#point-the-cli-at-your-dashboard) at that URL.
 
 Railway's free plan is enough for a team: its 0.5 GB volume holds one upload per person per month, each at most 900 KiB, and usually much smaller. Two limits matter. When the plan's $5 monthly credit runs out, the dashboard stops until the next billing cycle; the data stays on the volume. And Railway deletes volumes created during the free trial 30 days after the trial's credits expire, so move the account to the Free or Hobby plan before then. See [Railway's plans](https://docs.railway.com/pricing/plans).
@@ -19,11 +19,11 @@ Railway's free plan is enough for a team: its 0.5 GB volume holds one upload per
 
 ```bash
 git clone https://github.com/xmartlabs/gnomon && cd gnomon
-cp .env.example .env          # set TEAM_TOKEN (openssl rand -hex 24)
+cp .env.example .env          # set TEAM_TOKEN and DASHBOARD_KEY (openssl rand -hex 24, once each)
 docker compose up -d          # the dashboard runs at http://localhost:3000
 ```
 
-The container refuses to start without `TEAM_TOKEN`, so a misconfigured deploy fails loudly instead of accepting uploads from anyone.
+The container refuses to start without `TEAM_TOKEN`, so a misconfigured deploy fails loudly instead of accepting uploads from anyone. Without `DASHBOARD_KEY` it starts and accepts uploads, but the dashboard stays closed: the sign-in page says the key is missing.
 
 All dashboard state (the SQLite database, the signing secret, the coach cache) lives in `/data` inside the container. The compose file mounts the `gnomon-data` volume there. If you run the image some other way, mount a volume or a host directory on `/data` yourself, or every upload is lost when the container is recreated. The container logs a `WARNING` at start when `/data` is not a mount.
 
@@ -80,7 +80,8 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 
 | Variable | Required | What it does |
 |----------|----------|--------------|
-| `TEAM_TOKEN` | Yes | Shared secret your team enters to sign in, both on the dashboard and from the CLI. The container won't start without it |
+| `TEAM_TOKEN` | Yes | Shared secret your team enters in the CLI to upload. It does not open the dashboard. The container won't start without it |
+| `DASHBOARD_KEY` | Yes, to read the dashboard | The only secret that opens the dashboard, which shows every person's metrics. Give it only to whoever should see the whole team. Unset, empty or equal to `TEAM_TOKEN`, the dashboard stays closed; uploads keep working |
 | `JWT_SECRET` | No | Signing secret for the short-lived upload tokens. When unset, one is generated on first boot and kept in the data volume. Set it only if you run more than one replica |
 | `TRUST_PROXY` | No | Set to `1` only when a reverse proxy sits in front of the container and the port is unreachable any other way. Left unset, sign-in throttling can't be bypassed by faking `x-forwarded-for` |
 | `LLM_API_KEY` | No | An Anthropic API key. Turns on the AI coach: short written suggestions on each profile and for the team. Without it the coach is hidden, and a coach failure never breaks a page |
@@ -119,11 +120,15 @@ One person's profile for one month, with links to their previous and next months
 
 ## Signing in to the dashboard
 
-Reading the dashboard needs the same `TEAM_TOKEN` as uploading. The first visit opens a sign-in page, and the browser then keeps a session for 30 days. Changing `TEAM_TOKEN` signs every browser out at once, so rotate it when someone leaves the team; the CLI asks for the new one at its next sign-in.
+Reading the dashboard needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TOKEN` your team uploads with. Everyone who uploads has `TEAM_TOKEN`; only whoever should see the whole team gets `DASHBOARD_KEY`. The first visit opens a sign-in page, and the browser then keeps a session for 30 days.
 
-While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for the token, so a signed-in teammate can paste it into the CLI sign-in. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover the token: if a laptop with a session is lost, rotate `TEAM_TOKEN`.
+Changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
 
-`TEAM_TOKEN` is one secret shared by the whole team, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
+The dashboard stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Teammates cannot see their own profile on the dashboard yet; they read their results in the CLI.
+
+While nobody has uploaded yet, the dashboard shows the upload steps with a **Reveal** button for `TEAM_TOKEN`, so whoever holds the dashboard key can paste it into the CLI sign-in or pass it to the team. The token is fetched only on that click, never written into the page, and hides itself again after 30 seconds. This means a browser session can recover `TEAM_TOKEN`: if a laptop with a session is lost, rotate `DASHBOARD_KEY`, which signs that browser out, and `TEAM_TOKEN`.
+
+`DASHBOARD_KEY` is still one shared secret, and an upload does not prove who sent it, so a private network is still the safer place for the dashboard when you can choose. `/api/health` needs no sign-in and answers only whether the database opens; deploy health checks use it.
 
 ## Deploying to a Linux VM
 

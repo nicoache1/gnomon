@@ -13,6 +13,7 @@ const env = (db: string, port: string) => ({
   GNOMON_DB_PATH: path.join(RUN_DIR, db),
   DATA_DIR: RUN_DIR,
   TEAM_TOKEN: "e2e-team-token",
+  DASHBOARD_KEY: "e2e-dashboard-key",
   JWT_SECRET: "e2e-jwt-secret-at-least-32-bytes!",
   PORT: port,
 });
@@ -31,7 +32,7 @@ export default defineConfig({
   },
   projects: [
     // Signs in once through the real /login form. Cookies ignore ports, so the
-    // one session covers both servers, which share TEAM_TOKEN and JWT_SECRET.
+    // one session covers both servers, which share DASHBOARD_KEY and JWT_SECRET.
     { name: "sign-in", testMatch: /auth\.setup\.ts/ },
     {
       name: "flows",
