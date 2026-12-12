@@ -403,6 +403,18 @@ body {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.gn-terminal-mask {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--slate-400);
+  letter-spacing: 0.1em;
+  overflow: hidden;
+  user-select: none;
+}
+.gn-copy:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
 .gn-terminal-prompt {
   color: var(--pink-300);
   user-select: none;

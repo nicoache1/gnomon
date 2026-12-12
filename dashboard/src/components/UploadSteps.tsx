@@ -1,4 +1,5 @@
 import { CopyCommand } from "@/components/CopyCommand";
+import { RevealToken } from "@/components/RevealToken";
 
 /** How a teammate gets a month onto this dashboard, in the order they do it. */
 export function UploadSteps({ command }: { command: string }) {
@@ -8,7 +9,10 @@ export function UploadSteps({ command }: { command: string }) {
         <CopyCommand command={command} />
       </Step>
       <Step n={2} title="Sign in with the team token">
-        A browser tab opens. Paste the token the person who set up this dashboard shared with the team.
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+          <span>A browser tab opens. Paste the team token there:</span>
+          <RevealToken />
+        </div>
       </Step>
       <Step n={3} title="Refresh this page">
         Their month shows up here, scored. Everyone else repeats steps 1 and 2.

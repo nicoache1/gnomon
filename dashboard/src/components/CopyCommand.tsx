@@ -11,7 +11,20 @@ const LABEL: Record<Status, string> = { idle: "Copy", copied: "Copied", manual: 
  * API only exists on HTTPS and localhost, so a plain-HTTP deployment falls back
  * to execCommand; if that fails too, the command is left selected for Ctrl+C.
  */
-export function CopyCommand({ command }: { command: string }) {
+export function CopyCommand({
+  command,
+  prompt = true,
+  copyLabel = "Copy command",
+  children,
+}: {
+  command: string;
+  /** Show the `$` shell prompt; off for a value that is pasted rather than run. */
+  prompt?: boolean;
+  /** Accessible name of the copy button. */
+  copyLabel?: string;
+  /** Extra buttons after Copy, in the same style. */
+  children?: React.ReactNode;
+}) {
   const codeRef = useRef<HTMLElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const [status, setStatus] = useState<Status>("idle");
@@ -49,14 +62,17 @@ export function CopyCommand({ command }: { command: string }) {
 
   return (
     <div className="gn-terminal">
-      <span className="gn-terminal-prompt" aria-hidden="true">
-        $
-      </span>
-      <code ref={codeRef}>{tokens(command)}</code>
-      <button type="button" className="gn-copy" data-status={status} aria-label="Copy command" onClick={copy}>
+      {prompt && (
+        <span className="gn-terminal-prompt" aria-hidden="true">
+          $
+        </span>
+      )}
+      <code ref={codeRef}>{prompt ? tokens(command) : <span className="gn-terminal-value">{command}</span>}</code>
+      <button type="button" className="gn-copy" data-status={status} aria-label={copyLabel} onClick={copy}>
         {status === "copied" ? <CheckIcon /> : <CopyIcon />}
         <span aria-live="polite">{LABEL[status]}</span>
       </button>
+      {children}
     </div>
   );
 }

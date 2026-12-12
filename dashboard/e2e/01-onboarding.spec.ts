@@ -35,6 +35,28 @@ test.describe("Flow 1 · a fresh deployment", () => {
     );
   });
 
+  test("the team token stays hidden until asked for, then hides itself again", async ({ page }) => {
+    await page.clock.install();
+    await page.goto(EMPTY);
+
+    // Never part of the page itself: only the Reveal click fetches it.
+    expect(await (await page.request.get(EMPTY)).text()).not.toContain("e2e-team-token");
+    await expect(page.getByText("e2e-team-token")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Reveal team token" }).click();
+    await expect(page.locator("code", { hasText: "e2e-team-token" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy team token" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Hide team token" }).click();
+    await expect(page.getByText("e2e-team-token")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Reveal team token" }).click();
+    await expect(page.locator("code", { hasText: "e2e-team-token" })).toBeVisible();
+    await page.clock.fastForward(30_000);
+    await expect(page.getByText("e2e-team-token")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reveal team token" })).toBeVisible();
+  });
+
   test("a seeded dashboard shows the team instead", async ({ page }) => {
     await page.goto(SEEDED);
     await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
