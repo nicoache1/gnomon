@@ -8,7 +8,7 @@ copyright: MIT License · Built by Xmartlabs
 
 docs_dir: docs
 
-# The landing (index.md) is reached through the logo, not the sidebar.
+# The home (index.md) only forwards to the landing at gnomon.xmartlabs.com.
 not_in_nav: |
   /index.md
 
@@ -33,20 +33,23 @@ theme:
     - navigation.top
     - search.suggest
     - content.code.copy
+  # Light by default, like the landing; dark only through the toggle.
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
+    - scheme: default
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
+    - scheme: slate
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
 
 extra_css:
   - assets/stylesheets/gnomon.css
+
+# index.md forwards to the landing, so the header logo opens the docs' first page instead.
+extra:
+  homepage: get-started/why-gnomon/
 
 plugins:
   - search

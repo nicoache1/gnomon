@@ -48,7 +48,7 @@ Both suites gate every PR via `.github/workflows/ci.yml`.
 ### A test that will surprise you
 
 [`tests/test_documentation_contract.py`](https://github.com/xmartlabs/gnomon/blob/main/tests/test_documentation_contract.py)
-reads three pages of the [docs site](https://xmartlabs.github.io/gnomon/) at
+reads three pages of the [docs site](https://xmartlabs.github.io/gnomon/get-started/why-gnomon/) at
 runtime, `docs/get-started/usage.md`, `docs/project/privacy.md`, and
 `docs/metrics/scoring-reference.md`, and asserts exact substrings are present
 (and a few are absent). Docs and code ship together here — editing docs prose

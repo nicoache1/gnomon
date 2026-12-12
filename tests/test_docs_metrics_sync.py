@@ -197,23 +197,34 @@ class DocsMetricsSyncTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             macros.term_credit({"kind": "fractoin", "name": "typo"}, 0.5)
 
-    def test_landing_links_point_at_existing_pages(self):
+    def test_docs_home_redirects_to_the_landing(self):
+        # The product landing lives at gnomon.xmartlabs.com; the docs home only sends people there.
         html = (ROOT / "overrides" / "home.html").read_text(encoding="utf-8")
-        hrefs = set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html))
-        self.assertGreaterEqual(len([h for h in hrefs if h.startswith("metrics/")]), 16)
-        for href in hrefs:
+        landing = "https://gnomon.xmartlabs.com/"
+        self.assertIn(f'<meta http-equiv="refresh" content="0; url={landing}">', html)
+        self.assertIn(f'<link rel="canonical" href="{landing}">', html)
+        self.assertIn(f'<a href="{landing}">', html)  # for anyone whose browser ignores the refresh
+        self.assertNotIn("landing.js", html)
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.js").exists())
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "landing.css").exists())
+        # Only the old landing used the dark mark; the favicon and the redirect use the light one.
+        self.assertFalse((ROOT / "docs" / "assets" / "landing" / "gnomon-mark-dark.svg").exists())
+        for href in set(re.findall(r'href="\{\{ base_url \}\}/([^"#?]*)', html)):
             with self.subTest(href=href):
                 target = ROOT / "docs" / href.rstrip("/")
-                if target.suffix:  # an asset such as landing.css
+                if target.suffix:  # an asset such as the favicon
                     self.assertTrue(target.is_file(), f"no asset for {href}")
                 else:
                     self.assertTrue(target.with_suffix(".md").is_file() or (target / "index.md").is_file(),
                                     f"no page for {href}")
 
-    def test_landing_metric_count_matches_the_data(self):
-        html = (ROOT / "overrides" / "home.html").read_text(encoding="utf-8")
-        counts = {int(n) for n in re.findall(r"Explore all (\d+) metrics", html)}
-        self.assertEqual(counts, {len(list(_axes(self.data)))})
+    def test_header_logo_stays_in_the_docs(self):
+        # Material links the logo to index.md, which now forwards to the landing; point it at a docs page.
+        config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        match = re.search(r"^extra:\n(?:  .*\n)*?  homepage: (\S+)$", config, re.MULTILINE)
+        self.assertIsNotNone(match, "mkdocs.yml sets no extra.homepage")
+        self.assertTrue((ROOT / "docs" / (match.group(1).rstrip("/") + ".md")).is_file(),
+                        f"no page for {match.group(1)}")
 
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()
