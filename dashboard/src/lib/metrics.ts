@@ -174,9 +174,10 @@ export function personRow(
   const cur = summaries.find((s) => s.monthKey === monthKey)?.summary;
   const { trend, aq, delta } = aqAt(summaries, monthKey);
 
-  // Top pillar = best score relative to its own weight, so a heavy pillar
-  // doesn't win purely by carrying more points.
-  const rank = (p: any) => toNum(p?.score) / (toNum(p?.weight) || 1);
+  // Top pillar = best pillar score. Each pillar is already scored 0-100; its
+  // weight is only its share of AQ, so dividing by it would crown the
+  // lightest pillar (Savvy, 15%) instead of the strongest one.
+  const rank = (p: any) => toNum(p?.score);
   const best = arr(cur?.profile?.aq?.pillars).reduce(
     (a: any, b: any) => (a === null || rank(b) > rank(a) ? b : a),
     null

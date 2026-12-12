@@ -1,0 +1,119 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+type Status = "idle" | "copied" | "manual";
+
+const LABEL: Record<Status, string> = { idle: "Copy", copied: "Copied", manual: "Press Ctrl+C" };
+
+/**
+ * A shell command in a terminal-style block with a copy button. The Clipboard
+ * API only exists on HTTPS and localhost, so a plain-HTTP deployment falls back
+ * to execCommand; if that fails too, the command is left selected for Ctrl+C.
+ */
+export function CopyCommand({
+  command,
+  prompt = true,
+  copyLabel = "Copy command",
+  children,
+}: {
+  command: string;
+  /** Show the `$` shell prompt; off for a value that is pasted rather than run. */
+  prompt?: boolean;
+  /** Accessible name of the copy button. */
+  copyLabel?: string;
+  /** Extra buttons after Copy, in the same style. */
+  children?: React.ReactNode;
+}) {
+  const codeRef = useRef<HTMLElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [status, setStatus] = useState<Status>("idle");
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function selectCommand(): void {
+    const node = codeRef.current;
+    const selection = window.getSelection();
+    if (!node || !selection) return;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  async function copy(): Promise<void> {
+    let ok = false;
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(command);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      selectCommand();
+      ok = document.execCommand?.("copy") ?? false;
+    }
+    setStatus(ok ? "copied" : "manual");
+    window.clearTimeout(timer.current);
+    if (ok) timer.current = window.setTimeout(() => setStatus("idle"), 2000);
+  }
+
+  return (
+    <div className="gn-terminal">
+      {prompt && (
+        <span className="gn-terminal-prompt" aria-hidden="true">
+          $
+        </span>
+      )}
+      <code ref={codeRef}>{prompt ? tokens(command) : <span className="gn-terminal-value">{command}</span>}</code>
+      <span className="gn-terminal-actions">
+        <button type="button" className="gn-copy" data-status={status} aria-label={copyLabel} onClick={copy}>
+          {status === "copied" ? <CheckIcon /> : <CopyIcon />}
+          <span aria-live="polite">{LABEL[status]}</span>
+        </button>
+        {children}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Wrap lines between words, never inside a flag like `--dashboard-url`. A
+ * `--flag=value` breaks after the `=`, and the value itself only breaks when
+ * it can't fit on a line. The text content stays exactly `command`.
+ */
+function tokens(command: string): React.ReactNode[] {
+  return command.split(" ").flatMap((word, i) => {
+    const eq = word.indexOf("=");
+    const parts =
+      eq === -1
+        ? [<span key={`w${i}`}>{word}</span>]
+        : [
+            <span key={`w${i}`}>{word.slice(0, eq + 1)}</span>,
+            <wbr key={`b${i}`} />,
+            <span key={`v${i}`} className="gn-terminal-value">
+              {word.slice(eq + 1)}
+            </span>,
+          ];
+    return i === 0 ? parts : [" ", ...parts];
+  });
+}
+
+function CopyIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.75" />
+      <path d="M10.75 5.25V3.5a1.25 1.25 0 0 0-1.25-1.25h-6A1.25 1.25 0 0 0 2.25 3.5v6a1.25 1.25 0 0 0 1.25 1.25h1.75" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+      <path d="M3 8.5l3.25 3.25L13 5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

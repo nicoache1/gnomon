@@ -15,7 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       style={{ background: "var(--surface-page)", color: "var(--text-primary)", minHeight: "100vh", display: "flex", flexDirection: "column" }}
     >
       <AppHeader months={months} />
-      <main style={{ flex: 1, paddingBottom: "var(--space-14)" }}>{children}</main>
+      <main className="gn-main">{children}</main>
       <AppFooter />
     </div>
   );

@@ -1,0 +1,40 @@
+import { clientIp } from "@/lib/rate-limit";
+import { publicOrigin } from "@/lib/public-origin";
+import { SESSION_COOKIE, verifyViewerSession } from "@/lib/session";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** The session cookie's value from a raw Cookie header. */
+function sessionCookie(req: Request): string | undefined {
+  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === SESSION_COOKIE) return rest.join("=");
+  }
+  return undefined;
+}
+
+/** Only this site's own pages may ask: the browser's fetch metadata, else a matching Origin. */
+function fromThisSite(req: Request): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  if (site) return site === "same-origin";
+  const origin = req.headers.get("origin");
+  return origin !== null && origin === publicOrigin(req.headers);
+}
+
+/**
+ * The empty board's "Reveal" button: hands the team token to a teammate who is
+ * already signed in, so they can paste it into the CLI sign-in. Fetched on
+ * click and never rendered into the page, so it stays out of the HTML, page
+ * caches and screenshots. Anyone holding a page session already typed this
+ * token to get it; a session minted for an older token stops verifying.
+ */
+export async function POST(req: Request): Promise<Response> {
+  if (!(await verifyViewerSession(sessionCookie(req)))) {
+    return Response.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+  }
+  if (!fromThisSite(req)) {
+    return Response.json({ error: "forbidden" }, { status: 403, headers: NO_STORE });
+  }
+  console.info(`[team-token] revealed to a page session from ${clientIp(req)}`);
+  return Response.json({ token: process.env.TEAM_TOKEN }, { headers: NO_STORE });
+}
