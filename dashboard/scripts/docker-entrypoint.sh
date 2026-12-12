@@ -2,8 +2,25 @@
 set -e
 
 # Runs at container start, never at build: the image must build without any
-# runtime secrets present, but must refuse to serve without the shared token.
-if [ -z "${TEAM_TOKEN:-}" ]; then
+# runtime secrets present, but must refuse to serve without a way to sign in.
+#
+# OIDC is opt-in: all of its variables, or none. Some but not all would leave
+# the app with OIDC sign-in closed, so refuse to start and name what is
+# missing (never the values). Mirrors src/lib/oidc-config.ts.
+oidc_set=""
+oidc_missing=""
+for name in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ALLOWED_DOMAINS PUBLIC_URL; do
+  eval "value=\${$name:-}"
+  if [ -n "$value" ]; then oidc_set=1; else oidc_missing="$oidc_missing $name"; fi
+done
+if [ -n "$oidc_set" ] && [ -n "$oidc_missing" ]; then
+  echo "FATAL: OIDC is partially configured — missing:$oidc_missing (set all of them, or none; see .env.example)" >&2
+  exit 1
+fi
+
+# Without OIDC, TEAM_TOKEN is the only thing standing between the internet and
+# uploads. With OIDC the provider proves who uploads, and TEAM_TOKEN is optional.
+if [ -z "$oidc_set" ] && [ -z "${TEAM_TOKEN:-}" ]; then
   echo "FATAL: TEAM_TOKEN env var is required — set it in .env (see .env.example)" >&2
   exit 1
 fi

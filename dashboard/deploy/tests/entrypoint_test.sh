@@ -133,4 +133,36 @@ check "never prints the key's value" "$out" "=dummy|: dummy" nomatch
 out="$(key_run another-secret)"
 quiet "stays quiet with a distinct DASHBOARD_KEY" "$out"
 
+# OIDC is opt-in. With it off TEAM_TOKEN stays required; with it fully set
+# TEAM_TOKEN is optional; with only some of its variables set the container
+# refuses to start, so a typo cannot quietly reopen the typed-email sign-in.
+oidc_run() { # <env assignments...> -> combined output; nothing inherited from the caller
+  env -u TEAM_TOKEN -u OIDC_ISSUER -u OIDC_CLIENT_ID -u OIDC_CLIENT_SECRET \
+    -u OIDC_ALLOWED_DOMAINS -u PUBLIC_URL \
+    PATH="$work/bin:$PATH" DASHBOARD_KEY=dummy-dashboard GNOMON_MOUNTINFO="$work/mounted" "$@" \
+    sh "$entrypoint" 2>&1 || true
+}
+full_oidc=(OIDC_ISSUER=https://idp.example.com OIDC_CLIENT_ID=client-1
+  OIDC_CLIENT_SECRET=very-secret-value OIDC_ALLOWED_DOMAINS=example.com
+  PUBLIC_URL=https://gnomon.example.com)
+
+out="$(oidc_run)"
+check "refuses to start without TEAM_TOKEN when OIDC is off" "$out" "FATAL: TEAM_TOKEN" match
+check "does not start the server without TEAM_TOKEN when OIDC is off" "$out" "node started" nomatch
+
+out="$(oidc_run "${full_oidc[@]}")"
+quiet "starts without TEAM_TOKEN when OIDC is fully configured" "$out"
+
+out="$(oidc_run TEAM_TOKEN=dummy "${full_oidc[@]}")"
+quiet "starts with TEAM_TOKEN and OIDC both set" "$out"
+
+out="$(oidc_run TEAM_TOKEN=dummy OIDC_CLIENT_ID=client-1 OIDC_CLIENT_SECRET=very-secret-value)"
+check "refuses to start with OIDC partially configured" "$out" "FATAL: OIDC is partially configured" match
+check "names each missing OIDC variable" "$out" "missing: OIDC_ISSUER OIDC_ALLOWED_DOMAINS PUBLIC_URL" match
+check "does not start the server with OIDC partially configured" "$out" "node started" nomatch
+check "never prints an OIDC value" "$out" "very-secret-value|client-1" nomatch
+
+out="$(oidc_run TEAM_TOKEN=dummy "${full_oidc[@]}" PUBLIC_URL=)"
+check "an empty OIDC variable counts as missing" "$out" "missing: PUBLIC_URL" match
+
 exit "$fail"

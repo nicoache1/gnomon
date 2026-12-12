@@ -1,0 +1,95 @@
+/**
+ * OpenID Connect is opt-in per installation. It is ON only when every
+ * required variable is set and well formed; some but not all of them is a
+ * misconfiguration, which keeps OIDC sign-in closed rather than falling back
+ * to the typed-email form (that fallback is exactly the impersonation hole
+ * OIDC exists to close). docker-entrypoint.sh refuses to start in that case.
+ */
+export const OIDC_REQUIRED = [
+  "OIDC_ISSUER",
+  "OIDC_CLIENT_ID",
+  "OIDC_CLIENT_SECRET",
+  "OIDC_ALLOWED_DOMAINS",
+  "PUBLIC_URL",
+] as const;
+
+export type OidcSettings = {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  /** Lowercased email domains, compared exactly. */
+  allowedDomains: string[];
+  /** The dashboard's public origin, without a trailing slash. */
+  publicUrl: string;
+  /** Registered with the provider; must match it byte for byte. */
+  callbackUrl: string;
+  /** Completes "Sign in with …". */
+  providerName: string;
+};
+
+export type OidcState =
+  | { mode: "off" }
+  | { mode: "misconfigured"; missing: string[] }
+  | { mode: "on"; settings: OidcSettings };
+
+export const CALLBACK_PATH = "/api/oidc/callback";
+const DEFAULT_PROVIDER_NAME = "your company account";
+
+const env = (name: string): string => (process.env[name] ?? "").trim();
+
+function httpUrl(raw: string): URL | null {
+  const url = URL.parse(raw);
+  return url && (url.protocol === "https:" || url.protocol === "http:") ? url : null;
+}
+
+export function parseDomains(raw: string): string[] {
+  return raw.split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
+}
+
+export function oidcState(): OidcState {
+  const set = OIDC_REQUIRED.filter((name) => env(name));
+  if (set.length === 0) return { mode: "off" };
+
+  const missing: string[] = OIDC_REQUIRED.filter((name) => !env(name));
+  const issuer = httpUrl(env("OIDC_ISSUER"));
+  if (env("OIDC_ISSUER") && !issuer) missing.push("OIDC_ISSUER");
+  const allowedDomains = parseDomains(env("OIDC_ALLOWED_DOMAINS"));
+  if (env("OIDC_ALLOWED_DOMAINS") && allowedDomains.length === 0) missing.push("OIDC_ALLOWED_DOMAINS");
+  // An origin only: the callback path is appended here, and a base path would
+  // not be served by this app anyway.
+  const publicUrl = httpUrl(env("PUBLIC_URL"));
+  if (env("PUBLIC_URL") && (!publicUrl || publicUrl.pathname !== "/" || publicUrl.search)) {
+    missing.push("PUBLIC_URL");
+  }
+  if (missing.length > 0) {
+    return { mode: "misconfigured", missing: OIDC_REQUIRED.filter((name) => missing.includes(name)) };
+  }
+
+  const origin = publicUrl!.origin;
+  return {
+    mode: "on",
+    settings: {
+      issuer: env("OIDC_ISSUER"),
+      clientId: env("OIDC_CLIENT_ID"),
+      clientSecret: env("OIDC_CLIENT_SECRET"),
+      allowedDomains,
+      publicUrl: origin,
+      callbackUrl: `${origin}${CALLBACK_PATH}`,
+      providerName: env("OIDC_PROVIDER_NAME") || DEFAULT_PROVIDER_NAME,
+    },
+  };
+}
+
+/** The settings when OIDC is on, else null. */
+export function oidcSettings(): OidcSettings | null {
+  const state = oidcState();
+  return state.mode === "on" ? state.settings : null;
+}
+
+/** Exact match on the part after the last @: no subdomains, no suffixes. */
+export function emailDomainAllowed(email: string, allowedDomains: string[]): boolean {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return false;
+  const domain = email.slice(at + 1).trim().toLowerCase();
+  return domain !== "" && allowedDomains.includes(domain);
+}
