@@ -18,27 +18,32 @@ const PEOPLE = [
   { email: "iris@example.com", name: "Iris Watson", scale: 0.3, top: "Breadth", aq: { "2026-04": 20, "2026-05": 30, "2026-06": 46 } },
 ];
 
-// Weights come from the AQ model; the leader fills ~97% of its weight and the
-// rest sit lower, so `topPillar` (score relative to weight) is unambiguous.
+// Same shape compute_aq writes: a pillar's weight is its share of AQ, each
+// pillar's axes split 100 points by their own weights, an axis scores
+// weight x normalized, and the pillar score (0-100) is the sum of its axes.
+// The leader fills ~97% and the rest sit lower, so `topPillar` is unambiguous.
 const PILLARS = [
-  { name: "Breadth", weight: 30, axes: ["Tool range", "Skill use", "MCP reach"] },
-  { name: "Craft", weight: 35, axes: ["Verification", "Error recovery", "Iteration"] },
-  { name: "Efficiency", weight: 20, axes: ["Actions/prompt", "Fanout"] },
-  { name: "Savvy", weight: 15, axes: ["Planning", "Compounding"] },
-];
+  { name: "Breadth", weight: 30, axes: [["Tool range", 34], ["Skill use", 33], ["MCP reach", 33]] },
+  { name: "Craft", weight: 35, axes: [["Verification", 34], ["Error recovery", 33], ["Iteration", 33]] },
+  { name: "Efficiency", weight: 20, axes: [["Actions/prompt", 50], ["Fanout", 50]] },
+  { name: "Savvy", weight: 15, axes: [["Planning", 50], ["Compounding", 50]] },
+] as const;
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function pillarsFor(top: string, aq: number) {
   return PILLARS.map((p) => {
     const fill = p.name === top ? 0.97 : 0.62 + (aq / 100) * 0.2;
+    const axes = p.axes.map(([name, weight], i) => ({
+      name,
+      weight,
+      score: round1(weight * Math.max(0, fill - i * 0.04)),
+    }));
     return {
       name: p.name,
       weight: p.weight,
-      score: Math.round(p.weight * fill * 10) / 10,
-      axes: p.axes.map((name, i) => ({
-        name,
-        weight: 10,
-        score: Math.round((fill * 10 - i * 0.4) * 10) / 10,
-      })),
+      score: round1(axes.reduce((sum, a) => sum + a.score, 0)),
+      axes,
     };
   });
 }
