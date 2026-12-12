@@ -72,3 +72,16 @@ Deploy from an account that has never deployed it, then:
    `0.0.0.0`.
 4. Redeploy the service. The browser stays signed in, because the session
    key lives on the volume, and the upload is still there.
+
+## When a deploy goes wrong
+
+- **The build log says `Railpack` and `Detected Python`.** Railway is building
+  the repository root, where `pyproject.toml` belongs to the CLI, instead of
+  `dashboard/`. Set **Root Directory** to `dashboard` in the service's
+  **Settings**, press Enter, then apply the staged change with **Deploy**.
+  Railway keeps settings edits staged until then, so a plain **Redeploy**
+  still builds the old way. Fix it in the template too, or every new deploy
+  fails the same way.
+- **The service shows "Unexposed service".** It has no public domain. Open
+  **Settings → Networking → Generate Domain** on port 3000, and enable public
+  networking in the template as well.

@@ -16,6 +16,8 @@ import { DonutChart } from "@/components/ds/DonutChart";
 import { EmptyState } from "@/components/ds/EmptyState";
 import { Tooltip } from "@/components/ds/Tooltip";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { publicOrigin, uploadCommand } from "@/lib/public-origin";
 import { PeopleTable } from "@/components/PeopleTable";
 import { TierSplit } from "@/components/TierSplit";
 import { TeamCoaching } from "@/components/TeamCoaching";
@@ -47,15 +49,26 @@ export default async function TeamDashboardPage({
         <Body>
           <Card padding={11}>
             <EmptyState
-              label={monthLabel}
               title="Nobody has uploaded sessions yet."
+              width={720}
               body={
-                <span>
-                  Data shows up once someone runs{" "}
-                  <code style={{ fontFamily: "var(--font-figure)", fontSize: 14 }}>
-                    xl-ai-insights --mirdash-base=http://localhost:3000
-                  </code>{" "}
-                  pointed at this server.
+                <span style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+                  <span>Each teammate runs this once, then signs in with the team token:</span>
+                  <code
+                    style={{
+                      display: "block",
+                      fontFamily: "var(--font-figure)",
+                      fontSize: "var(--size-body)",
+                      padding: "var(--space-3) var(--space-4)",
+                      borderRadius: "var(--radius-md)",
+                      background: "var(--surface-sunken)",
+                      color: "var(--text-primary)",
+                      whiteSpace: "pre",
+                      overflowX: "auto",
+                    }}
+                  >
+                    {uploadCommand(publicOrigin(await headers()))}
+                  </code>
                 </span>
               }
             />
