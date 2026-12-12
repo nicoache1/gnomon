@@ -210,6 +210,11 @@ class DocsMetricsSyncTest(unittest.TestCase):
                     self.assertTrue(target.with_suffix(".md").is_file() or (target / "index.md").is_file(),
                                     f"no page for {href}")
 
+    def test_landing_metric_count_matches_the_data(self):
+        html = (ROOT / "overrides" / "home.html").read_text(encoding="utf-8")
+        counts = {int(n) for n in re.findall(r"Explore all (\d+) metrics", html)}
+        self.assertEqual(counts, {len(list(_axes(self.data)))})
+
     def test_effective_weight_redistributes_withheld_axis(self):
         macros = _load_macros()
         self.assertEqual(macros.effective_weight(self.data, "recovery"), 100.0)

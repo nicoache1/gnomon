@@ -230,6 +230,9 @@ class Accumulator:
         #   time; resolved once by _flush_pending_skills().
         self._skill_span_claimed = set()
         self._skill_span_pending = {}
+        # Last attributionSkill seen on a tool fact, per ordered-fact session, so a typed
+        # review skill counts once, where its attributed span starts (see the review flag).
+        self._review_attribution = {}
         self._skill_flush_done = False
         self.subagent_counter = Counter()
         self.agents_per_session = defaultdict(int)
@@ -1090,6 +1093,13 @@ class Accumulator:
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
+                    # Only a typed slash command ends an attributed review span, so typing
+                    # the review again starts a new one. A plain reply ("apply the fixes"),
+                    # a task notification or a system reminder arrives mid-review and does
+                    # not. Keyed by this row's own session, never a linked parent: the
+                    # prompt Claude hands a codex exec worker must not end the parent's span.
+                    if "<command-name>" in text:
+                        self._review_attribution.pop((self._cur_src, sid), None)
                     if is_command and not cleaned:
                         self.command_invocations += 1
                         # A bare slash command IS a human instruction -- it just carries no
@@ -1259,6 +1269,19 @@ class Accumulator:
                             _parent = (self.codex_exec_links.children.get(sid)
                                        if self.codex_exec_links is not None else None)
                             _fact_sid = (("claude", _parent[0]) if _parent else (self._cur_src, sid))
+                            # A review skill the developer TYPES (`/code-review`) makes no
+                            # Skill call: Claude Code tags the turns it drives with
+                            # attributionSkill. It counts as one review where that span starts,
+                            # like a Skill call would. Later facts in the span are not a second
+                            # review, so a typed review that starts before any code does not
+                            # cover the code its own turns write. An unattributed fact inside
+                            # the span (a turn the skill does not tag) leaves it open.
+                            _attr = ev.get("attributionSkill")
+                            _attr_review_start = bool(
+                                _is_review_skill_name(_attr)
+                                and self._review_attribution.get(_fact_sid) != _attr)
+                            if _attr:
+                                self._review_attribution[_fact_sid] = _attr
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
@@ -1288,7 +1311,8 @@ class Accumulator:
                                     _file_class != "other"
                                     and is_plan_file_target(_classify_target)),
                                 "plan_skill": self._fact_plan_skill(name, inp, ev),
-                                "review": _is_review_call(name, inp, _bash_cmd),
+                                "review": (_is_review_call(name, inp, _bash_cmd)
+                                           or _attr_review_start),
                                 # v17 — per-session Verification COVERAGE numerator: mark a
                                 # Bash fact that ran a shell test (bash_runs_tests), so
                                 # derive_session_ordered_facts/aggregate_ordered can count the
@@ -2332,6 +2356,9 @@ _REVIEW_COMMAND_PREFIXES = (
     ("gentle-ai", "review", "capture-correction-plan"),
     ("gentle-ai", "review", "acknowledge-approved"),
     ("codex", "review"), ("gh", "pr", "review"),
+    # Tribunal's engine, as unattended sessions run it (`/goal`, scheduled reviewers);
+    # interactively it starts as the `tribunal:review-pr` skill instead.
+    ("tribunal-engine", "run"),
 )
 
 
@@ -2356,6 +2383,8 @@ def _is_review_call(name, inp, command=""):
     # Same quote-aware shell splitting and launch-prefix stripping as codex exec linking.
     for segment in _shell_commands(command):
         tokens = tuple(_strip_launch_prefix(segment))
+        # A tool called by its full path (`/usr/local/bin/gh pr review`) is the same tool.
+        tokens = (os.path.basename(tokens[0]),) + tokens[1:] if tokens else tokens
         if any(tokens[:len(prefix)] == prefix for prefix in _REVIEW_COMMAND_PREFIXES):
             return True
     return False
@@ -2410,7 +2439,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
     code_written, substantive, orchestration_substantive, seen_reads = set(), 0, 0, set()
     code_churn = 0
     first_code_write = None
-    last_code_write = None
     first_write_order = None
     first_write_cwd = None
     evidence_before = False
@@ -2444,7 +2472,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         is_write = name in _WRITE_TOOLS_V5
         file_class = event.get("file_class")
         if is_write and file_class == "code":
-            last_code_write = index
             if first_code_write is None:
                 first_code_write = index
                 first_write_order = event.get("order")
@@ -2518,8 +2545,11 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         "odd_doc_before_first_write": odd_doc_before_first_write,
         "evidence": eligible and evidence_before,
         "ran_test": ran_test,
-        "reviewed": bool(last_code_write is not None and any(
-            event.get("review") for event in events[last_code_write + 1:])),
+        # A review anywhere after the first code write reviewed this session's code. Gating
+        # on the LAST write instead made a review that found something score worse than one
+        # that found nothing: its fix became the last write and the session went unreviewed.
+        "reviewed": bool(first_code_write is not None and any(
+            event.get("review") for event in events[first_code_write + 1:])),
         "first_write_order": first_write_order,
         "cwd": first_write_cwd,
         "plan_artifacts": plan_artifacts,
