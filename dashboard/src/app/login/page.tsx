@@ -1,7 +1,8 @@
 import { loginErrorMessage, safeNext } from "@/lib/session";
 
-// Same sheet as /cli-auth ("The Ledger"), so both team-token forms read as one
-// product: 4px ink top rule, Fraunces masthead, underline input, ink button.
+// Same card as /cli-auth, so both team-token forms read as one product: one
+// white rounded card on the grey page, the gnomon mark and a Space Grotesk
+// heading, a rounded input and a pink primary button.
 
 export const dynamic = "force-dynamic";
 
@@ -14,24 +15,26 @@ export default async function LoginPage({
   const error = loginErrorMessage(errorCode);
 
   return (
-    <main className="grid min-h-screen place-items-center p-10">
-      <div className="w-full max-w-[440px] border-t-4 border-ink">
-        <div className="flex items-baseline gap-3.5 border-b-2 border-ink pt-6 pb-4">
-          <span className="serif text-[28px] font-semibold tracking-[-0.02em]">
-            gnomon<span className="text-accent">.</span>
-          </span>
-          <span className="text-[11px] font-semibold tracking-[.2em] text-ink-60 uppercase">
+    // The card stays light in either theme, so pin the accent and focus ring to
+    // their light values; the dark theme's pink-200 fails on white.
+    <main
+      className="grid min-h-screen place-items-center bg-paper-2 p-4 sm:p-10"
+      style={{ "--accent": "var(--pink-600)", "--accent-hover": "var(--pink-700)", "--focus-ring": "var(--pink-600)" } as React.CSSProperties}
+    >
+      <div className="w-full max-w-[480px] rounded-[20px] bg-paper p-6 sm:p-10">
+        <div className="flex items-center gap-3">
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 8 L32 52 L8 52 Z" fill="var(--mark-light)" />
+            <path d="M32 8 L44 52 L32 52 Z" fill="var(--mark-dark)" />
+          </svg>
+          <span className="serif text-[26px] font-bold tracking-[-0.02em]">gnomon</span>
+          <span className="ml-auto whitespace-nowrap rounded-full bg-paper-2 px-3 py-1 text-[12px] font-semibold text-ink-60">
             Team dashboard
           </span>
         </div>
 
-        <h1
-          className="serif mt-6 mb-2.5 text-[34px] font-semibold tracking-[-0.01em]"
-          style={{ fontVariationSettings: "'opsz' 80" }}
-        >
-          Sign in
-        </h1>
-        <p className="mb-5 max-w-[38ch] text-sm text-ink-60">
+        <h1 className="serif mt-8 mb-2.5 text-[34px] leading-[1.1] font-bold tracking-[-0.01em]">Sign in</h1>
+        <p className="mb-6 max-w-[38ch] text-sm text-ink-60">
           Enter your team token to see the dashboard. It is the same token the gnomon CLI asks
           for; whoever runs this dashboard can give it to you.
         </p>
@@ -43,7 +46,7 @@ export default async function LoginPage({
           <div className="mb-5">
             <label
               htmlFor="team_token"
-              className="mb-[7px] block text-[11px] font-semibold tracking-[.14em] text-ink-60 uppercase"
+              className="mb-[7px] block text-[12px] font-semibold tracking-[.12em] text-ink-60 uppercase"
             >
               Team token
             </label>
@@ -54,13 +57,15 @@ export default async function LoginPage({
               required
               autoFocus
               placeholder="••••••••••••"
-              className="num w-full border-0 border-b border-ink-30 bg-transparent py-1.5 text-base tracking-[.18em]
-                text-ink outline-none focus:border-accent placeholder:text-ink-30"
+              // The /cli-auth input: slate-500 placeholder (about 5:1 on white)
+              // and a 2px ring so keyboard focus clears 3:1.
+              className="num w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base tracking-[.18em]
+                text-ink outline-none focus:border-accent focus:ring-2 focus:ring-[var(--focus-ring)] placeholder:text-[var(--slate-500)]"
             />
           </div>
           <button
             type="submit"
-            className="mt-2 w-full rounded-[2px] bg-ink py-3.5 text-sm font-semibold tracking-[.03em] text-paper"
+            className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-[var(--pink-600)] text-base font-bold text-paper transition-colors hover:bg-[var(--pink-700)]"
           >
             Sign in
           </button>
