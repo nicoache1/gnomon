@@ -1,3 +1,4 @@
+import { Mark } from "@/components/ds/Mark";
 import { safeNext } from "@/lib/session";
 
 // Where the CLI lands after an upload. It is public and shows no metrics: the
@@ -21,10 +22,7 @@ export default async function UploadedPage({
     >
       <div className="w-full max-w-[480px] rounded-[20px] bg-paper p-6 sm:p-10">
         <div className="flex items-center gap-3">
-          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 8 L32 52 L8 52 Z" fill="var(--mark-light)" />
-            <path d="M32 8 L44 52 L32 52 Z" fill="var(--mark-dark)" />
-          </svg>
+          <Mark size={32} />
           <span className="serif text-[26px] font-bold tracking-[-0.02em]">gnomon</span>
           <span className="ml-auto whitespace-nowrap rounded-full bg-paper-2 px-3 py-1 text-[12px] font-semibold text-ink-60">
             Upload
