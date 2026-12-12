@@ -62,7 +62,8 @@ SCORE_NOTES_SHORT = {
 AQ_PILLAR_NOTES = {
     "Breadth": "How much machinery you operate — agents coordinated, skills in rotation, "
                "tools wired in, structured tracking.",
-    "Craft": "How well you operate it — verified work, grounded edits, and learnings that persist.",
+    "Craft": "How well you operate it — verified work, context consulted before edits, and "
+             "learnings that persist.",
     "Efficiency": "Leverage per intervention — how far each prompt goes, and how well errors get absorbed.",
     "Savvy": "Smart choices — routing models to tasks and spending tokens lean.",
 }
@@ -76,8 +77,8 @@ AQ_AXIS_NOTES = {
                   "building) and ordered planning (whether that plan came before your first edit).",
     "Verification": "Whether work gets checked: per-session test coverage (the share of "
                     "eligible change-sessions with a successful test run after the change) "
-                    "and review-type skill invocations.",
-    "Grounding": "Reading before writing — how much the agent explores relative to how much it edits.",
+                    "and per-session review coverage (the share with a review after the first "
+                    "code write: a review skill, a review subagent, or a review lifecycle command).",
     "Context Intelligence": "Consulting external context before you write. We count the share of "
                             "eligible change sessions where a knowledge-MCP call or an explore-class "
                             "project/data/design MCP call (Jira, Notion, Figma, etc.) happens before "

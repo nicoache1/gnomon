@@ -6,7 +6,9 @@ import unittest
 from gnomon.cli.accumulator import Accumulator
 from gnomon.sources.codex import _codex_events
 from gnomon.sources.codex_exec_links import build_codex_exec_link_index
-from gnomon.cli.local import _accumulate
+from gnomon.sources.codex_exec_links import _codex_cwd, _commands
+from gnomon.cli.local import _accumulate, _source_session_ids
+from gnomon.cli.accumulator import derive_session_ordered_facts
 
 
 ROOT_CWD = "/repo"
@@ -66,6 +68,37 @@ def _codex_events_from_rows(rows, links):
 
 
 class TestCodexExecWorkers(unittest.TestCase):
+    def test_newline_cd_affects_codex_exec_launch_directory(self):
+        self.assertEqual(_codex_cwd("cd /other\ncodex exec -m x", "/repo"), "/other")
+        self.assertEqual(list(_commands('printf "a\nb"\ncodex exec -m x')),
+                         [["printf", "a\nb"], ["codex", "exec", "-m", "x"]])
+
+    def test_ordered_fact_category_controls_orchestration_substantive(self):
+        def facts(name, category):
+            return ([{"name": "Edit", "category": "produce", "target": "/r/a.py",
+                      "file_class": "code", "loc": 5, "order": 1.0, "ordinal": 0}]
+                    + [{"name": name, "category": category, "target": "",
+                        "order": 2.0 + i, "ordinal": i + 1} for i in range(20)])
+        self.assertFalse(derive_session_ordered_facts(facts("Bash", "delegate"))["orchestratable"])
+        self.assertEqual(derive_session_ordered_facts(facts("Bash", "delegate"))["orchestratable"],
+                         derive_session_ordered_facts(facts("Agent", "delegate"))["orchestratable"])
+
+    def test_low_volume_preflight_excludes_linked_codex_exec_children(self):
+        claude = _claude_events(end="2026-06-01T12:05:00Z")
+        codex = []
+        for i in range(10):
+            rows = _codex_rows(started="2026-06-01T12:01:00Z")
+            rows[0]["payload"]["id"] = f"child-{i}"
+            codex.extend(rows)
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "codex.jsonl")
+            for path, rows in ((cpath, claude), (xpath, codex)):
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+            sources = [("claude", cpath, "claude"), ("codex", xpath, "codex")]
+            ids = _source_session_ids(sources, None, None, {})
+        self.assertEqual(len(ids.get("codex", ())), 0)
+
     def _run(self, order="claude-first", *, claude=None, codex=None):
         claude = _claude_events() if claude is None else claude
         codex = _codex_rows() if codex is None else codex
@@ -218,6 +251,9 @@ class TestCodexExecWorkers(unittest.TestCase):
         rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-02T12:00:05Z",
                         "payload": {"id": "replayed-later-id", "cwd": ROOT_CWD,
                                     "originator": "codex_exec"}})
+        # A second genuine prompt keeps it a conversation, not an orphan worker.
+        rows.append({"type": "response_item", "timestamp": "2026-06-02T12:00:06Z",
+                     "payload": {"type": "message", "role": "user", "content": "follow-up"}})
         events = list(_codex_events_from_rows(rows, links=None))
         self.assertEqual({ev.get("sessionId") for ev in events}, {"replayed-later-id"})
         acc = self._run(codex=rows)  # outside the call window: unlinked
@@ -356,6 +392,348 @@ class TestCodexExecWorkers(unittest.TestCase):
         pairs, _ = acc._routing_snapshot()
         self.assertEqual(pairs[0]["parent_session"], PARENT)
 
+
+    def test_parallel_exec_children_match_their_command_prompt(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(seconds):
+                return f"2026-06-01T12:00:{seconds:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            calls = [("one", "task one"), ("two", "task two")]
+            rows = []
+            for i, (tool_id, prompt) in enumerate(calls):
+                rows.append({"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(i), "message": {"content": [{"type": "tool_use",
+                             "id": tool_id, "name": "Bash", "input": {"command":
+                             f'codex exec -C /repo "{prompt}"'}}]}})
+                rows.append({"type": "user", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(20+i), "message": {"content": [{"type": "tool_result",
+                             "tool_use_id": tool_id}]}})
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row)+"\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            for child, prompt, second in (("child-one", "task one", 2), ("child-two", "task two", 3)):
+                path = os.path.join(root, child+".jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type":"session_meta", "timestamp":ts(second),
+                        "payload":{"id":child,"originator":"codex_exec","cwd":"/repo"}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":prompt}})+"\n")
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
+                                                     "child-two": ("parent", "two")})
+
+    def test_one_bash_call_with_several_launches_links_each_child(self):
+        commands = {
+            "background": 'codex exec -C /repo "task one" & codex exec -C /repo "task two" & wait',
+            "loop": 'for t in one two; do codex exec -C /repo "task $t"; done',
+        }
+        for label, command in commands.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as root:
+                claude_path = os.path.join(root, "claude.jsonl")
+                rows = [
+                    {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                     "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                         {"type": "tool_use", "id": "fan", "name": "Bash",
+                          "input": {"command": command}}]}},
+                    {"type": "user", "sessionId": "parent", "cwd": "/repo",
+                     "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                         {"type": "tool_result", "tool_use_id": "fan"}]}},
+                ]
+                with open(claude_path, "w") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+                sources = [("claude", claude_path, "claude")]
+                for child, second in (("child-one", 2), ("child-two", 3)):
+                    path = os.path.join(root, child + ".jsonl")
+                    with open(path, "w") as fh:
+                        fh.write(json.dumps({"type": "session_meta",
+                                             "timestamp": f"2026-06-01T12:00:0{second}Z",
+                                             "payload": {"id": child, "originator": "codex_exec",
+                                                         "cwd": "/repo"}}) + "\n")
+                        fh.write(json.dumps({"type": "response_item", "payload": {
+                            "type": "message", "role": "user", "content": "work"}}) + "\n")
+                    sources.append(("codex", path, "codex"))
+                links = build_codex_exec_link_index(sources)
+                self.assertEqual(dict(links.children), {"child-one": ("parent", "fan"),
+                                                         "child-two": ("parent", "fan")})
+
+    def _one_launch_two_children(self, root, command, order):
+        claude_path = os.path.join(root, "claude.jsonl")
+        rows = [
+            {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+             "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                 {"type": "tool_use", "id": "one", "name": "Bash",
+                  "input": {"command": command}}]}},
+            {"type": "user", "sessionId": "parent", "cwd": "/repo",
+             "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                 {"type": "tool_result", "tool_use_id": "one"}]}},
+        ]
+        with open(claude_path, "w") as fh:
+            fh.writelines(json.dumps(row) + "\n" for row in rows)
+        children = []
+        for child, second in (("child-a", 2), ("child-b", 3)):
+            path = os.path.join(root, child + ".jsonl")
+            with open(path, "w") as fh:
+                fh.write(json.dumps({"type": "session_meta",
+                                     "timestamp": f"2026-06-01T12:00:0{second}Z",
+                                     "payload": {"id": child, "originator": "codex_exec",
+                                                 "cwd": "/repo"}}) + "\n")
+                fh.write(json.dumps({"type": "response_item", "payload": {
+                    "type": "message", "role": "user", "content": "work"}}) + "\n")
+            children.append(("codex", path, "codex"))
+        if order == "reversed":
+            children.reverse()
+        return build_codex_exec_link_index([("claude", claude_path, "claude"), *children])
+
+    def test_loop_words_inside_a_prompt_do_not_unbound_a_single_launch(self):
+        with tempfile.TemporaryDirectory() as root:
+            links = self._one_launch_two_children(
+                root, 'codex exec -C /repo "fix the bug for users while testing"', "forward")
+        self.assertEqual(len(links.children), 1)
+
+    def test_loops_behind_control_words_or_inline_shells_stay_unbounded(self):
+        from gnomon.sources.codex_exec_links import _launch_capacity
+        for command in ("if true; then for i in 1 2; do codex exec -C /repo x; done; fi",
+                        "(for i in 1 2; do codex exec -C /repo x; done)",
+                        "bash -c 'for i in 1 2; do codex exec -C /repo x; done'"):
+            with self.subTest(command):
+                self.assertEqual(_launch_capacity(command), float("inf"))
+        self.assertEqual(_launch_capacity('codex exec -C /repo "loop for users"'), 1)
+
+    def test_inline_shells_match_the_codex_source_shell_names(self):
+        from gnomon.sources.codex_exec_links import _launch_capacity
+        for shell in ("dash", "/usr/bin/ksh", "/c/Git/bin/bash.exe"):
+            with self.subTest(shell):
+                command = f"{shell} -c 'for i in 1 2; do codex exec -C /repo x; done'"
+                self.assertEqual(_launch_capacity(command), float("inf"))
+
+    def test_competing_children_link_the_same_way_in_any_file_order(self):
+        winners = set()
+        for order in ("forward", "reversed"):
+            with self.subTest(order), tempfile.TemporaryDirectory() as root:
+                links = self._one_launch_two_children(root, "codex exec -C /repo", order)
+                winners.add(tuple(sorted(links.children)))
+        self.assertEqual(winners, {("child-a",)})
+
+    def test_parallel_exec_children_skip_injected_first_message(self):
+        # Real codex exec rollouts open with an injected AGENTS.md user message; the
+        # prompt evidence must come from the first human prompt after it.
+        with tempfile.TemporaryDirectory() as root:
+            def ts(seconds):
+                return f"2026-06-01T12:00:{seconds:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            rows = []
+            for i, (tool_id, prompt) in enumerate((("one", "task one"), ("two", "task two"))):
+                rows.append({"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(i), "message": {"content": [{"type": "tool_use",
+                             "id": tool_id, "name": "Bash", "input": {"command":
+                             f'codex exec -C /repo "{prompt}"'}}]}})
+                rows.append({"type": "user", "sessionId": "parent", "cwd": "/repo",
+                             "timestamp": ts(20+i), "message": {"content": [{"type": "tool_result",
+                             "tool_use_id": tool_id}]}})
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row)+"\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            # child-two starts first, so nearest-start alone would steal call "one".
+            for child, prompt, second in (("child-one", "task one", 3), ("child-two", "task two", 2)):
+                path = os.path.join(root, child+".jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type":"session_meta", "timestamp":ts(second),
+                        "payload":{"id":child,"originator":"codex_exec","cwd":"/repo"}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":[{"type":"input_text",
+                        "text":"# AGENTS.md instructions for /repo\n\nbe nice"}]}})+"\n")
+                    fh.write(json.dumps({"type":"response_item", "payload":{"type":"message",
+                        "role":"user", "content":[{"type":"input_text", "text":prompt}]}})+"\n")
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(dict(links.children), {"child-one": ("parent", "one"),
+                                                     "child-two": ("parent", "two")})
+
+    def test_known_matching_cwd_beats_later_unknown_cwd_call(self):
+        with tempfile.TemporaryDirectory() as root:
+            claude_path = os.path.join(root, "claude.jsonl")
+            t = lambda sec: f"2026-06-01T12:00:{sec:02d}Z"
+            rows = []
+            for tool_id, command, start in (("known", 'codex exec -C /x "task x"', 0),
+                                             ("unknown", 'W=/y; codex exec -C "$W" "task y"', 1)):
+                rows.append({"type":"assistant","sessionId":"parent","cwd":"/repo","timestamp":t(start),
+                    "message":{"content":[{"type":"tool_use","id":tool_id,"name":"Bash","input":{"command":command}}]}})
+                rows.append({"type":"user","sessionId":"parent","cwd":"/repo","timestamp":t(20+start),
+                    "message":{"content":[{"type":"tool_result","tool_use_id":tool_id}]}})
+            with open(claude_path,"w") as fh: fh.writelines(json.dumps(row)+"\n" for row in rows)
+            child_path=os.path.join(root,"child.jsonl")
+            with open(child_path,"w") as fh:
+                fh.write(json.dumps({"type":"session_meta","timestamp":t(2),"payload":{"id":"child","originator":"codex_exec","cwd":"/x"}})+"\n")
+            links=build_codex_exec_link_index([("claude",claude_path,"claude"),("codex",child_path,"codex")])
+            self.assertEqual(dict(links.children), {"child": ("parent", "known")})
+
+    def test_parent_written_wrapper_scripts_link_and_literal_launch_stays_supported(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(sec):
+                return f"2026-06-01T12:00:{sec:02d}Z"
+            claude_path = os.path.join(root, "claude.jsonl")
+            script = "scripts/dispatch.sh"
+            rows = [
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(0),
+                 "message": {"content": [{"type": "tool_use", "name": "Write", "id": "write",
+                 "input": {"file_path": "/repo/" + script, "content": "#!/bin/sh\ncodex exec \"$@\"\n"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(1),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "write"}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(1),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "heredoc",
+                 "input": {"command": "cat > scripts/heredoc.sh <<'EOF'\ncodex exec \"$@\"\nEOF"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(2),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "heredoc"}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(3),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "wrapper",
+                 "input": {"command": "bash scripts/dispatch.sh 3 'task text'"}}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(4),
+                 "message": {"content": [{"type": "tool_use", "name": "Bash", "id": "run-heredoc",
+                 "input": {"command": "nohup sh scripts/heredoc.sh 2 'other task'"}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo", "timestamp": ts(10),
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "wrapper"},
+                                            {"type": "tool_result", "tool_use_id": "run-heredoc"}]}},
+            ]
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            child_path = os.path.join(root, "child.jsonl")
+            child_rows = _codex_rows(started=ts(4))
+            child_rows[1]["payload"]["content"] = "task text"
+            with open(child_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in child_rows)
+            heredoc_path = os.path.join(root, "child-heredoc.jsonl")
+            heredoc_rows = _codex_rows(started=ts(5))
+            heredoc_rows[0]["payload"]["id"] = "child-heredoc"
+            heredoc_rows[1]["payload"]["content"] = "other task"
+            with open(heredoc_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in heredoc_rows)
+            links = build_codex_exec_link_index([("claude", claude_path, "claude"),
+                                                 ("codex", child_path, "codex"),
+                                                 ("codex", heredoc_path, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: ("parent", "wrapper"),
+                                                     "child-heredoc": ("parent", "run-heredoc")})
+            self.assertIn(CHILD, self._run(claude=_claude_events(command="nohup env codex exec -m gpt-5"))._linked_codex_exec_children)
+
+    def test_plain_call_links_at_most_one_promptless_sibling(self):
+        with tempfile.TemporaryDirectory() as root:
+            def ts(sec):
+                return f"2026-06-01T12:00:{sec:02d}Z"
+            cpath = os.path.join(root, "claude.jsonl")
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _claude_events(end=ts(10)))
+            sources = [("claude", cpath, "claude")]
+            for child in ("child-a", "child-b"):
+                path = os.path.join(root, child + ".jsonl")
+                rows = _codex_rows(started=ts(5))
+                rows[0]["payload"]["id"] = child
+                rows[1]["payload"]["content"] = ""
+                with open(path, "w") as fh:
+                    fh.writelines(json.dumps(row) + "\n" for row in rows)
+                sources.append(("codex", path, "codex"))
+            links = build_codex_exec_link_index(sources)
+            self.assertEqual(len(links.children), 1)
+
+    def test_null_or_non_string_rollout_text_is_empty_not_a_scan_error(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "child.jsonl")
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _claude_events())
+            rows = _codex_rows()
+            rows[1]["payload"]["content"] = [{"type": "input_text", "text": None},
+                                               {"type": "input_text", "text": 42}]
+            with open(xpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            links = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
+
+    def test_malformed_parent_edit_does_not_abort_the_claude_scan(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "child.jsonl")
+            events = _claude_events()
+            events.insert(0, {
+                "type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T11:59:00Z",
+                "cwd": ROOT_CWD, "isSidechain": False,
+                "message": {"role": "assistant", "model": "claude-opus-4", "content": [
+                    {"type": "tool_use", "id": "w-1", "name": "Write",
+                     "input": {"file_path": "run.sh", "content": "echo hi\n"}},
+                    {"type": "tool_use", "id": "e-1", "name": "Edit",
+                     "input": {"file_path": "run.sh", "old_string": "hi",
+                               "new_string": None}},
+                    {"type": "tool_use", "id": "m-1", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": None}},
+                    {"type": "tool_use", "id": "m-2", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": 7}}]}})
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in events)
+            with open(xpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _codex_rows())
+            links = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
+
+
+    def _script_launch_links(self, command, script="/repo/scripts/d.sh", children=1,
+                             child_cwd="/repo"):
+        """Links for one Bash call that runs a parent-written wrapper script."""
+        with tempfile.TemporaryDirectory() as root:
+            claude_path = os.path.join(root, "claude.jsonl")
+            rows = [
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:00Z", "message": {"content": [
+                     {"type": "tool_use", "name": "Write", "id": "write", "input": {
+                         "file_path": script, "content": "#!/bin/sh\ncodex exec \"$@\"\n"}}]}},
+                {"type": "assistant", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:01Z", "message": {"content": [
+                     {"type": "tool_use", "id": "run", "name": "Bash",
+                      "input": {"command": command}}]}},
+                {"type": "user", "sessionId": "parent", "cwd": "/repo",
+                 "timestamp": "2026-06-01T12:00:30Z", "message": {"content": [
+                     {"type": "tool_result", "tool_use_id": "run"}]}},
+            ]
+            with open(claude_path, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in rows)
+            sources = [("claude", claude_path, "claude")]
+            for n in range(children):
+                path = os.path.join(root, f"child-{n}.jsonl")
+                with open(path, "w") as fh:
+                    fh.write(json.dumps({"type": "session_meta",
+                                         "timestamp": f"2026-06-01T12:00:0{n + 2}Z",
+                                         "payload": {"id": f"child-{n}",
+                                                     "originator": "codex_exec",
+                                                     "cwd": child_cwd}}) + "\n")
+                    fh.write(json.dumps({"type": "response_item", "payload": {
+                        "type": "message", "role": "user", "content": "work"}}) + "\n")
+                sources.append(("codex", path, "codex"))
+            return dict(build_codex_exec_link_index(sources).children)
+
+    def test_each_wrapper_script_launch_in_one_call_owns_a_child(self):
+        for command in ("bash scripts/d.sh a & bash scripts/d.sh b & wait",
+                        "for t in a b; do bash scripts/d.sh $t; done"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command, children=2),
+                                 {"child-0": ("parent", "run"), "child-1": ("parent", "run")})
+
+    def test_wrapper_scripts_run_directly_sourced_or_after_cd_are_recognized(self):
+        for command in ("./scripts/d.sh task", "scripts/d.sh task", "/repo/scripts/d.sh task",
+                        "source scripts/d.sh", ". scripts/d.sh", "bash -o pipefail scripts/d.sh task",
+                        "bash -O extglob -e scripts/d.sh task", "sh -- scripts/d.sh task"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command),
+                                 {"child-0": ("parent", "run")})
+        # After `cd`, the script resolves there and its `codex exec` runs there.
+        for command in ("cd scripts && bash d.sh task", "cd scripts && ./d.sh task"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command, child_cwd="/repo/scripts"),
+                                 {"child-0": ("parent", "run")})
+                self.assertEqual(self._script_launch_links(command), {})
+
+    def test_inline_shell_scripts_and_unwritten_paths_do_not_launch_a_wrapper(self):
+        for command in ("bash -ec 'echo scripts/d.sh'", "cat scripts/d.sh",
+                        "cd elsewhere && bash d.sh task", "bash scripts/other.sh"):
+            with self.subTest(command):
+                self.assertEqual(self._script_launch_links(command), {})
 
 if __name__ == "__main__":
     unittest.main()
