@@ -1,13 +1,12 @@
 /* Styled like the landing (gnomon.xmartlabs.com): a slate header band, the page in grey with the
    content on one white rounded card, Space Grotesk for titles and figures over Outfit body text,
-   and the Xmartlabs pink ramp for links and data. The gnomon mark keeps its own blues. */
+   and the Xmartlabs pink ramp for links and data, and for the dial reading in the gnomon mark. */
 :root {
   --slate-0: #FFFFFF; --slate-50: #F0F0F0; --slate-100: #E3E5E8; --slate-200: #C9CDD4;
   --slate-300: #A3AAB5; --slate-400: #848D9A; --slate-500: #5F6B7C; --slate-600: #4D596B;
   --slate-700: #39424F; --slate-800: #2C333D; --slate-900: #222831; --slate-950: #161A20;
   --pink-50: #FFF0F5; --pink-100: #FFBDD4; --pink-200: #F686AE; --pink-300: #F4508A;
   --pink-500: #EE1A64; --pink-600: #B5174E; --pink-700: #8F123D; --pink-800: #5E0C28; --pink-900: #3A0719;
-  --mark-light: #9EC2EF; --mark-dark: #2A78D6;
   --moss-100: #DCEDE3; --moss-500: #15734A; --clay-100: #F6E3DF; --clay-500: #A23B2A;
   --ochre-100: #F5EBD4; --ochre-500: #8A6516;
 
@@ -39,9 +38,11 @@
   --chart-1: var(--pink-500); --chart-2: var(--pink-300); --chart-3: var(--pink-100);
   --chart-4: var(--slate-200); --chart-track: var(--slate-100);
   --focus-ring: var(--pink-500);
+  --mark-accent: var(--pink-500);
 }
 
 [data-md-color-scheme="slate"] {
+  --mark-accent: var(--pink-300);
   --band: #101318;
   --text-primary: var(--slate-50); --text-secondary: var(--slate-300);
   /* slate-400 reads 4.4:1 on the slate-900 card; this step clears 4.5:1 on it and on slate-800. */

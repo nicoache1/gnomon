@@ -26,7 +26,7 @@ theme:
   name: material
   custom_dir: overrides
   font: false
-  favicon: assets/landing/gnomon-mark-light.svg
+  favicon: assets/gnomon-mark.svg
   features:
     - navigation.sections
     - navigation.indexes
