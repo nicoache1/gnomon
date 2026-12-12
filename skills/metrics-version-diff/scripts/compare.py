@@ -12,6 +12,7 @@ only; nothing is uploaded.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -23,6 +24,7 @@ MEASURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure.py")
 
 
 _DISTRIBUTIONS = (".whl", ".tar.gz", ".zip")
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S*")
 
 
 def _is_local_version(spec):
@@ -46,12 +48,16 @@ def resolve_spec(spec):
 def public_spec(spec):
     """How diff.json names a resolved version: no local path, no URL credentials."""
     if "://" in spec:
-        parts = urlsplit(spec)
+        # A PEP 508 direct reference (`name @ git+https://...`) puts the URL after a prefix.
+        match = _URL_RE.search(spec)
+        if not match:
+            return "URL"
+        parts = urlsplit(match.group(0))
         if parts.scheme.lower().endswith("file"):
             return "local file"
         # Only scheme, host and path survive: userinfo, query and fragment can hold a token.
         host = parts.netloc.rpartition("@")[2]
-        return urlunsplit((parts.scheme, host, parts.path, "", ""))
+        return spec[:match.start()] + urlunsplit((parts.scheme, host, parts.path, "", ""))
     if "==" in spec:
         return spec
     if os.path.isfile(spec):
