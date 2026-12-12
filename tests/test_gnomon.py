@@ -1931,6 +1931,31 @@ class TestDetektVariantTasks(unittest.TestCase):
             self.assertFalse(bash_runs_tests(cmd), cmd)
 
 
+class TestTestRunnersWithFlags(unittest.TestCase):
+    """A package manager or cargo flag before the test command (a monorepo filter, a
+    toolchain, a cargo subcommand that runs the tests) is still a test run."""
+
+    def test_monorepo_and_cargo_forms_are_test_runs(self):
+        from gnomon.taxonomy import bash_runs_tests
+        for cmd in ("pnpm --filter web test", "pnpm --filter=web test", "pnpm -C apps/web test",
+                    "pnpm -r test", "pnpm --filter web run test", "npm --prefix web test",
+                    "npm -w web test", "yarn workspace web test", "bun --cwd web test",
+                    "cargo t", "cargo +nightly test", "cargo --locked test -p core",
+                    "cargo insta test", "cargo llvm-cov", "cargo llvm-cov nextest",
+                    "cargo hack test", "just test"):
+            self.assertTrue(bash_runs_tests(cmd), cmd)
+
+    def test_other_commands_stay_out(self):
+        from gnomon.taxonomy import bash_runs_tests
+        for cmd in ("pnpm --filter web build", "pnpm install", "npm --prefix web run lint",
+                    "yarn workspace web add left-pad", "cargo check", "cargo clippy",
+                    "cargo build --tests", "cargo +nightly fmt", "just build",
+                    "cargo llvm-cov report", "cargo llvm-cov clean", "cargo llvm-cov show-env",
+                    "pnpm --filter test build", "npm -w test run lint",
+                    "pnpm -C test lint", "yarn workspace test build"):
+            self.assertFalse(bash_runs_tests(cmd), cmd)
+
+
 class TestConfigurablePlanNeedles(unittest.TestCase):
     """GNOMON_PLAN_SKILL_NEEDLES extends (never replaces) the built-in plan-skill needles."""
 
@@ -1950,6 +1975,18 @@ class TestConfigurablePlanNeedles(unittest.TestCase):
         import gnomon.taxonomy as tax
         self.assertNotIn("roadmap", tax.PLAN_SKILL_NEEDLES)
         self.assertIn("brainstorm", tax.PLAN_SKILL_NEEDLES)
+
+
+class TestGroomingIsPlanning(unittest.TestCase):
+    """Grooming an epic or a ticket into scoped work is planning (#126); SDD phases that
+    build, verify or archive are not, so `sdd` alone is not a needle."""
+
+    def test_grooming_skills_are_planning(self):
+        from gnomon.cli.accumulator import Accumulator
+        for name in ("epic-groom", "ticket-groom", "writing-plans"):
+            self.assertTrue(Accumulator._is_plan_skill(name), name)
+        for name in ("sdd-apply", "sdd-verify", "sdd-archive", "code-review"):
+            self.assertFalse(Accumulator._is_plan_skill(name), name)
 
 
 class TestReviewSkillDiagnostic(unittest.TestCase):
