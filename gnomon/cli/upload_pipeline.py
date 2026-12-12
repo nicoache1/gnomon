@@ -79,6 +79,25 @@ _SUGGESTED_RETENTION_DAYS = 180
 
 _DEFAULT_SETTINGS_PATH = os.path.join(os.path.dirname(BASE), "settings.json")
 
+def _retention_offer_skip_reason(path):
+    """Return why the retention offer cannot prompt, or None when it might.
+
+    Cheap checks only (a tty probe and one small JSON read), so callers can run
+    them before the expensive history preflight. A malformed or unreadable
+    settings file returns None: the offer itself reports that case.
+    """
+    if not sys.stdin.isatty():
+        return "non-tty"
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = fh.read()
+        existing = json.loads(raw) if raw.strip() else {}
+    except (OSError, ValueError):
+        return None
+    if isinstance(existing, dict) and "cleanupPeriodDays" in existing:
+        return "already_set"
+    return None
+
 def offer_retention_config(settings_path=None):
     """Interactive-only offer to set `cleanupPeriodDays` in
     ~/.claude/settings.json (design decision F). Returns a dict describing
@@ -97,8 +116,9 @@ def offer_retention_config(settings_path=None):
     """
     path = settings_path or _DEFAULT_SETTINGS_PATH
 
-    if not sys.stdin.isatty():
-        return {"action": "skipped", "reason": "non-tty"}
+    skip_reason = _retention_offer_skip_reason(path)
+    if skip_reason:
+        return {"action": "skipped", "reason": skip_reason}
 
     existing = {}
     if os.path.isfile(path):
@@ -115,9 +135,6 @@ def offer_retention_config(settings_path=None):
                 f"{_SUGGESTED_RETENTION_DAYS} to that file."
             )
             return {"action": "declined", "reason": "malformed"}
-
-    if "cleanupPeriodDays" in existing:
-        return {"action": "skipped", "reason": "already_set"}
 
     print(
         "\n  We detected that you use Claude Code as an AI tool.\n"
@@ -181,8 +198,13 @@ def _maybe_offer_retention(dry_run, quiet, argv=None, default_window=None):
     """
     if dry_run or quiet:
         return
+    # The preflight reads every Claude transcript, which takes minutes on a large
+    # history; skip it when the offer would not prompt anyway.
+    if _retention_offer_skip_reason(_DEFAULT_SETTINGS_PATH):
+        return
     from gnomon.cli.local import _claude_history_preflight
 
+    print("  Checking your Claude Code history...", flush=True)
     if not _claude_history_preflight(argv or [], default_window=default_window):
         return
     offer_retention_config()

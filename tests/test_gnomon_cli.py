@@ -165,6 +165,60 @@ class TestGnomonCli(unittest.TestCase):
         period = resolve_period(local_main.call_args.kwargs["argv"])
         self.assertEqual(offer.call_args.kwargs["default_window"], (period.since, period.until))
 
+    def _stdout_before_slow_work(self, argv):
+        """Run main() and return (stdout seen when the first slow step starts, full stdout)."""
+        from gnomon.cli import gnomon_cli
+
+        output = io.StringIO()
+        seen = []
+        with patch("gnomon.cli.gnomon_cli._maybe_offer_retention",
+                   side_effect=lambda *a, **k: seen.append(output.getvalue())), patch(
+            "gnomon.cli.gnomon_cli._main_web"
+        ), patch("gnomon.cli.gnomon_cli.local.main"), contextlib.redirect_stdout(output):
+            gnomon_cli.main(argv)
+        return (seen[0] if seen else None), output.getvalue()
+
+    def test_upload_run_announces_version_and_dashboard_host_before_any_work(self):
+        from gnomon.cli import gnomon_cli
+
+        before, _ = self._stdout_before_slow_work(
+            ["--dashboard-url=https://dashboard.example/some/path", "claude"])
+        self.assertEqual(
+            before,
+            f"  gnomon {gnomon_cli._cli_version()} -- uploading to dashboard.example\n")
+
+    def test_local_run_announces_version_and_local_analysis_before_any_work(self):
+        from gnomon.cli import gnomon_cli
+
+        before, _ = self._stdout_before_slow_work(["--local", "claude"])
+        self.assertEqual(
+            before,
+            f"  gnomon {gnomon_cli._cli_version()} -- analyzing your AI sessions locally\n")
+
+    def test_quiet_run_prints_no_startup_line(self):
+        for argv in (["--dashboard-url=https://dashboard.example", "--quiet"],
+                     ["--local", "--quiet"]):
+            with self.subTest(argv=argv):
+                _, out = self._stdout_before_slow_work(argv)
+                self.assertNotIn("gnomon ", out)
+
+    def test_help_prints_no_startup_line(self):
+        from gnomon.cli import gnomon_cli
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit):
+            gnomon_cli.main(["--help"])
+        self.assertTrue(output.getvalue().startswith("Usage:"))
+
+    def test_cli_version_reads_the_installed_distribution(self):
+        from gnomon.cli import gnomon_cli
+
+        with patch("gnomon.cli.gnomon_cli.importlib_metadata.version", return_value="9.9.9"):
+            self.assertEqual(gnomon_cli._cli_version(), "9.9.9")
+        with patch("gnomon.cli.gnomon_cli.importlib_metadata.version",
+                   side_effect=gnomon_cli.importlib_metadata.PackageNotFoundError):
+            self.assertEqual(gnomon_cli._cli_version(), "dev")
+
 
 if __name__ == "__main__":
     unittest.main()
