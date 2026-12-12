@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnFocus, columnHeight } from "@/lib/chart";
+import { columnFocus, columnHeight, columnValueText } from "@/lib/chart";
 
 describe("columnFocus", () => {
   it("focuses the bar marked as emphasised", () => {
@@ -39,5 +39,16 @@ describe("columnHeight", () => {
 
   it("never grows past the chart when a value exceeds an explicit max", () => {
     expect(columnHeight(140, 100, 60)).toBe(60);
+  });
+});
+
+describe("columnValueText", () => {
+  it("prints a real value", () => {
+    expect(columnValueText(74)).toBe("74");
+  });
+
+  it("prints a dash for a month with no data, never a score of 0", () => {
+    expect(columnValueText(0)).toBe("—");
+    expect(columnValueText(-1)).toBe("—");
   });
 });

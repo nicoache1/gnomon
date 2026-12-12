@@ -118,7 +118,8 @@ function Field({
         required
         placeholder={placeholder}
         // Filled, rounded input whose border turns pink on focus — the
-        // landing's control shape.
+        // landing's control shape. Placeholders use slate-500 (about 5:1 on
+        // white); the pale ink-30 failed contrast once the input turned white.
         className={`w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base
           text-ink outline-none focus:border-accent placeholder:text-[var(--slate-500)] ${inputClassName}`}
       />

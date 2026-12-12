@@ -19,3 +19,8 @@ export function columnHeight(value: number, top: number, area: number): number {
   if (value <= 0 || top <= 0) return 0;
   return Math.max(6, Math.round((Math.min(value, top) / top) * area));
 }
+
+/** The caption value for a column: the number, or "—" when there is no data (0 or less). */
+export function columnValueText(value: number): string {
+  return value > 0 ? String(value) : "—";
+}
