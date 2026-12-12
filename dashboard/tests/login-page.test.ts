@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import LoginPage from "@/app/login/page";
+import { useTempDbEnv, TEST_TEAM_TOKEN } from "./helpers/env";
 
-// The upload hint prints the command for this server, as the browser reached it.
+// Hoisted above the imports by vitest. The upload hint prints the command for
+// this server, as the browser reached it.
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "gnomon.example.com" }) }));
-
-const { default: LoginPage } = await import("@/app/login/page");
-const { useTempDbEnv, TEST_TEAM_TOKEN } = await import("./helpers/env");
 
 const render = async (params: { next?: string; error?: string } = {}) =>
   renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve(params) }));
@@ -44,6 +44,7 @@ describe("/login upload hint, without OIDC", () => {
     expect(html).toContain("--dashboard-url=");
     expect(html).toContain("http://gnomon.example.com");
     expect(html).toContain("the team token your manager gave you");
+    expect(html).toContain("enter your name and email");
     expect(html).toContain("profile.html");
     // The page is public: never the token itself.
     expect(html).not.toContain(TEST_TEAM_TOKEN);

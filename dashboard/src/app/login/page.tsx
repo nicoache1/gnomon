@@ -4,7 +4,7 @@ import { oidcSettings } from "@/lib/oidc-config";
 import { publicOrigin, uploadCommand } from "@/lib/public-origin";
 import { loginErrorMessage, safeNext } from "@/lib/session";
 import { Mark } from "@/components/ds/Mark";
-import { RunCommand } from "@/components/UploadSteps";
+import { RunCommand, SignInStep } from "@/components/UploadSteps";
 
 // Same card as /cli-auth, so both sign-in forms read as one product: one
 // white rounded card on the grey page, the gnomon mark and a Space Grotesk
@@ -135,8 +135,8 @@ function UploadHint({ command }: { command: string }) {
       <p className="mb-4 text-sm text-ink-60">No dashboard key needed. Run this in a terminal:</p>
       <RunCommand command={command} />
       <p className="mt-4 text-sm text-ink-60" style={{ textWrap: "pretty" }}>
-        A browser tab opens: paste the team token your manager gave you and enter your name and email. Your results
-        show in the terminal and in the profile.html it writes.
+        <SignInStep signIn={{ provider: null, token: "ask-manager" }} /> Your results show in the terminal and in the
+        profile.html it writes.
       </p>
     </section>
   );

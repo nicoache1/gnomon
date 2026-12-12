@@ -1,6 +1,6 @@
 import { teamTokenConfigured } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
-import { publicOrigin } from "@/lib/public-origin";
+import { fromThisSite } from "@/lib/same-site";
 import { SESSION_COOKIE, readSession } from "@/lib/session";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -12,14 +12,6 @@ function sessionCookie(req: Request): string | undefined {
     if (name === SESSION_COOKIE) return rest.join("=");
   }
   return undefined;
-}
-
-/** Only this site's own pages may ask: the browser's fetch metadata, else a matching Origin. */
-function fromThisSite(req: Request): boolean {
-  const site = req.headers.get("sec-fetch-site");
-  if (site) return site === "same-origin";
-  const origin = req.headers.get("origin");
-  return origin !== null && origin === publicOrigin(req.headers);
 }
 
 /**

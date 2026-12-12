@@ -21,7 +21,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       className="gn-app"
       style={{ background: "var(--surface-page)", color: "var(--text-primary)", minHeight: "100vh", display: "flex", flexDirection: "column" }}
     >
-      <AppHeader months={months} myMetrics={links.myMetrics} upload={links.upload} />
+      <AppHeader months={months} myMetrics={links.myMetrics} upload={links.upload} signedIn={session !== null} />
       <main className="gn-main">{children}</main>
       <AppFooter />
     </div>

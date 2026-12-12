@@ -7,11 +7,12 @@ import { UploadSteps } from "@/components/UploadSteps";
 import { UploadMetricsDialog } from "@/components/UploadMetrics";
 import { POST as teamToken } from "@/app/api/team-token/route";
 import LoginPage from "@/app/login/page";
-
-// /login prints the upload command for this server, as the browser reached it.
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "gnomon.example.com" }) }));
 import { issueMemberSession, issueViewerSession, SESSION_COOKIE } from "@/lib/session";
 import { useTempDbEnv, putUpload, TEST_TEAM_TOKEN } from "./helpers/env";
+
+// Hoisted above the imports by vitest. /login prints the upload command for
+// this server, as the browser reached it.
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "gnomon.example.com" }) }));
 
 const OIDC_VARS = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_ALLOWED_DOMAINS", "PUBLIC_URL", "OIDC_PROVIDER_NAME", "OIDC_MANAGER_EMAILS"];
 
@@ -147,6 +148,13 @@ describe("UploadSteps", () => {
     const html = render({ provider: null, token: "reveal" });
     expect(html).toContain("Sign in with the team token");
     expect(html).toContain("Reveal");
+  });
+
+  it("with OIDC off, says the tab also asks for name and email, as /cli-auth does", () => {
+    for (const token of ["reveal", "ask-manager"] as const) {
+      expect(render({ provider: null, token })).toContain("enter your name and email");
+    }
+    expect(render({ provider: "Google", token: "ask-manager" })).not.toContain("name and email");
   });
 
   it("names the provider and offers the reveal to the manager", () => {
@@ -307,9 +315,17 @@ describe("header links", () => {
     expect(html).toContain("My metrics");
     expect(html).toContain("Upload metrics");
     const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, upload: null }));
+    expect(bare).not.toContain("Sign out");
     expect(bare).not.toContain("My metrics");
     expect(bare).not.toContain("Upload metrics");
     expect(bare).not.toContain("<dialog");
+  });
+
+  it("offers to sign out to anyone signed in, as a POST to /api/logout", () => {
+    const html = renderToStaticMarkup(AppHeader({ months: [], signedIn: true }));
+    expect(html).toContain('action="/api/logout"');
+    expect(html).toContain('method="POST"');
+    expect(html).toContain("Sign out");
   });
 
   it("renders the button and the dialog it opens together, the dialog outside the dark band", () => {

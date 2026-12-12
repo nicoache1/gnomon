@@ -109,7 +109,7 @@ Only `summary.json` is uploaded; prompts and file contents never leave each mach
 | `OIDC_CLIENT_ID` | With OIDC | The client you registered with the provider |
 | `OIDC_CLIENT_SECRET` | With OIDC | That client's secret |
 | `OIDC_ALLOWED_DOMAINS` | With OIDC | Comma-separated email domains allowed to sign in, e.g. `example.com`. Matched exactly: subdomains are not included |
-| `PUBLIC_URL` | With OIDC | The dashboard's public address, e.g. `https://gnomon.example.com`. The provider sends people back to `PUBLIC_URL/api/oidc/callback` |
+| `PUBLIC_URL` | With OIDC | The dashboard's public address, e.g. `https://gnomon.example.com`. The provider sends people back to `PUBLIC_URL/api/oidc/callback`, and the upload command the pages show points at it rather than at the address the request came in on |
 | `OIDC_MANAGER_EMAILS` | No | Comma-separated emails that see the whole team after signing in with the provider, e.g. `ana@example.com,bo@example.com`. Matched exactly, ignoring case. Each must also be on an allowed domain |
 | `OIDC_PROVIDER_NAME` | No | The button label: "Sign in with *Google*". Defaults to "your company account" |
 | `JWT_SECRET` | No | Signing secret for the short-lived upload tokens. When unset, one is generated on first boot and kept in the data volume. Set it only if you run more than one replica |
@@ -152,7 +152,7 @@ One person's profile for one month, with links to their previous and next months
 
 Seeing the whole team needs `DASHBOARD_KEY`, a secret separate from the `TEAM_TOKEN` your team uploads with, or, with OIDC on, signing in under an email listed in `OIDC_MANAGER_EMAILS`. Everyone who uploads has `TEAM_TOKEN`; only whoever should see the whole team gets `DASHBOARD_KEY`. The first visit opens a sign-in page, and the browser then keeps a session for 30 days.
 
-Changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
+"Sign out" in the header ends the session in that browser. Sessions are signed cookies, not server records, so ending them everywhere still takes a key change: changing `DASHBOARD_KEY` signs every browser out at once. Changing `TEAM_TOKEN` signs nobody out of the dashboard; rotate it when someone leaves the team, and the CLI asks for the new one at its next sign-in.
 
 The key form stays closed while `DASHBOARD_KEY` is unset, empty or equal to `TEAM_TOKEN`: an equal key would let everyone who uploads read everyone else's metrics again. Without OIDC, teammates cannot see their own profile on the dashboard; they read their results in the CLI and in the `profile.html` each run writes. So that they still know how to upload, `/login` shows the upload command for this server under the key form, with a reminder to ask the manager for the team token (never the token itself). With OIDC on, that hint is gone: teammates sign in and find the command behind "Upload metrics" in the header.
 

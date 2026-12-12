@@ -63,7 +63,8 @@ export function signInTitle(signIn: UploadSignIn): string {
  * and only for a manager; a member is told to ask for it.
  */
 export function SignInStep({ signIn }: { signIn: UploadSignIn }) {
-  const signInThere = signIn.provider ? `, then sign in with ${signIn.provider}` : "";
+  // With OIDC off, /cli-auth also asks for a name and email.
+  const signInThere = signIn.provider ? `, then sign in with ${signIn.provider}` : " and enter your name and email";
   if (signIn.token === "reveal") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>

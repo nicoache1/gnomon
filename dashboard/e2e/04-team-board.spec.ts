@@ -60,6 +60,14 @@ test.describe("Flow 4 · reading the team board", () => {
     expect(await animations()).toEqual(["none", "none"]);
   });
 
+  test("Sign out ends the session: back on /login, and the board asks to sign in again", async ({ page }) => {
+    await page.goto(SEEDED);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto(SEEDED);
+    await expect(page).toHaveURL(/\/login\?next=/);
+  });
+
   test("a person with no previous window shows 'no data', never a false zero or a red decline", async ({ page }) => {
     await page.goto(SEEDED);
     const row = page.getByRole("button", { name: /Katherine J\./ });
