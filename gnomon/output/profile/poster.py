@@ -16,8 +16,7 @@ _LIGHT_PALETTE = {
     "rule": "#D5D7D7",
     "rule_subtle": "#E9EAEA",
     "accent": "#1F60B0",
-    "mark": "#2A78D6",
-    "mark_shadow": "#9EC2EF",
+    "mark_accent": "#EE1A64",
     "positive": "#15734A",
     "negative": "#A23B2A",
     "chart": "#2A78D6",
@@ -219,21 +218,21 @@ POSTER_JS = r'''<script>
     ctx.textBaseline = "alphabetic";
 
     // Header: the gnomon mark (64-unit glyph drawn at 36px), wordmark, period label.
+    // The mark is the C1a "g": a dial bowl and a stem in ink, with one quarter read in pink.
     var k = 36 / 64;
-    ctx.fillStyle = P.mark_shadow;
+    ctx.save();
+    ctx.translate(LEFT, 72);
+    ctx.scale(k, k);
+    ctx.strokeStyle = P.text;
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(LEFT + 32 * k, 72 + 8 * k);
-    ctx.lineTo(LEFT + 32 * k, 72 + 52 * k);
-    ctx.lineTo(LEFT + 8 * k, 72 + 52 * k);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = P.mark;
-    ctx.beginPath();
-    ctx.moveTo(LEFT + 32 * k, 72 + 8 * k);
-    ctx.lineTo(LEFT + 44 * k, 72 + 52 * k);
-    ctx.lineTo(LEFT + 32 * k, 72 + 52 * k);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(28, 26, 15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.stroke(new Path2D("M43 11v31c0 10-7 14-15 14-6 0-11-2-14-6"));
+    ctx.fillStyle = P.mark_accent;
+    ctx.fill(new Path2D("M28 26V14.5A11.5 11.5 0 0 1 39.5 26z"));
+    ctx.restore();
     ctx.fillStyle = P.text;
     setFont(ctx, "600 32px " + UI, -0.96);
     drawText(ctx, "gnomon", 128, 101);

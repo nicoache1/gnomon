@@ -76,3 +76,17 @@ class BrandMarkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class SharePosterMarkTest(unittest.TestCase):
+    """The profile's share card is drawn on a canvas, so it carries the mark as paths, not SVG."""
+
+    def test_poster_draws_the_c1a_mark_on_its_light_card(self):
+        from gnomon.output.profile import poster
+
+        self.assertIn(f'new Path2D("{READING}")', poster.POSTER_JS)
+        self.assertIn('new Path2D("M43 11v31c0 10-7 14-15 14-6 0-11-2-14-6")', poster.POSTER_JS)
+        self.assertIn("ctx.arc(28, 26, 15, 0, Math.PI * 2)", poster.POSTER_JS)
+        # The poster is always light, so the reading uses the light accent.
+        self.assertEqual(poster._LIGHT_PALETTE["mark_accent"], "#EE1A64")
+        self.assertNotIn("mark_shadow", poster._LIGHT_PALETTE)
+        self.assertNotIn("P.mark_shadow", poster.POSTER_JS)
