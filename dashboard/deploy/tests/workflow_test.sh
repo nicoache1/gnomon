@@ -34,6 +34,8 @@ check  "the image travels as a saved tarball"     'docker save'
 check  "deploy.sh drives the host"                'deploy\.sh'
 check  "key material is removed afterwards"       'rm -f ~/\.ssh/deploy_key'
 refute "TRUST_PROXY is not enabled here"          'TRUST_PROXY'
+check  "DASHBOARD_KEY reaches app.env"          'DASHBOARD_KEY: \$\{\{ secrets\.DASHBOARD_KEY \}\}'
+check  "app.env carries DASHBOARD_KEY"           'for key in .*DASHBOARD_KEY'
 # Secrets reach the box as a copied file. On an ssh command line they would be
 # visible in `ps` to every other user on the VM and land in shell history.
 # ssh/scp invocations wrap across backslash continuations, so a line-based

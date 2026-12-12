@@ -19,6 +19,7 @@ In Railway, open **Templates → New Template** and add one service:
    | Variable | Value | Why |
    | --- | --- | --- |
    | `TEAM_TOKEN` | `${{secret(48, "0123456789abcdef")}}` | A random 48-character hex token for each deploy. The container refuses to start without it |
+   | `DASHBOARD_KEY` | `${{secret(48, "0123456789abcdef")}}` | A second random token, the only one that opens the dashboard. Without it the dashboard stays closed |
    | `PORT` | `3000` | The port the image listens on |
    | `RAILWAY_RUN_UID` | `0` | Railway mounts volumes as root, and the image runs as `node`, which could not write `/data` otherwise. This runs the container as root on Railway only |
    | `LLM_API_KEY` | empty, optional | Turns on the AI coach |
@@ -27,7 +28,8 @@ In Railway, open **Templates → New Template** and add one service:
 
    | Variable | Description |
    | --- | --- |
-   | `TEAM_TOKEN` | Shared token your team uses to sign in to the dashboard and to upload from the CLI. Generated for you; copy it from this service's Variables tab. Rotating it signs everyone out. |
+   | `TEAM_TOKEN` | Shared token your team uses to upload from the CLI. It does not open the dashboard. Generated for you; copy it from this service's Variables tab. |
+   | `DASHBOARD_KEY` | Key that opens the dashboard, which shows everyone's metrics. Keep it for whoever reads the whole team. Generated for you; rotating it signs every browser out. |
    | `PORT` | Port the dashboard listens on inside the container. Leave it at 3000. |
    | `RAILWAY_RUN_UID` | Runs the container as root so it can write to the volume, which Railway mounts as root. Leave it at 0. |
    | `LLM_API_KEY` | Optional. An Anthropic API key that turns on the AI coach. Leave it empty to run without the coach. |
@@ -35,7 +37,7 @@ In Railway, open **Templates → New Template** and add one service:
    Leave `TRUST_PROXY` unset. All traffic reaches the container through
    Railway's proxy, and with `TRUST_PROXY=1` the sign-in throttle would key on
    the leftmost `x-forwarded-for` address, which the client controls. Unset,
-   every client shares one throttle bucket, so a flood of wrong tokens can
+   every client shares one throttle bucket, so a flood of wrong secrets can
    lock sign-in for a minute but cannot buy unlimited guesses.
 
    Leave `JWT_SECRET` unset as well. A service with a volume runs one replica,
@@ -65,7 +67,8 @@ deploys from its link.
 Deploy from an account that has never deployed it, then:
 
 1. Open the public URL: it redirects to `/login`.
-2. Sign in with the `TEAM_TOKEN` from the service's Variables tab.
+2. Sign in with the `DASHBOARD_KEY` from the service's Variables tab. The
+   `TEAM_TOKEN` must be refused there.
 3. Upload from a machine with transcripts:
    `uvx gnomon-cli --dashboard-url=https://<the-domain>`. Enter a wrong token
    once first: the form must come back on the public domain, not on
