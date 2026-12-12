@@ -13,9 +13,9 @@ test.describe("Flow 1 · a fresh deployment", () => {
     // The onboarding block carries the exact command to run — not a generic
     // "no data" shrug.
     await expect(page.getByText("Nobody has uploaded sessions yet.")).toBeVisible();
-    await expect(page.locator("code")).toHaveText(
-      "xl-ai-insights --mirdash-base=http://localhost:3000"
-    );
+    // ...pointed at this very server, as the browser reached it: never a
+    // hard-coded localhost that only works on the operator's own machine.
+    await expect(page.locator("code")).toHaveText(`uvx gnomon-cli --dashboard-url=${EMPTY}`);
 
     // No table, nothing pretending to have data.
     await expect(page.locator("table")).toHaveCount(0);
