@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getDb, upsertPerson } from "@/lib/db";
 import { canSeeProfile, headerLinks, memberHome, resolveViewer, uploadSignIn } from "@/lib/viewer";
@@ -7,6 +7,9 @@ import { UploadSteps } from "@/components/UploadSteps";
 import { UploadMetricsDialog } from "@/components/UploadMetrics";
 import { POST as teamToken } from "@/app/api/team-token/route";
 import LoginPage from "@/app/login/page";
+
+// /login prints the upload command for this server, as the browser reached it.
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "gnomon.example.com" }) }));
 import { issueMemberSession, issueViewerSession, SESSION_COOKIE } from "@/lib/session";
 import { useTempDbEnv, putUpload, TEST_TEAM_TOKEN } from "./helpers/env";
 
@@ -235,6 +238,13 @@ describe("/login page", () => {
     expect(html).not.toContain("/api/oidc/login");
   });
 
+  it("leaves the upload hint out: teammates sign in and find it in the header", async () => {
+    oidcOn();
+    const html = await render();
+    expect(html).toContain("/api/oidc/login");
+    expect(html).not.toContain("Upload your metrics");
+  });
+
   it("has no provider button with OIDC misconfigured", async () => {
     oidcOn();
     delete process.env.PUBLIC_URL;
@@ -343,8 +353,9 @@ describe("UploadMetricsDialog", () => {
     const withProvider = render({ provider: "Google", token: "none" });
     expect(withProvider).toContain("Sign in with Google there");
     expect(withProvider).not.toMatch(/team token/i);
+    // OIDC off with no TEAM_TOKEN: the server refuses every upload, so say that.
     const plain = render({ provider: null, token: "none" });
-    expect(plain).toContain("Enter your name and email there");
-    expect(plain).not.toMatch(/team token/i);
+    expect(plain).toContain("refuses uploads");
+    expect(plain).toContain("TEAM_TOKEN");
   });
 });

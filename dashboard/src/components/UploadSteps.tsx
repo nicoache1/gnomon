@@ -76,7 +76,9 @@ export function SignInStep({ signIn }: { signIn: UploadSignIn }) {
     return <span>A browser tab opens. Paste the team token your manager gave you{signInThere}.</span>;
   }
   if (signIn.provider) return <span>A browser tab opens. Sign in with {signIn.provider} there.</span>;
-  return <span>A browser tab opens. Enter your name and email there.</span>;
+  // OIDC off and no TEAM_TOKEN: nothing can prove who uploads (the Docker
+  // entrypoint refuses to start like this; `next dev` does not).
+  return <span>This server refuses uploads until whoever runs it sets TEAM_TOKEN.</span>;
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {

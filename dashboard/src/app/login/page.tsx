@@ -1,7 +1,10 @@
-import { dashboardKey } from "@/lib/auth";
+import { headers } from "next/headers";
+import { dashboardKey, teamTokenConfigured } from "@/lib/auth";
 import { oidcSettings } from "@/lib/oidc-config";
+import { publicOrigin, uploadCommand } from "@/lib/public-origin";
 import { loginErrorMessage, safeNext } from "@/lib/session";
 import { Mark } from "@/components/ds/Mark";
+import { RunCommand } from "@/components/UploadSteps";
 
 // Same card as /cli-auth, so both sign-in forms read as one product: one
 // white rounded card on the grey page, the gnomon mark and a Space Grotesk
@@ -23,6 +26,10 @@ export default async function LoginPage({
   const configured = keyForm || oidc !== null;
   const error = configured ? loginErrorMessage(errorCode) : null;
   const target = safeNext(next);
+  // Without OIDC a teammate never gets past this page, so it is where they
+  // learn how to upload. With OIDC they sign in and find it in the header.
+  // Without TEAM_TOKEN as well, every upload is refused, so say nothing.
+  const uploadHint = !oidc && teamTokenConfigured() ? uploadCommand(publicOrigin(await headers())) : null;
 
   return (
     // The card stays light in either theme, so pin the accent and focus ring to
@@ -111,7 +118,26 @@ export default async function LoginPage({
             </button>
           </form>
         )}
+
+        {uploadHint && <UploadHint command={uploadHint} />}
       </div>
     </main>
+  );
+}
+
+/** How a teammate uploads from here; the token itself comes from the manager, never this public page. */
+function UploadHint({ command }: { command: string }) {
+  return (
+    <section aria-labelledby="upload-hint" className="mt-8 border-t border-hairline pt-6">
+      <h2 id="upload-hint" className="mb-1 text-[15px] font-semibold">
+        Upload your metrics
+      </h2>
+      <p className="mb-4 text-sm text-ink-60">No dashboard key needed. Run this in a terminal:</p>
+      <RunCommand command={command} />
+      <p className="mt-4 text-sm text-ink-60" style={{ textWrap: "pretty" }}>
+        A browser tab opens: paste the team token your manager gave you and enter your name and email. Your results
+        show in the terminal and in the profile.html it writes.
+      </p>
+    </section>
   );
 }

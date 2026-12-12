@@ -665,6 +665,12 @@ body {
   font: var(--type-body-sm);
   color: var(--text-tertiary);
 }
+/* Outside the dashboard (the /login card) links get no style from .gn-app. */
+.gn-upload-note a:not(.gn-app a) {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 /* The command and the team token sit in the card's own sunken well here, not
    in the dark terminal the full-page upload guide uses. */
 .gn-dialog .gn-terminal {
