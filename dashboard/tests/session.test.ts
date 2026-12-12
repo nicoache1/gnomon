@@ -121,12 +121,23 @@ describe("loginErrorMessage", () => {
 });
 
 describe("the persisted signing secret", () => {
-  afterEach(() => vi.restoreAllMocks());
+  const savedDataDir = process.env.DATA_DIR;
+  let dataDir = "";
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (savedDataDir === undefined) delete process.env.DATA_DIR;
+    else process.env.DATA_DIR = savedDataDir;
+    if (dataDir) fs.rmSync(dataDir, { recursive: true, force: true });
+    // Back to the env-supplied secret for anything that runs after this block.
+    useTempDbEnv();
+  });
 
   it("is read from the volume once, not on every page request", async () => {
     useTempDbEnv();
     delete process.env.JWT_SECRET;
-    process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "gnomon-"));
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gnomon-"));
+    process.env.DATA_DIR = dataDir;
     _resetSecretForTests();
     const session = await issueViewerSession();
     const reads = vi.spyOn(fs, "readFileSync");

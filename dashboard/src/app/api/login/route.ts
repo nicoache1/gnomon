@@ -10,6 +10,9 @@ export async function POST(req: Request): Promise<Response> {
   const ip = clientIp(req);
   const now = Date.now();
 
+  // Read before the throttle check on purpose: the throttled bounce must carry
+  // `next` back to the form. The body is a few bytes, and every unthrottled
+  // request reads it anyway, so a locked-out client costs nothing extra.
   const form = new URLSearchParams(await req.text());
   const next = safeNext(form.get("next"));
 
