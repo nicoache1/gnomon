@@ -162,10 +162,16 @@ class TestTypedReviewWithRealInterleaving(_Behavior, unittest.TestCase):
                  "<system-reminder>tests finished</system-reminder>", role="user")])
         self.assertEqual(behavior["review_covered_change_sessions"], 0)
 
-    def test_a_reply_starts_a_new_review_span(self):
+    def test_a_plain_reply_does_not_start_a_new_review(self):
+        # "go ahead and fix it" inside the span is not a second review.
         rows = _review_first("code-review") + [
-            _row("2026-06-01T12:00:30Z", "review it again", role="user"),
+            _row("2026-06-01T12:00:30Z", "ok, apply the fixes", role="user"),
             _attributed_read("2026-06-01T12:00:31Z", "again-1", "code-review")]
+        behavior = self._behavior(rows)
+        self.assertEqual(behavior["review_covered_change_sessions"], 0)
+
+    def test_typing_the_review_again_starts_a_new_one(self):
+        rows = _review_first("code-review") + _review(30, "code-review")
         behavior = self._behavior(rows)
         self.assertEqual(behavior["review_covered_change_sessions"], 1)
 

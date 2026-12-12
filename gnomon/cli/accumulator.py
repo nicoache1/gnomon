@@ -1093,14 +1093,12 @@ class Accumulator:
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
-                    # A human instruction ends an attributed review span: the next typed
-                    # review starts a new one. Injected rows (task notifications, system
-                    # reminders, command output) arrive mid-review and must not.
-                    # Keyed by this row's own session, never a linked parent: the prompt
-                    # Claude hands a codex exec worker must not end the parent's span.
-                    if ("<command-name>" in text or (
-                            cleaned and (ev.get("origin") or {}).get("kind")
-                            != "task-notification")):
+                    # Only a typed slash command ends an attributed review span, so typing
+                    # the review again starts a new one. A plain reply ("apply the fixes"),
+                    # a task notification or a system reminder arrives mid-review and does
+                    # not. Keyed by this row's own session, never a linked parent: the
+                    # prompt Claude hands a codex exec worker must not end the parent's span.
+                    if "<command-name>" in text:
                         self._review_attribution.pop((self._cur_src, sid), None)
                     if is_command and not cleaned:
                         self.command_invocations += 1
