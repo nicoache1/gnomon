@@ -131,7 +131,12 @@ export function makeSummary(overrides: Record<string, any> = {}) {
             name: "Breadth",
             weight: 30,
             score: 96.0,
-            axes: [{ name: "Discipline", weight: 10, score: 1.2, signals: {} }],
+            axes: [
+              { name: "Orchestration", weight: 30, score: 30.0, signals: {} },
+              { name: "Skill fluency", weight: 25, score: 25.0, signals: {} },
+              { name: "Tool command (MCP + CLI)", weight: 35, score: 35.0, signals: {} },
+              { name: "Discipline", weight: 10, score: 6.0, signals: {} },
+            ],
           },
           { name: "Craft", weight: 35, score: 94.0, axes: [] },
           { name: "Efficiency", weight: 20, score: 90.0, axes: [] },
