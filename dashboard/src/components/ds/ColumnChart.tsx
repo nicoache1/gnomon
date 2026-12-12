@@ -1,4 +1,4 @@
-import { columnFocus, columnHeight, columnValueText, hasColumnData } from "@/lib/chart";
+import { columnFocus, columnHeight, columnTop, columnValueText, hasColumnData } from "@/lib/chart";
 
 /** `value` is null for a month with no data; 0 is a real score. */
 export type ColumnDatum = { label: string; value: number | null; emphasis?: boolean };
@@ -6,8 +6,9 @@ export type ColumnDatum = { label: string; value: number | null; emphasis?: bool
 /**
  * The landing's month blocks: wide rounded bars, the emphasised month in full
  * pink, the one before it a step lighter, older ones pale. The caption under
- * each bar reads "Jun · 74" — the value sits in its own span so it can be
- * found on its own. A null value means no data: no bar, "—" as the value and "no data"
+ * each bar is the month with its value on the line below, so up to eight
+ * columns fit a narrow card; the value sits in its own span so it can be found
+ * on its own. A null value means no data: no bar, "—" as the value and "no data"
  * for screen readers. A real 0 keeps a thin baseline and its number.
  */
 export function ColumnChart({
@@ -23,9 +24,9 @@ export function ColumnChart({
   max?: number;
   ariaLabel?: string;
 }) {
-  const top = max ?? Math.max(...data.map((d) => d.value ?? 0), 1);
+  const top = columnTop(data.map((d) => d.value), max);
   const focus = columnFocus(data);
-  const barArea = height - 22; // room for the caption
+  const barArea = height - 44; // room for the two-line caption
 
   const fill = (i: number) => (i === focus ? "var(--chart-1)" : i === focus - 1 ? "var(--chart-prev)" : "var(--chart-3)");
 
@@ -51,9 +52,12 @@ export function ColumnChart({
               color: i === focus ? "var(--text-primary)" : "var(--text-secondary)",
               fontWeight: i === focus ? "var(--weight-semibold)" : "var(--weight-regular)",
               whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
             }}
           >
-            {d.label} · <span style={{ fontVariantNumeric: "tabular-nums" }}>{columnValueText(d.value)}</span>
+            {d.label}
+            <span style={{ display: "block", fontVariantNumeric: "tabular-nums" }}>{columnValueText(d.value)}</span>
           </span>
         </div>
       ))}

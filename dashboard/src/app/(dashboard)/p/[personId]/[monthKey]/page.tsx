@@ -103,7 +103,7 @@ export default async function PersonProfilePage({
                 <div style={{ height: 1, background: "var(--rule-default)", margin: "var(--space-8) 0 var(--space-6)" }} />
                 <SectionLabel as="h2">Level over time</SectionLabel>
                 <ColumnChart
-                  height={84}
+                  height={104}
                   data={levels.map((l) => ({ label: fmtMonthShort(l.monthKey), value: l.aq, emphasis: l.monthKey === p.monthKey }))}
                   ariaLabel={`${p.name}'s AQ, last ${levels.length} months`}
                 />

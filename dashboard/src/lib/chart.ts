@@ -31,3 +31,8 @@ export function columnHeight(value: number | null, top: number, area: number): n
 export function columnValueText(value: number | null): string {
   return hasColumnData(value) ? String(value) : "—";
 }
+
+/** The value the tallest bar scales to: an explicit max, else the largest real value (at least 1). */
+export function columnTop(values: (number | null)[], max?: number): number {
+  return max ?? Math.max(...values.map((v) => (hasColumnData(v) ? v : 0)), 1);
+}

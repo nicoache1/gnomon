@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnFocus, columnHeight, columnValueText, hasColumnData } from "@/lib/chart";
+import { columnFocus, columnHeight, columnTop, columnValueText, hasColumnData } from "@/lib/chart";
 
 describe("columnFocus", () => {
   it("focuses the bar marked as emphasised", () => {
@@ -59,5 +59,19 @@ describe("columnValueText", () => {
     expect(columnValueText(null)).toBe("—");
     expect(hasColumnData(null)).toBe(false);
     expect(hasColumnData(0)).toBe(true);
+  });
+});
+
+describe("columnTop", () => {
+  it("uses the explicit max when there is one", () => {
+    expect(columnTop([10, 20], 100)).toBe(100);
+  });
+
+  it("scales to the largest real value, ignoring missing and non-finite ones", () => {
+    expect(columnTop([40, null, Number.NaN, Number.POSITIVE_INFINITY, 70])).toBe(70);
+  });
+
+  it("never returns less than 1, so empty charts don't divide by zero", () => {
+    expect(columnTop([null, 0])).toBe(1);
   });
 });

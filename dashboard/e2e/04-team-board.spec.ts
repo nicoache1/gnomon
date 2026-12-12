@@ -59,9 +59,12 @@ test.describe("Flow 4 · reading the team board", () => {
     const page = await context.newPage();
     await page.goto(SEEDED);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(page.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    // The toggle is server-rendered, so a click can land before hydration
+    // attaches its handler; retry until the click actually flips the theme.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Switch to dark theme" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", { timeout: 500 });
+    }).toPass();
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await context.close();
@@ -72,10 +75,11 @@ test.describe("Flow 4 · reading the team board", () => {
     const html = page.locator("html");
     const before = await html.getAttribute("data-theme");
 
-    const toggle = page.getByRole("button", { name: /Switch to/ });
-    await toggle.click();
-
-    await expect(html).not.toHaveAttribute("data-theme", before ?? "");
+    // Same hydration race as above: retry until the click flips the theme.
+    await expect(async () => {
+      await page.getByRole("button", { name: /Switch to/ }).click();
+      await expect(html).not.toHaveAttribute("data-theme", before ?? "", { timeout: 500 });
+    }).toPass();
     // The accessible name flips with the state, so the SAME toggle is still reachable.
     await expect(page.getByRole("button", { name: /Switch to/ })).toBeVisible();
   });
