@@ -61,7 +61,7 @@ default server and follow your profile over time, or point
 (one container, one volume, or one click on Railway). See [Sharing a profile](https://xmartlabs.github.io/gnomon/teams/sharing/) and
 [Privacy](https://xmartlabs.github.io/gnomon/project/privacy/) for exactly what is sent.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/RAILWAY_TEMPLATE_CODE?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/WjICSD?utm_medium=integration&utm_source=button&utm_campaign=gnomon)
 
 ## Documentation
 
