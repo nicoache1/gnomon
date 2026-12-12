@@ -1,4 +1,4 @@
-import { columnFocus, columnHeight, columnTop, columnValueText, hasColumnData } from "@/lib/chart";
+import { columnFocus, columnHeight, columnsAriaLabel, columnTop, columnValueText } from "@/lib/chart";
 
 /** `value` is null for a month with no data; 0 is a real score. */
 export type ColumnDatum = { label: string; value: number | null; emphasis?: boolean };
@@ -33,7 +33,7 @@ export function ColumnChart({
   return (
     <div
       role="img"
-      aria-label={ariaLabel ?? data.map((d) => `${d.label} ${hasColumnData(d.value) ? d.value : "no data"}`).join(", ")}
+      aria-label={columnsAriaLabel(data, ariaLabel)}
       style={{ display: "flex", alignItems: "flex-end", gap: gap ?? "var(--space-5)", height }}
     >
       {data.map((d, i) => (

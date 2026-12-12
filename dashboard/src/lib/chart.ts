@@ -36,3 +36,13 @@ export function columnValueText(value: number | null): string {
 export function columnTop(values: (number | null)[], max?: number): number {
   return max ?? Math.max(...values.map((v) => (hasColumnData(v) ? v : 0)), 1);
 }
+
+/**
+ * The chart's accessible name. The chart is role="img", so its captions are
+ * hidden from screen readers; every month's value (or "no data") is spelled
+ * out here, after the caller's title when there is one.
+ */
+export function columnsAriaLabel(data: { label: string; value: number | null }[], title?: string): string {
+  const values = data.map((d) => `${d.label} ${hasColumnData(d.value) ? d.value : "no data"}`).join(", ");
+  return title ? `${title}: ${values}` : values;
+}

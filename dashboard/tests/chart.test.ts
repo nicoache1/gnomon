@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnFocus, columnHeight, columnTop, columnValueText, hasColumnData } from "@/lib/chart";
+import { columnFocus, columnHeight, columnsAriaLabel, columnTop, columnValueText, hasColumnData } from "@/lib/chart";
 
 describe("columnFocus", () => {
   it("focuses the bar marked as emphasised", () => {
@@ -73,5 +73,22 @@ describe("columnTop", () => {
 
   it("never returns less than 1, so empty charts don't divide by zero", () => {
     expect(columnTop([null, 0])).toBe(1);
+  });
+});
+
+describe("columnsAriaLabel", () => {
+  const data = [
+    { label: "May", value: null },
+    { label: "Jun", value: 74 },
+  ];
+
+  it("reads every month's value, with no data spelled out", () => {
+    expect(columnsAriaLabel(data)).toBe("May no data, Jun 74");
+  });
+
+  it("keeps the values after a caller's title, since role=img hides the captions", () => {
+    expect(columnsAriaLabel(data, "Team AQ over the last few months")).toBe(
+      "Team AQ over the last few months: May no data, Jun 74",
+    );
   });
 });
