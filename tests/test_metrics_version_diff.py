@@ -412,6 +412,24 @@ class MeasureTest(unittest.TestCase):
         self.assertIsNone(self.measure.commit_from_direct_url("not json"))
         odd = json.dumps({"vcs_info": {"commit_id": "/home/someone"}})
         self.assertIsNone(self.measure.commit_from_direct_url(odd))
+        self.assertIsNone(self.measure.commit_from_direct_url(json.dumps({"vcs_info": "git"})))
+
+    def test_installed_commit_reads_the_gnomon_cli_distribution(self):
+        from importlib import metadata
+        sha = "1db348abd4de6a847b9f5b1e921760f2175856b0"
+        dist = mock.Mock()
+        dist.read_text.return_value = json.dumps({"vcs_info": {"commit_id": sha}})
+        with mock.patch.object(metadata, "distribution", return_value=dist) as found:
+            self.assertEqual(self.measure.installed_commit(), sha)
+        found.assert_called_once_with("gnomon-cli")
+        dist.read_text.assert_called_once_with("direct_url.json")
+        # A PyPI install has no direct_url.json; a missing distribution has nothing at all.
+        dist.read_text.return_value = None
+        with mock.patch.object(metadata, "distribution", return_value=dist):
+            self.assertIsNone(self.measure.installed_commit())
+        with mock.patch.object(metadata, "distribution",
+                               side_effect=metadata.PackageNotFoundError("gnomon-cli")):
+            self.assertIsNone(self.measure.installed_commit())
 
     def test_the_measure_carries_the_installed_commit(self):
         with mock.patch.object(self.measure, "installed_commit", return_value="abc1234"):

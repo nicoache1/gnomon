@@ -24,7 +24,8 @@ def commit_from_direct_url(text):
         data = json.loads(text or "")
     except ValueError:
         return None
-    commit = ((data if isinstance(data, dict) else {}).get("vcs_info") or {}).get("commit_id")
+    vcs = data.get("vcs_info") if isinstance(data, dict) else None
+    commit = vcs.get("commit_id") if isinstance(vcs, dict) else None
     return commit if isinstance(commit, str) and _SHA.fullmatch(commit) else None
 
 
