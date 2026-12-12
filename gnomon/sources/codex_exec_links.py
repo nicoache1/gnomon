@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from types import MappingProxyType
 
-from gnomon.sources.codex import _codex_is_injected
+from gnomon.sources.codex import _SHELL_NAMES, _codex_is_injected, _shell_name
 
 
 def _notification_tag(text, tag):
@@ -171,7 +171,7 @@ def _script_operand(tokens):
     head = tokens[0]
     if head in ("source", "."):
         return tokens[1] if len(tokens) > 1 else None
-    if os.path.basename(head) in {"bash", "sh", "zsh"}:
+    if _shell_name(head) in _SHELL_NAMES:
         args = tokens[1:]
         while args and args[0][:1] in ("-", "+"):
             option = args[0]
@@ -226,10 +226,42 @@ def _starts_loop(tokens):
         return False
     if words[0] in {"for", "while", "until"}:
         return True
-    if os.path.basename(words[0]) in {"bash", "sh", "zsh"} and "-c" in words[1:-1]:
+    if _shell_name(words[0]) in _SHELL_NAMES and "-c" in words[1:-1]:
         script = words[words.index("-c", 1) + 1]
         return any(_starts_loop(part) for part in _commands(script))
     return False
+
+
+def _apply_edit(body, old, new):
+    """Apply one Edit to the replayed body. The transcript only holds what this session
+    wrote, so an `old_string` from content written earlier is usually missing; appending
+    `new_string` keeps the launch lines the parent added, which is all linking needs.
+    A malformed edit (non-string strings) leaves the body unchanged."""
+    if not isinstance(old, str) or not isinstance(new, str):
+        return body
+    if old and old in body:
+        return body.replace(old, new, 1)
+    return body + new
+
+
+def _replayed_file_body(name, tool_input, prior):
+    """The file body after one Write/Edit/MultiEdit call, or None when the call does not
+    write a file. `prior` is the body replayed so far, None when the path is unknown."""
+    if name == "Write":
+        return tool_input.get("content")
+    if prior is None:
+        return None
+    if name == "Edit":
+        return _apply_edit(prior, tool_input.get("old_string", ""),
+                           tool_input.get("new_string", ""))
+    if name == "MultiEdit":
+        body = prior
+        edits = tool_input.get("edits")
+        for edit in edits if isinstance(edits, list) else ():
+            if isinstance(edit, dict):
+                body = _apply_edit(body, edit.get("old_string", ""), edit.get("new_string", ""))
+        return body
+    return None
 
 
 def _heredoc_scripts(command, cwd):
@@ -266,19 +298,8 @@ def _scan_claude(fp, calls):
                 write_name, write_input = write_block.get("name"), _dict(write_block.get("input"))
                 write_path = write_input.get("file_path")
                 resolved = _resolve_dir(write_path, base_cwd) if isinstance(write_path, str) else None
-                prior = existing.get(resolved, "") if resolved else ""
-                body = None
-                if write_name == "Write":
-                    body = write_input.get("content")
-                elif write_name == "Edit" and resolved:
-                    old, new = write_input.get("old_string", ""), write_input.get("new_string", "")
-                    body = prior.replace(old, new, 1) if old and old in prior else prior + new
-                elif write_name == "MultiEdit" and resolved:
-                    body = prior
-                    for edit in write_input.get("edits", []):
-                        if isinstance(edit, dict):
-                            old, new = edit.get("old_string", ""), edit.get("new_string", "")
-                            body = body.replace(old, new, 1) if old and old in body else body + new
+                body = _replayed_file_body(
+                    write_name, write_input, existing.get(resolved, "") if resolved else None)
                 if resolved and isinstance(body, str):
                     existing[resolved] = body
                 if write_name == "Bash" and isinstance(write_input.get("command"), str):

@@ -198,9 +198,6 @@ def build_monthly_scoring_stats(
     month_cli_counter, month_compounding, month_shell_test_runs, month_api_errors,
     cwds, gap_cap_s, burst_gap_s,
     no_tool_activity, all_sources_no_agent, month_plan_sessions=None,
-    month_planning_skill_sessions=None,
-    month_planning_skill_eligible_sessions=None,
-    month_planning_skill_unmeasured_sessions=None,
     month_session_subagent_types=None,
     month_mcp_subcategory_counter=None, month_mcp_subcategory_servers=None,
     month_grounded_sessions=None, month_write_sessions=None,
@@ -302,8 +299,8 @@ def build_monthly_scoring_stats(
         _month_delegated_orchestratable = len(_month_delegated_orch_sids)
 
         _planning_numerator = _month_agg["planning_practice"]
-        _planning_denominator = eligible
-        _planning_unmeasured = 0
+        _planning_denominator = _month_agg["planning_eligible"]
+        _planning_unmeasured = _month_agg["planning_unmeasured"]
         _planning_scope_state = (
             "measured" if _planning_denominator > 0 and _planning_unmeasured == 0
             else "partial" if _planning_denominator > 0 and _planning_unmeasured > 0

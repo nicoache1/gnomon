@@ -25,8 +25,15 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertEqual(result["eligible"], 1)
         self.assertEqual(result["review_covered"], 1)
 
-    def test_review_before_last_code_write_does_not_cover_session(self):
+    def test_review_between_code_writes_covers_session(self):
+        # A review that leads to a fix still reviewed the session's code: the fix after it
+        # must not turn the session unreviewed.
         result = aggregate_ordered([_change_facts(review_order=1.5)])
+
+        self.assertEqual(result["review_covered"], 1)
+
+    def test_review_before_first_code_write_does_not_cover_session(self):
+        result = aggregate_ordered([_change_facts(review_order=0.5)])
 
         self.assertEqual(result["review_covered"], 0)
 
@@ -49,6 +56,26 @@ class TestReviewCoverage(unittest.TestCase):
         self.assertFalse(_is_review_call("Agent", {"subagent_type": "general-purpose"}))
         self.assertTrue(_is_review_call("Skill", {"skill": "security-review"}))
         self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-review"}))
+
+    def test_tribunal_engine_run_through_bash_is_a_review(self):
+        self.assertTrue(_is_review_call("Bash", {}, "tribunal-engine run --pr 12 --repo o/r"))
+        self.assertTrue(_is_review_call(
+            "Bash", {}, "/home/u/.local/bin/tribunal-engine run --pr 12"))
+        self.assertFalse(_is_review_call("Bash", {}, "tribunal-engine status"))
+        self.assertFalse(_is_review_call("Bash", {}, "echo tribunal-engine run"))
+
+    def test_review_commands_match_their_first_token_by_basename(self):
+        self.assertTrue(_is_review_call("Bash", {}, "/usr/local/bin/gh pr review 12"))
+        self.assertTrue(_is_review_call("Bash", {}, "./bin/codex review"))
+        self.assertFalse(_is_review_call("Bash", {}, "/usr/local/bin/gh pr view 12"))
+
+    def test_review_skill_names_accept_the_plural_and_reject_pr_listing(self):
+        self.assertTrue(_is_review_call("Skill", {"skill": "responding-to-pr-reviews"}))
+        self.assertTrue(_is_review_call("Skill", {"skill": "full-pr-review"}))
+        self.assertTrue(_is_review_call("Skill", {"skill": "reviews"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "ready-for-review"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "performance-reviews"}))
+        self.assertFalse(_is_review_call("Skill", {"skill": "plan-eng-reviews"}))
 
     def test_absent_review_coverage_keeps_test_coverage_unrenormalized(self):
         stats = _sample_stats()
@@ -95,6 +122,13 @@ class TestReviewCoverage(unittest.TestCase):
             "Bash", {}, "git diff ~/.codex/skills/security-review/SKILL.md"))
         self.assertFalse(_is_review_call(
             "Bash", {}, "cat ~/.codex/skills/plan-eng-review/SKILL.md"))
+
+    def test_read_tool_load_of_review_skill_is_a_review(self):
+        self.assertTrue(_is_review_call(
+            "Read", {"file_path": "/home/u/.claude/skills/security-review/SKILL.md"}))
+        self.assertFalse(_is_review_call(
+            "Read", {"file_path": "/home/u/.claude/skills/plan-eng-review/SKILL.md"}))
+        self.assertFalse(_is_review_call("Read", {"file_path": "/repo/docs/review.md"}))
 
     def test_review_coverage_is_not_scored_where_skills_are_unobservable(self):
         stats = _sample_stats()
