@@ -547,3 +547,96 @@ body {
   font-family: var(--font-figure);
   font-variant-numeric: tabular-nums;
 }
+
+/* The header's "Upload metrics" dialog. */
+.gn-dialog {
+  /* Tailwind's preflight drops the UA's centring margin on <dialog>. */
+  margin: auto;
+  width: min(560px, calc(100vw - 2 * var(--space-6)));
+  padding: 0;
+  border: var(--rule-width) solid var(--rule-strong);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.35);
+}
+.gn-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+.gn-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-7);
+}
+.gn-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.gn-dialog-title {
+  margin: 0;
+  font: var(--type-title-sm);
+  color: var(--text-primary);
+}
+.gn-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px 0 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.gn-dialog-close:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.gn-dialog-close:focus-visible,
+.gn-dialog-note a:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring, var(--pink-600));
+  outline-offset: 2px;
+}
+.gn-dialog-text {
+  margin: 0;
+  font: var(--type-body);
+  color: var(--text-secondary);
+}
+.gn-dialog-note {
+  margin: var(--space-2) 0 0;
+  font: var(--type-body-sm);
+  color: var(--text-secondary);
+}
+.gn-dialog-note a {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 2px;
+}
+.gn-dialog-note a:hover {
+  text-decoration-color: var(--text-primary);
+}
+.gn-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border: var(--rule-width) solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+}
+.gn-command-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--accent, var(--pink-600));
+}

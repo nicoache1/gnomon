@@ -270,9 +270,10 @@ describe("header links", () => {
     const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", uploadCommand: COMMAND }));
     expect(html).toContain('href="/p/1/2026-06"');
     expect(html).toContain("My metrics");
-    expect(html).toContain("Copy upload command");
+    expect(html).toContain("Upload metrics");
+    expect(html).toContain("uvx gnomon-cli --dashboard-url=https://gnomon.example.com");
     const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, uploadCommand: null }));
     expect(bare).not.toContain("My metrics");
-    expect(bare).not.toContain("Copy upload command");
+    expect(bare).not.toContain("Upload metrics");
   });
 });
