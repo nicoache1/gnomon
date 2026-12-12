@@ -10,8 +10,10 @@ CAPTION = ("My “how I work with AI agents” profile, computed 100% locally wi
 MARK_SVG = (
     '<svg class="gn-mark" viewBox="0 0 64 64" aria-hidden="true" '
     'xmlns="http://www.w3.org/2000/svg">'
-    '<path fill="var(--accent-mark-shadow)" d="M32 8 L32 52 L8 52 Z"/>'
-    '<path fill="var(--accent-mark)" d="M32 8 L44 52 L32 52 Z"/>'
+    '<circle cx="28" cy="26" r="15" fill="none" stroke="var(--text-primary)" stroke-width="7"/>'
+    '<path fill="var(--accent-mark)" d="M28 26V14.5A11.5 11.5 0 0 1 39.5 26z"/>'
+    '<path d="M43 11v31c0 10-7 14-15 14-6 0-11-2-14-6" fill="none" stroke="var(--text-primary)" '
+    'stroke-width="7" stroke-linecap="round"/>'
     '</svg>'
 )
 
