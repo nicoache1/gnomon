@@ -1,8 +1,8 @@
 import { isLoopbackRedirect } from "@/lib/auth";
 
-// Typeset to docs/design/mockups/cli-auth.html ("The Ledger"): a ruled sheet on
-// cream paper — 4px ink top rule, Fraunces masthead, hairline-ruled privacy
-// line, underline inputs, ink button, hairline colophon. No boxes.
+// Styled like the landing (gnomon.xmartlabs.com): one white rounded card on the
+// grey page, the gnomon mark and a Space Grotesk heading, a filled privacy
+// note, rounded inputs and a pink primary button.
 
 export default async function CliAuthPage({
   searchParams,
@@ -15,21 +15,25 @@ export default async function CliAuthPage({
   const validCallback = isLoopbackRedirect(redirect_uri);
 
   return (
-    <main className="grid min-h-screen place-items-center p-10">
-      <div className="w-full max-w-[440px] border-t-4 border-ink">
-        <div className="flex items-baseline gap-3.5 border-b-2 border-ink pt-6 pb-4">
-          <span className="serif text-[28px] font-semibold tracking-[-0.02em]">
-            gnomon<span className="text-accent">.</span>
-          </span>
-          <span className="text-[11px] font-semibold tracking-[.2em] text-ink-60 uppercase">
+    // The sign-in card stays light in either theme, so pin the accent and focus
+    // ring to their light values; the dark theme's pink-200 fails on white.
+    <main
+      className="grid min-h-screen place-items-center bg-paper-2 p-4 sm:p-10"
+      style={{ "--accent": "var(--pink-600)", "--accent-hover": "var(--pink-700)", "--focus-ring": "var(--pink-600)" } as React.CSSProperties}
+    >
+      <div className="w-full max-w-[480px] rounded-[20px] bg-paper p-6 sm:p-10">
+        <div className="flex items-center gap-3">
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M32 8 L32 52 L8 52 Z" fill="var(--mark-light)" />
+            <path d="M32 8 L44 52 L32 52 Z" fill="var(--mark-dark)" />
+          </svg>
+          <span className="serif text-[26px] font-bold tracking-[-0.02em]">gnomon</span>
+          <span className="ml-auto whitespace-nowrap rounded-full bg-paper-2 px-3 py-1 text-[12px] font-semibold text-ink-60">
             CLI sign-in
           </span>
         </div>
 
-        <h1
-          className="serif mt-6 mb-2.5 text-[34px] font-semibold tracking-[-0.01em]"
-          style={{ fontVariationSettings: "'opsz' 80" }}
-        >
+        <h1 className="serif mt-8 mb-2.5 text-[34px] leading-[1.1] font-bold tracking-[-0.01em]">
           {validCallback ? "Authorize upload" : "Nothing to authorize"}
         </h1>
 
@@ -39,8 +43,8 @@ export default async function CliAuthPage({
               Enter your team token to let the gnomon CLI upload your build profile.
             </p>
 
-            <div className="my-5 flex gap-[11px] border-y border-hairline py-3.5 text-[13px] text-ink-60">
-              <span className="serif flex-none text-gain italic">§</span>
+            <div className="my-6 flex gap-[11px] rounded-[12px] bg-paper-2 px-4 py-3.5 text-[13px] text-ink-60">
+              <span className="flex-none font-semibold text-gain" aria-hidden="true">§</span>
               <span>
                 Only <strong className="font-semibold text-ink">summary statistics</strong> are
                 uploaded — prompts and file contents never leave your machine.
@@ -63,14 +67,14 @@ export default async function CliAuthPage({
               />
               <button
                 type="submit"
-                className="mt-2 w-full rounded-[2px] bg-ink py-3.5 text-sm font-semibold tracking-[.03em] text-paper"
+                className="mt-2 min-h-[52px] w-full cursor-pointer rounded-[10px] bg-[var(--pink-600)] text-base font-bold text-paper transition-colors hover:bg-[var(--pink-700)]"
               >
                 Authorize
               </button>
             </form>
           </>
         ) : (
-          <p className="my-5 max-w-[38ch] border-y border-hairline py-3.5 text-sm text-ink-60">
+          <p className="my-6 max-w-[38ch] rounded-[12px] bg-paper-2 px-4 py-3.5 text-sm text-ink-60">
             This page signs the gnomon CLI in. Start it from your terminal — run{" "}
             <span className="num text-ink">xl-ai-insights</span> and it will open this page with a
             local callback attached.
@@ -103,7 +107,7 @@ function Field({
     <div className="mb-5">
       <label
         htmlFor={name}
-        className="mb-[7px] block text-[11px] font-semibold tracking-[.14em] text-ink-60 uppercase"
+        className="mb-[7px] block text-[12px] font-semibold tracking-[.12em] text-ink-60 uppercase"
       >
         {label}
       </label>
@@ -113,10 +117,12 @@ function Field({
         type={type}
         required
         placeholder={placeholder}
-        // Underline input: one ink-30 bottom rule that turns terracotta on
-        // focus (design system §Inputs).
-        className={`w-full border-0 border-b border-ink-30 bg-transparent py-1.5 text-base
-          text-ink outline-none focus:border-accent placeholder:text-ink-30 ${inputClassName}`}
+        // Filled, rounded input whose border turns pink on focus — the
+        // landing's control shape, plus a 2px focus ring so keyboard focus
+        // clears 3:1 (the border change alone does not). Placeholders use slate-500 (about 5:1 on
+        // white); the pale ink-30 failed contrast once the input turned white.
+        className={`w-full rounded-[10px] border border-[var(--slate-400)] bg-paper px-3.5 py-2.5 text-base
+          text-ink outline-none focus:border-accent focus:ring-2 focus:ring-[var(--focus-ring)] placeholder:text-[var(--slate-500)] ${inputClassName}`}
       />
     </div>
   );

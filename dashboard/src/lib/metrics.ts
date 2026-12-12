@@ -20,6 +20,8 @@ const toNum = (v: unknown): number => Number(v) || 0;
 export type ModelUsage = { modelId: string; model: string; tokens: number; cost: number };
 export type MonthUsage = { monthKey: string; byModel: ModelUsage[] };
 export type AqPoint = { monthKey: string; aq: number };
+/** A team month on the trend: `aq` is null when nobody was scored that month. */
+export type TeamAqPoint = { monthKey: string; aq: number | null };
 
 export function monthEntry(summary: any, monthKey: string): any | null {
   return arr(summary?.progression_monthly).find((e: any) => e?.month === monthKey) ?? null;
@@ -201,6 +203,8 @@ export type TeamOverview = {
   avgAq: number | null;
   avgAqDelta: number | null;
   currentMonth: string | null;
+  /** The uploaded month just before `currentMonth`, which "vs <month>" names; null when there is none. */
+  previousMonth: string | null;
   coverage: { withCurrentMonth: number; total: number };
   tokensCurrentMonth: number;
   costCurrentMonth: number;
@@ -213,7 +217,7 @@ export type TeamOverview = {
   pillarAverages: { name: string; weight: number; avgScore: number }[];
   tierDistribution: { tier: string; count: number }[];
   modelMix: ModelShare[];
-  teamAqTrend: AqPoint[];
+  teamAqTrend: TeamAqPoint[];
 };
 
 const TIER_ORDER = ["Elite", "Advanced", "Proficient", "Adequate", "Apprentice", "Novice"] as const;
@@ -394,6 +398,7 @@ export function buildTeamOverview(db: Db, month?: string): TeamOverview {
     avgAq: avg(covered.map((c) => c.aq)),
     avgAqDelta: avg(covered.map((c) => c.delta).filter((x): x is number => x !== null)),
     currentMonth: selectedMonth,
+    previousMonth: prevMonth ?? null,
     coverage: { withCurrentMonth: covered.length, total: people.length },
     tokensCurrentMonth: sumTokens(monthByModel),
     costCurrentMonth: sumCost(monthByModel),
@@ -408,7 +413,7 @@ export function buildTeamOverview(db: Db, month?: string): TeamOverview {
     modelMix: teamModelMix(monthByModel),
     teamAqTrend: [...availableMonths].reverse().map((mk) => ({
       monthKey: mk,
-      aq: avg((coveredByMonth.get(mk) ?? []).map((c) => c.aq)) ?? 0,
+      aq: avg((coveredByMonth.get(mk) ?? []).map((c) => c.aq)),
     })),
   };
 }
