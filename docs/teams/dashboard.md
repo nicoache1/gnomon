@@ -25,6 +25,8 @@ docker compose up -d          # the dashboard runs at http://localhost:3000
 
 The container refuses to start without `TEAM_TOKEN`, so a misconfigured deploy fails loudly instead of accepting uploads from anyone.
 
+All dashboard state (the SQLite database, the signing secret, the coach cache) lives in `/data` inside the container. The compose file mounts the `gnomon-data` volume there. If you run the image some other way, mount a volume or a host directory on `/data` yourself, or every upload is lost when the container is recreated. The container logs a `WARNING` at start when `/data` is not a mount.
+
 To deploy to your own Linux VM with a GitHub Actions workflow, follow [Deploying to a Linux VM](#deploying-to-a-linux-vm) below.
 
 ## Point the CLI at your dashboard
