@@ -1,4 +1,5 @@
 import { isLoopbackRedirect } from "@/lib/auth";
+import { Mark } from "@/components/ds/Mark";
 
 // Styled like the landing (gnomon.xmartlabs.com): one white rounded card on the
 // grey page, the gnomon mark and a Space Grotesk heading, a filled privacy
@@ -21,14 +22,11 @@ export default async function CliAuthPage({
     // ring to their light values; the dark theme's pink-200 fails on white.
     <main
       className="grid min-h-screen place-items-center bg-paper-2 p-4 sm:p-10"
-      style={{ "--accent": "var(--pink-600)", "--accent-hover": "var(--pink-700)", "--focus-ring": "var(--pink-600)" } as React.CSSProperties}
+      style={{ "--accent": "var(--pink-600)", "--accent-hover": "var(--pink-700)", "--focus-ring": "var(--pink-600)", "--accent-mark": "var(--pink-500)" } as React.CSSProperties}
     >
       <div className="w-full max-w-[480px] rounded-[20px] bg-paper p-6 sm:p-10">
         <div className="flex items-center gap-3">
-          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
-            <path d="M32 8 L32 52 L8 52 Z" fill="var(--mark-light)" />
-            <path d="M32 8 L44 52 L32 52 Z" fill="var(--mark-dark)" />
-          </svg>
+          <Mark size={32} />
           <span className="serif text-[26px] font-bold tracking-[-0.02em]">gnomon</span>
           <span className="ml-auto whitespace-nowrap rounded-full bg-paper-2 px-3 py-1 text-[12px] font-semibold text-ink-60">
             CLI sign-in
