@@ -1,8 +1,5 @@
-import { headers } from "next/headers";
-import { CopyCommand } from "@/components/CopyCommand";
 import { dashboardKey } from "@/lib/auth";
 import { oidcSettings } from "@/lib/oidc-config";
-import { publicOrigin, uploadCommand } from "@/lib/public-origin";
 import { loginErrorMessage, safeNext } from "@/lib/session";
 
 // Same card as /cli-auth, so both sign-in forms read as one product: one
@@ -25,9 +22,6 @@ export default async function LoginPage({
   const configured = keyForm || oidc !== null;
   const error = configured ? loginErrorMessage(errorCode) : null;
   const target = safeNext(next);
-  // Uploading needs no dashboard sign-in, so whoever lands here to add their
-  // own month gets the command straight away.
-  const command = uploadCommand(publicOrigin(await headers()));
 
   return (
     // The card stays light in either theme, so pin the accent and focus ring to
@@ -119,11 +113,6 @@ export default async function LoginPage({
             </button>
           </form>
         )}
-
-        <div className="mt-8 border-t border-[var(--slate-400)] pt-6">
-          <p className="mb-3 text-sm text-ink-60">Want to upload your metrics? Run this in a terminal:</p>
-          <CopyCommand command={command} />
-        </div>
       </div>
     </main>
   );
