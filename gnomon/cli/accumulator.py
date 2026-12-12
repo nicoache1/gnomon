@@ -89,8 +89,9 @@ def _shell_skill_reads(command):
 def _drop_linked_child_buckets(ordered, src_name):
     """Drop buckets that hold only linked codex exec worker work from the Codex slice.
 
-    Linked workers fold into their Claude parent's bucket, so the Claude slice keeps
-    that work and the Codex slice must not count it a second time."""
+    Linked workers fold into their Claude parent's bucket. The Claude partition adopts
+    that work (`Accumulator.adopt_linked_worker_facts`), so the Codex slice must not
+    count it a second time."""
     if src_name != "codex":
         return ordered
     return {
@@ -165,6 +166,10 @@ class Accumulator:
         self.codex_exec_links = codex_exec_links
         self._linked_codex_exec_children = set(
             codex_exec_links.children if codex_exec_links is not None else ())
+        # Sessions that are not the developer's own: linked workers (counted in their
+        # parent) and orphan workers of an unknown parent (S7b, volume only).
+        self._orphan_codex_exec = set(getattr(codex_exec_links, "orphans", ()) or ())
+        self._worker_sessions = self._linked_codex_exec_children | self._orphan_codex_exec
         self.files_parsed = 0
         self.lines_total = 0
         self.lines_bad = 0
@@ -225,6 +230,9 @@ class Accumulator:
         #   time; resolved once by _flush_pending_skills().
         self._skill_span_claimed = set()
         self._skill_span_pending = {}
+        # Last attributionSkill seen on a tool fact, per ordered-fact session, so a typed
+        # review skill counts once, where its attributed span starts (see the review flag).
+        self._review_attribution = {}
         self._skill_flush_done = False
         self.subagent_counter = Counter()
         self.agents_per_session = defaultdict(int)
@@ -270,7 +278,6 @@ class Accumulator:
         # by the same event-level predicate.
         self.planning_skill_sessions = set()
         self.planning_skill_eligible_sessions = set()
-        self.planning_skill_unmeasured_sessions = set()
         self.session_ordered_tools = defaultdict(list)
         self.month_session_ordered_tools = defaultdict(lambda: defaultdict(list))
         self.ordered_facts_complete = True
@@ -330,7 +337,6 @@ class Accumulator:
         self.month_plan_sessions = defaultdict(set)   # "YYYY-MM" -> {sessionId with planning}
         self.month_planning_skill_sessions = defaultdict(set)
         self.month_planning_skill_eligible_sessions = defaultdict(set)
-        self.month_planning_skill_unmeasured_sessions = defaultdict(set)
         self.month_api_errors = Counter()
 
         self.model_tokens = defaultdict(_zero_tok)
@@ -605,9 +611,6 @@ class Accumulator:
         self._plan_sessions_degraded = True
         return min(len(self.plan_sessions), len(self.session_files))
 
-    def _counted_planning_skill_sessions(self):
-        return len(self.planning_skill_sessions & self.planning_skill_eligible_sessions)
-
     @staticmethod
     def _planning_skill_fields(numerator, denominator, unmeasured):
         assert 0 <= numerator <= denominator
@@ -627,13 +630,6 @@ class Accumulator:
                 round(denominator / (denominator + unmeasured), 6)
                 if state in {"measured", "partial"} else None),
         }
-
-    def _counted_planning_skill_unmeasured_sessions(self, month=None):
-        unresolved = (self.month_planning_skill_unmeasured_sessions.get(month, set())
-                      if month else self.planning_skill_unmeasured_sessions)
-        eligible = (self.month_planning_skill_eligible_sessions.get(month, set())
-                    if month else self.planning_skill_eligible_sessions)
-        return len(unresolved - eligible)
 
     # ---- Context Intelligence (behavioral grounding) helper ----------------
     def _consume_knowledge_grounding(self, sid, mkey):
@@ -745,6 +741,34 @@ class Accumulator:
             attempt["ambiguous"] = True
         attempt["agent_id"] = attempt["agent_id"] or agent_id
         attempt["status"] = status or attempt["status"]
+
+    def adopt_linked_worker_facts(self, worker_partition):
+        """Give this Claude source partition the work its linked codex exec workers did.
+
+        A linked worker's ordered facts fold into its parent's ("claude", parent) bucket,
+        but in a per-source run they are observed by the Codex partition, whose slice
+        drops those buckets. Without this hand-over neither slice would see the work.
+        The worker's tool results come along so the parent bucket resolves test outcomes
+        exactly as the corpus does. Planning signals do not: a worker is a child session
+        and `_record_planning_skill_signal` never credits a child's planning marker."""
+        for key, facts in worker_partition.session_ordered_tools.items():
+            if key[0] == "claude":
+                self.session_ordered_tools[key].extend(facts)
+                # Only an adopted untimed fact (order inf, see the ordered-fact literal)
+                # makes this slice incomplete; other Codex sessions stay in theirs.
+                if any(fact.get("order") == float("inf") for fact in facts):
+                    self.ordered_facts_complete = False
+        for month, ordered in worker_partition.month_session_ordered_tools.items():
+            for key, facts in ordered.items():
+                if key[0] == "claude":
+                    self.month_session_ordered_tools[month][key].extend(facts)
+        for result_key, is_error in worker_partition._tool_result_is_error.items():
+            if (result_key[0] == "codex"
+                    and result_key[1] in self._linked_codex_exec_children):
+                # Same rule as observe(): an error result is sticky, so a later success
+                # for a reused tool id never hides it.
+                if self._tool_result_is_error.get(result_key) is not True:
+                    self._tool_result_is_error[result_key] = is_error
 
     def record_routing_link(self, ev, dt):
         """Store one delegated-child routing link for the snapshot join."""
@@ -962,11 +986,6 @@ class Accumulator:
             self.planning_skill_eligible_sessions.add(_planning_key)
             if mkey:
                 self.month_planning_skill_eligible_sessions[mkey].add(_planning_key)
-        elif _planning_candidate and (
-                not _scope_measured or not _identity_valid):
-            self.planning_skill_unmeasured_sessions.add(_planning_key)
-            if mkey:
-                self.month_planning_skill_unmeasured_sessions[mkey].add(_planning_key)
         # ``__synth_ts__`` marks timestamp provenance, not a fabricated event.
         # Cursor may therefore credit a root admitted by an earlier real event,
         # but it can never create denominator eligibility by itself.
@@ -999,10 +1018,10 @@ class Accumulator:
             self.date_set.add(dt.date().isoformat())
             self.month_dates[mkey].add(dt.date().isoformat())
             if sid:
-                if not _synth_ts and sid not in self._linked_codex_exec_children:
+                if not _synth_ts and sid not in self._worker_sessions:
                     self.session_ts[sid].append(dt.timestamp())
                     self.month_session_ts[mkey][sid].append(dt.timestamp())
-                if sid not in self._linked_codex_exec_children:
+                if sid not in self._worker_sessions:
                     self.month_sessions[mkey].add(sid)
         if sid:
             self.session_files[sid].add(self._cur_fp)
@@ -1074,6 +1093,13 @@ class Accumulator:
                     is_command = ("<command-name>" in text or
                                   text.lstrip().startswith("<local-command"))
                     cleaned = strip_injections(text)
+                    # Only a typed slash command ends an attributed review span, so typing
+                    # the review again starts a new one. A plain reply ("apply the fixes"),
+                    # a task notification or a system reminder arrives mid-review and does
+                    # not. Keyed by this row's own session, never a linked parent: the
+                    # prompt Claude hands a codex exec worker must not end the parent's span.
+                    if "<command-name>" in text:
+                        self._review_attribution.pop((self._cur_src, sid), None)
                     if is_command and not cleaned:
                         self.command_invocations += 1
                         # A bare slash command IS a human instruction -- it just carries no
@@ -1243,6 +1269,19 @@ class Accumulator:
                             _parent = (self.codex_exec_links.children.get(sid)
                                        if self.codex_exec_links is not None else None)
                             _fact_sid = (("claude", _parent[0]) if _parent else (self._cur_src, sid))
+                            # A review skill the developer TYPES (`/code-review`) makes no
+                            # Skill call: Claude Code tags the turns it drives with
+                            # attributionSkill. It counts as one review where that span starts,
+                            # like a Skill call would. Later facts in the span are not a second
+                            # review, so a typed review that starts before any code does not
+                            # cover the code its own turns write. An unattributed fact inside
+                            # the span (a turn the skill does not tag) leaves it open.
+                            _attr = ev.get("attributionSkill")
+                            _attr_review_start = bool(
+                                _is_review_skill_name(_attr)
+                                and self._review_attribution.get(_fact_sid) != _attr)
+                            if _attr:
+                                self._review_attribution[_fact_sid] = _attr
                             _ordered_fact = {
                                 "name": name, "category": _cat,
                                 "target": _target, "items": _items,
@@ -1272,7 +1311,8 @@ class Accumulator:
                                     _file_class != "other"
                                     and is_plan_file_target(_classify_target)),
                                 "plan_skill": self._fact_plan_skill(name, inp, ev),
-                                "review": _is_review_call(name, inp, _bash_cmd),
+                                "review": (_is_review_call(name, inp, _bash_cmd)
+                                           or _attr_review_start),
                                 # v17 — per-session Verification COVERAGE numerator: mark a
                                 # Bash fact that ran a shell test (bash_runs_tests), so
                                 # derive_session_ordered_facts/aggregate_ordered can count the
@@ -1288,15 +1328,25 @@ class Accumulator:
                                 # are not corpus-global (Codex call_ids may be
                                 # reused across sessions).
                                 "tool_use_id": b.get("id"),
+                                # `_session_key` is the session that made the
+                                # call; tool-result lookups need it. The group
+                                # key is the bucket the fact is scored in: a
+                                # linked codex exec worker's facts fold into
+                                # ("claude", parent), so planning and review
+                                # credit match the parent change session. Both
+                                # keys are equal for every other session.
                                 "_session_key": (self._cur_src, sid),
                                 "_session_group_key": _fact_sid,
                                 "_linked_codex_exec_child": bool(_parent),
                             }
-                            self.session_ordered_tools[_fact_sid].append(_ordered_fact)
-                            if dt is None:
-                                self.ordered_facts_complete = False
-                            if mkey:
-                                self.month_session_ordered_tools[mkey][_fact_sid].append(_ordered_fact)
+                            # Orphan workers keep their tool volume but add no ordered
+                            # facts: they are not a session of the developer (S7b).
+                            if _parent or sid not in self._orphan_codex_exec:
+                                self.session_ordered_tools[_fact_sid].append(_ordered_fact)
+                                if dt is None:
+                                    self.ordered_facts_complete = False
+                                if mkey:
+                                    self.month_session_ordered_tools[mkey][_fact_sid].append(_ordered_fact)
                         if mkey:
                             self.month_tools[mkey] += 1
                             if _sidechain_call:
@@ -1556,7 +1606,7 @@ class Accumulator:
                             if self._cur_src != "claude":
                                 # Claude invokes skills via the Skill tool (counted
                                 # above); other CLIs read SKILL.md through the shell
-                                for _skill_name in set(_shell_skill_reads(cmd)):
+                                for _skill_name in dict.fromkeys(_shell_skill_reads(cmd)):
                                     _skill_key = (sid or self._cur_fp, _skill_name)
                                     self._record_skill(
                                         _skill_name, sid, mkey, planning_event_eligible,
@@ -1601,8 +1651,7 @@ class Accumulator:
         # across the WHOLE corpus (not per-session derive_ordered_behavior).
         _agg = aggregate_ordered(
             self.session_ordered_tools.values(), self._tool_result_is_error,
-            _normalized_planning_session_keys(
-                self.planning_skill_sessions, self.codex_exec_links))
+            self.planning_skill_sessions)
         _eligible = _agg["eligible"]
         _planned = _agg["planned"]
         _evidence = _agg["evidence"]
@@ -1618,8 +1667,8 @@ class Accumulator:
             1 for sid in _orchestratable_sids
             if self.agents_per_session.get(sid, 0) > 0)
         _routing_pairs, _routing_state = self._routing_snapshot()
-        total_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
-                          or len(set(self.session_files) - self._linked_codex_exec_children))
+        total_sessions = (len(set(self.session_ts) - self._worker_sessions)
+                          or len(set(self.session_files) - self._worker_sessions))
         # Active time = sum of consecutive inter-event gaps, each capped at GAP_CAP_S,
         # so resumed-session reuse and overnight idle don't inflate engaged time.
         durations_min = []
@@ -1762,7 +1811,7 @@ class Accumulator:
             "scope": "Sources: " + (", ".join(sorted(self.source_files)) or "none"),
             "generated_local_only": True,
             "corpus": {
-                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s] - self._linked_codex_exec_children),
+                "sources": {s: {"files": self.source_files[s], "sessions": len(self.source_sessions[s] - self._worker_sessions),
                                 "prompts": self.source_prompts[s]} for s in sorted(self.source_files)},
                 "files_parsed": self.files_parsed,
                 "lines_total": self.lines_total,
@@ -1894,7 +1943,8 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    _agg["planning_practice"], _eligible, 0),
+                    _agg["planning_practice"], _agg["planning_eligible"],
+                    _agg["planning_unmeasured"]),
                 "eligible_change_sessions": _eligible,
                 "test_covered_change_sessions": _test_covered,
                 "review_covered_change_sessions": _agg["review_covered"],
@@ -2052,15 +2102,9 @@ class Accumulator:
             month_write_sessions=self.month_write_sessions,
             month_session_ordered_tools=month_ordered,
             month_planning_dispatch_calls=self.month_planning_dispatch_calls,
-            month_planning_sessions={
-                mk: _normalized_planning_session_keys(keys, self.codex_exec_links)
-                for mk, keys in self.month_planning_skill_sessions.items()},
+            month_planning_sessions=self.month_planning_skill_sessions,
             month_compounding=self.month_compounding, month_shell_test_runs=self.month_shell_test_runs,
             month_plan_sessions=self.month_plan_sessions,
-            month_planning_skill_sessions=self.month_planning_skill_sessions,
-            month_planning_skill_eligible_sessions=self.month_planning_skill_eligible_sessions,
-            month_planning_skill_unmeasured_sessions=(
-                self.month_planning_skill_unmeasured_sessions),
             month_api_errors=self.month_api_errors,
             cwds=self._git_cwds(),
             gap_cap_s=GAP_CAP_S, burst_gap_s=BURST_GAP_S,
@@ -2085,8 +2129,7 @@ class Accumulator:
         _source_ordered = _drop_linked_child_buckets(self.session_ordered_tools, src_name)
         _s_agg = aggregate_ordered(
             _source_ordered.values(), self._tool_result_is_error,
-            _normalized_planning_session_keys(
-                self.planning_skill_sessions, self.codex_exec_links))
+            self.planning_skill_sessions)
         _s_eligible = _s_agg["eligible"]
         _s_test_covered = _s_agg["test_covered"]
         _s_orchestratable = _s_agg["orchestratable"]
@@ -2150,8 +2193,8 @@ class Accumulator:
         # Source-local git window: same intersection formula as to_corpus_stats
         # (design decision D), scoped to this source's own observed span.
         _s_gc, _s_gc_since, _s_gc_until = self._scoped_git_churn(since_dt, until_dt)
-        _s_sessions = (len(set(self.session_ts) - self._linked_codex_exec_children)
-                       or len(set(self.session_files) - self._linked_codex_exec_children))
+        _s_sessions = (len(set(self.session_ts) - self._worker_sessions)
+                       or len(set(self.session_files) - self._worker_sessions))
 
         s_stats = {
             "corpus": {"sources": {src_name: {
@@ -2196,7 +2239,8 @@ class Accumulator:
                 "shell_test_runs": self.shell_test_runs,
                 "plan_sessions": self._counted_plan_sessions(),
                 **self._planning_skill_fields(
-                    _s_agg["planning_practice"], _s_eligible, 0),
+                    _s_agg["planning_practice"], _s_agg["planning_eligible"],
+                    _s_agg["planning_unmeasured"]),
                 "eligible_change_sessions": _s_eligible,
                 "test_covered_change_sessions": _s_test_covered,
                 "review_covered_change_sessions": _s_agg["review_covered"],
@@ -2312,6 +2356,9 @@ _REVIEW_COMMAND_PREFIXES = (
     ("gentle-ai", "review", "capture-correction-plan"),
     ("gentle-ai", "review", "acknowledge-approved"),
     ("codex", "review"), ("gh", "pr", "review"),
+    # Tribunal's engine, as unattended sessions run it (`/goal`, scheduled reviewers);
+    # interactively it starts as the `tribunal:review-pr` skill instead.
+    ("tribunal-engine", "run"),
 )
 
 
@@ -2322,6 +2369,10 @@ def _is_review_call(name, inp, command=""):
         return _is_review_skill_name(inp.get("skill"))
     if name in {"Agent", "Task"}:
         return _is_review_agent(inp.get("subagent_type"))
+    if name == "Read":
+        # Loading a review skill's SKILL.md is a skill use, exactly as skill counting
+        # credits it.
+        return _is_review_skill_name(extract_skill_name_from_path(inp.get("file_path")))
     if name != "Bash":
         return False
     command = command or str(inp.get("command") or "")
@@ -2332,23 +2383,11 @@ def _is_review_call(name, inp, command=""):
     # Same quote-aware shell splitting and launch-prefix stripping as codex exec linking.
     for segment in _shell_commands(command):
         tokens = tuple(_strip_launch_prefix(segment))
+        # A tool called by its full path (`/usr/local/bin/gh pr review`) is the same tool.
+        tokens = (os.path.basename(tokens[0]),) + tokens[1:] if tokens else tokens
         if any(tokens[:len(prefix)] == prefix for prefix in _REVIEW_COMMAND_PREFIXES):
             return True
     return False
-
-
-def _normalized_planning_session_keys(keys, links=None):
-    """Planning-signal session keys in ordered-fact bucket form.
-
-    A linked codex exec worker's ordered facts fold into its launching Claude session's
-    bucket (the link index only links workers that a Claude Bash call launched), so its
-    planning signal is credited to that `("claude", parent)` bucket, not to the worker."""
-    normalized = set()
-    children = getattr(links, "children", {}) if links is not None else {}
-    for source, sid in keys or ():
-        parent = children.get(sid) if source == "codex" else None
-        normalized.add(("claude", parent[0]) if parent else (source, sid))
-    return normalized
 
 
 def derive_session_ordered_facts(events, tool_result_is_error=None):
@@ -2400,7 +2439,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
     code_written, substantive, orchestration_substantive, seen_reads = set(), 0, 0, set()
     code_churn = 0
     first_code_write = None
-    last_code_write = None
     first_write_order = None
     first_write_cwd = None
     evidence_before = False
@@ -2434,7 +2472,6 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         is_write = name in _WRITE_TOOLS_V5
         file_class = event.get("file_class")
         if is_write and file_class == "code":
-            last_code_write = index
             if first_code_write is None:
                 first_code_write = index
                 first_write_order = event.get("order")
@@ -2508,8 +2545,11 @@ def derive_session_ordered_facts(events, tool_result_is_error=None):
         "odd_doc_before_first_write": odd_doc_before_first_write,
         "evidence": eligible and evidence_before,
         "ran_test": ran_test,
-        "reviewed": bool(last_code_write is not None and any(
-            event.get("review") for event in events[last_code_write + 1:])),
+        # A review anywhere after the first code write reviewed this session's code. Gating
+        # on the LAST write instead made a review that found something score worse than one
+        # that found nothing: its fix became the last write and the session went unreviewed.
+        "reviewed": bool(first_code_write is not None and any(
+            event.get("review") for event in events[first_code_write + 1:])),
         "first_write_order": first_write_order,
         "cwd": first_write_cwd,
         "plan_artifacts": plan_artifacts,
@@ -2539,6 +2579,11 @@ def derive_ordered_behavior(events):
         "planned": facts["eligible"] and facts["planned_intra"],
         "evidence": facts["evidence"],
     }
+
+
+def _fact_group_key(fact):
+    """The bucket an ordered fact is scored in (see the ordered-fact literal)."""
+    return fact.get("_session_group_key", fact.get("_session_key"))
 
 
 def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys=None):
@@ -2595,12 +2640,29 @@ def aggregate_ordered(sessions, tool_result_is_error=None, planning_session_keys
     # same eligibility population (no duplicated eligibility logic downstream).
     test_covered = sum(1 for d in derived if d["eligible"] and d.get("ran_test"))
     review_covered = sum(1 for d in derived if d["eligible"] and d.get("reviewed"))
-    planning_practice = sum(
-        1 for d, facts in zip(derived, sessions) if d["eligible"] and
-        (d.get("odd_doc_before_first_write") or
-         any(f.get("_session_group_key", f.get("_session_key")) in planning_session_keys
-             for f in facts)))
+    # Planning practice is scored only for sources that can tell a human root session
+    # from a delegated child (PLANNING_SESSION_SCOPE_BY_SOURCE). Eligible change
+    # sessions from other sources are disclosed as unmeasured, never counted.
+    # Sessions without a key (hand-built facts) are treated as measured.
+    # Every fact in a session list shares its bucket key, so the first one decides.
+    def _planning_measured(facts):
+        key = next((_fact_group_key(f) for f in facts if _fact_group_key(f)), None)
+        return key is None or planning_session_scope(key[0]) == "measured"
+
+    planning_eligible = planning_unmeasured = planning_practice = 0
+    for d, facts in zip(derived, sessions):
+        if not d["eligible"]:
+            continue
+        if not _planning_measured(facts):
+            planning_unmeasured += 1
+            continue
+        planning_eligible += 1
+        if d.get("odd_doc_before_first_write") or any(
+                _fact_group_key(f) in planning_session_keys for f in facts):
+            planning_practice += 1
     return {"eligible": eligible, "planned": planned, "evidence": evidence,
             "orchestratable": orchestratable, "test_covered": test_covered,
             "planning_practice": planning_practice,
+            "planning_eligible": planning_eligible,
+            "planning_unmeasured": planning_unmeasured,
             "review_covered": review_covered}

@@ -251,6 +251,9 @@ class TestCodexExecWorkers(unittest.TestCase):
         rows.insert(1, {"type": "session_meta", "timestamp": "2026-06-02T12:00:05Z",
                         "payload": {"id": "replayed-later-id", "cwd": ROOT_CWD,
                                     "originator": "codex_exec"}})
+        # A second genuine prompt keeps it a conversation, not an orphan worker.
+        rows.append({"type": "response_item", "timestamp": "2026-06-02T12:00:06Z",
+                     "payload": {"type": "message", "role": "user", "content": "follow-up"}})
         events = list(_codex_events_from_rows(rows, links=None))
         self.assertEqual({ev.get("sessionId") for ev in events}, {"replayed-later-id"})
         acc = self._run(codex=rows)  # outside the call window: unlinked
@@ -497,6 +500,13 @@ class TestCodexExecWorkers(unittest.TestCase):
                 self.assertEqual(_launch_capacity(command), float("inf"))
         self.assertEqual(_launch_capacity('codex exec -C /repo "loop for users"'), 1)
 
+    def test_inline_shells_match_the_codex_source_shell_names(self):
+        from gnomon.sources.codex_exec_links import _launch_capacity
+        for shell in ("dash", "/usr/bin/ksh", "/c/Git/bin/bash.exe"):
+            with self.subTest(shell):
+                command = f"{shell} -c 'for i in 1 2; do codex exec -C /repo x; done'"
+                self.assertEqual(_launch_capacity(command), float("inf"))
+
     def test_competing_children_link_the_same_way_in_any_file_order(self):
         winners = set()
         for order in ("forward", "reversed"):
@@ -634,6 +644,31 @@ class TestCodexExecWorkers(unittest.TestCase):
                                                {"type": "input_text", "text": 42}]
             with open(xpath, "w") as fh:
                 fh.writelines(json.dumps(row) + "\n" for row in rows)
+            links = build_codex_exec_link_index([("claude", cpath, "claude"),
+                                                 ("codex", xpath, "codex")])
+            self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})
+
+    def test_malformed_parent_edit_does_not_abort_the_claude_scan(self):
+        with tempfile.TemporaryDirectory() as root:
+            cpath, xpath = os.path.join(root, "claude.jsonl"), os.path.join(root, "child.jsonl")
+            events = _claude_events()
+            events.insert(0, {
+                "type": "assistant", "sessionId": PARENT, "timestamp": "2026-06-01T11:59:00Z",
+                "cwd": ROOT_CWD, "isSidechain": False,
+                "message": {"role": "assistant", "model": "claude-opus-4", "content": [
+                    {"type": "tool_use", "id": "w-1", "name": "Write",
+                     "input": {"file_path": "run.sh", "content": "echo hi\n"}},
+                    {"type": "tool_use", "id": "e-1", "name": "Edit",
+                     "input": {"file_path": "run.sh", "old_string": "hi",
+                               "new_string": None}},
+                    {"type": "tool_use", "id": "m-1", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": None}},
+                    {"type": "tool_use", "id": "m-2", "name": "MultiEdit",
+                     "input": {"file_path": "run.sh", "edits": 7}}]}})
+            with open(cpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in events)
+            with open(xpath, "w") as fh:
+                fh.writelines(json.dumps(row) + "\n" for row in _codex_rows())
             links = build_codex_exec_link_index([("claude", cpath, "claude"),
                                                  ("codex", xpath, "codex")])
             self.assertEqual(dict(links.children), {CHILD: (PARENT, "bash-1")})

@@ -21,6 +21,11 @@ class TestCodexSkillReads(unittest.TestCase):
                     "git diff --check -- .claude/skills/review-ingest/SKILL.md"]
         self.assertEqual(self._count(commands), {"review-comments": 1})
 
+    def test_skills_read_by_one_command_are_recorded_in_command_order(self):
+        names = [f"skill-{n:02d}" for n in range(20, 0, -1)]
+        command = "cat " + " ".join(f".agents/skills/{n}/SKILL.md" for n in names)
+        self.assertEqual(list(self._count([command])), names)
+
     def test_skill_read_with_only_stderr_redirect_still_counts(self):
         commands = ["sed -n '1,200p' .agents/skills/odd-plan/SKILL.md 2>/dev/null",
                     "cat .agents/skills/hidden/SKILL.md >/dev/null 2>&1",

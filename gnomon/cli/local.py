@@ -192,9 +192,11 @@ def _source_session_ids(sources, since_dt, until_dt, cursor_twins, codex_exec_li
         if fmt == "codex" and not _has_genuine_codex_prompt(events):
             continue
         for ev in events:
-            # Only linked codex exec workers fold into their parent; native subagent
-            # sessions stay counted, exactly as the scoring accumulator counts them.
-            if ev.get("__bad__") or ev.get("sessionId") in codex_exec_links.children:
+            # Linked codex exec workers fold into their parent and orphan workers are
+            # not the developer's sessions; native subagent sessions stay counted,
+            # exactly as the scoring accumulator counts them.
+            if (ev.get("__bad__") or ev.get("sessionId") in codex_exec_links.children
+                    or ev.get("sessionId") in codex_exec_links.orphans):
                 continue
             admitted, _dt = event_in_window(ev, since_dt, until_dt)
             if admitted and ev.get("sessionId"):
@@ -858,6 +860,12 @@ def _accumulate(sources, since_dt, until_dt, cursor_twins, antigravity,
 
     # ---- whole-corpus stats (also stashes corpus gc window + null-honesty flag) --
     stats = corpus.to_corpus_stats(since_dt, until_dt, antigravity)
+
+    # Linked codex exec workers belong to their Claude parent, but their events were
+    # observed by the Codex partition; hand that work to the Claude partition before
+    # any source slice is shaped (see Accumulator.adopt_linked_worker_facts).
+    if "claude" in src_accums and "codex" in src_accums and codex_exec_links is not None:
+        src_accums["claude"].adopt_linked_worker_facts(src_accums["codex"])
 
     # ---- per-source stats (single-pass scoring inputs) -------------------------
     # When there's only a single source, main() uses the full corpus stats directly,
