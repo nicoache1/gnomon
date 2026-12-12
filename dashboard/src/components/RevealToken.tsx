@@ -65,16 +65,18 @@ export function RevealToken() {
         <span className="gn-terminal-mask" aria-hidden="true">
           ••••••••••••••••
         </span>
-        <button
-          type="button"
-          className="gn-copy"
-          aria-label="Reveal team token"
-          disabled={state.kind === "loading"}
-          onClick={reveal}
-        >
-          <EyeIcon />
-          <span>{state.kind === "loading" ? "Revealing…" : "Reveal"}</span>
-        </button>
+        <span className="gn-terminal-actions">
+          <button
+            type="button"
+            className="gn-copy"
+            aria-label="Reveal team token"
+            disabled={state.kind === "loading"}
+            onClick={reveal}
+          >
+            <EyeIcon />
+            <span>{state.kind === "loading" ? "Revealing…" : "Reveal"}</span>
+          </button>
+        </span>
       </div>
       {state.kind === "error" && (
         <span role="alert" style={{ font: "var(--type-body-sm)", color: "var(--negative)" }}>

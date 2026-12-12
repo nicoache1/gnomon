@@ -377,6 +377,7 @@ body {
    mode it sinks one step below the card instead of matching it. */
 .gn-terminal {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-5);
   padding: var(--space-5) var(--space-4) var(--space-5) var(--space-6);
@@ -391,10 +392,18 @@ body {
   background: var(--slate-950);
   box-shadow: inset 0 0 0 var(--rule-width) var(--slate-800);
 }
+/* At least ~14 characters of text per line; past that, the buttons drop to
+   their own row instead of squeezing the value into a column. */
 .gn-terminal code {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 14ch;
+  min-width: 14ch;
   font: inherit;
+}
+.gn-terminal-actions {
+  flex: none;
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 .gn-terminal code > span {
   white-space: nowrap;

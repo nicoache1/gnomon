@@ -68,11 +68,13 @@ export function CopyCommand({
         </span>
       )}
       <code ref={codeRef}>{prompt ? tokens(command) : <span className="gn-terminal-value">{command}</span>}</code>
-      <button type="button" className="gn-copy" data-status={status} aria-label={copyLabel} onClick={copy}>
-        {status === "copied" ? <CheckIcon /> : <CopyIcon />}
-        <span aria-live="polite">{LABEL[status]}</span>
-      </button>
-      {children}
+      <span className="gn-terminal-actions">
+        <button type="button" className="gn-copy" data-status={status} aria-label={copyLabel} onClick={copy}>
+          {status === "copied" ? <CheckIcon /> : <CopyIcon />}
+          <span aria-live="polite">{LABEL[status]}</span>
+        </button>
+        {children}
+      </span>
     </div>
   );
 }
