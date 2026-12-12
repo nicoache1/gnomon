@@ -168,6 +168,20 @@ check "an empty OIDC variable counts as missing" "$out" "missing: PUBLIC_URL" ma
 # The app trims every value, so a blank one is unset there too.
 out="$(oidc_run TEAM_TOKEN=dummy "${full_oidc[@]}" "OIDC_ISSUER=   ")"
 check "a blank OIDC variable counts as missing" "$out" "missing: OIDC_ISSUER" match
+# The same shape rules as src/lib/oidc-config.ts, so a value the app would
+# reject stops the container instead of booting with sign-in closed.
+out="$(oidc_run "${full_oidc[@]}" OIDC_ISSUER=accounts.example.com)"
+check "refuses an issuer that is not an http(s) URL" "$out" "FATAL: OIDC is misconfigured — invalid: OIDC_ISSUER" match
+check "does not start with a malformed issuer" "$out" "node started" nomatch
+for bad in https://gnomon.example.com/base "https://gnomon.example.com/?x=1" gnomon.example.com; do
+  out="$(oidc_run "${full_oidc[@]}" PUBLIC_URL="$bad")"
+  check "refuses PUBLIC_URL=$bad" "$out" "invalid: PUBLIC_URL" match
+done
+out="$(oidc_run "${full_oidc[@]}" PUBLIC_URL=https://gnomon.example.com/)"
+quiet "accepts PUBLIC_URL with a trailing slash" "$out"
+out="$(oidc_run "${full_oidc[@]}" "OIDC_ALLOWED_DOMAINS= , ,")"
+check "refuses an allowlist with no domain" "$out" "invalid: OIDC_ALLOWED_DOMAINS" match
+
 out="$(oidc_run OIDC_ISSUER=" " OIDC_CLIENT_ID=" " OIDC_CLIENT_SECRET=" " OIDC_ALLOWED_DOMAINS=" " PUBLIC_URL=" ")"
 check "all-blank OIDC is off, so TEAM_TOKEN is required again" "$out" "FATAL: TEAM_TOKEN" match
 

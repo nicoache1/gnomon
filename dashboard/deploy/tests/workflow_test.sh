@@ -42,6 +42,8 @@ done
 # The entrypoint's rule, checked before shipping: TEAM_TOKEN is optional only
 # with OIDC fully set, and a partial OIDC never reaches the box.
 check  "a partial OIDC config stops the deploy"  'OIDC is partially configured'
+check  "a blank OIDC secret counts as unset"     '\[\[ "\$\{!key\}" =~ \[\^\[:space:\]\] \]\]'
+check  "the deploy applies the entrypoint's shape rules" 'OIDC is misconfigured'
 check  "TEAM_TOKEN is required only without OIDC" 'if \[ -z "\$oidc_set" \] && \[ -z "\$TEAM_TOKEN" \]'
 # Secrets reach the box as a copied file. On an ssh command line they would be
 # visible in `ps` to every other user on the VM and land in shell history.

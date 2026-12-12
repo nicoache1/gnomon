@@ -73,11 +73,23 @@ jobs:
           oidc_set=""
           oidc_missing=""
           for key in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_ALLOWED_DOMAINS PUBLIC_URL; do
-            if [ -n "${!key}" ]; then oidc_set=1; else oidc_missing="$oidc_missing $key"; fi
+            # Blank counts as unset, as in the app and the entrypoint.
+            if [[ "${!key}" =~ [^[:space:]] ]]; then oidc_set=1; else oidc_missing="$oidc_missing $key"; fi
           done
           if [ -n "$oidc_set" ] && [ -n "$oidc_missing" ]; then
             echo "::error::OIDC is partially configured — missing secrets:$oidc_missing. Set all of them, or none."
             exit 1
+          fi
+          if [ -n "$oidc_set" ]; then
+            oidc_invalid=""
+            [[ "$OIDC_ISSUER" =~ ^[[:space:]]*https?://[^[:space:]]+[[:space:]]*$ ]] || oidc_invalid="$oidc_invalid OIDC_ISSUER"
+            # An origin: scheme and host, at most a trailing slash.
+            [[ "$PUBLIC_URL" =~ ^[[:space:]]*https?://[^/?#[:space:]]+/?[[:space:]]*$ ]] || oidc_invalid="$oidc_invalid PUBLIC_URL"
+            [[ "$OIDC_ALLOWED_DOMAINS" =~ [^,[:space:]] ]] || oidc_invalid="$oidc_invalid OIDC_ALLOWED_DOMAINS"
+            if [ -n "$oidc_invalid" ]; then
+              echo "::error::OIDC is misconfigured — invalid secrets:$oidc_invalid."
+              exit 1
+            fi
           fi
           if [ -z "$oidc_set" ] && [ -z "$TEAM_TOKEN" ]; then
             echo "::error::TEAM_TOKEN secret is unset — without OIDC the container refuses to boot without it."

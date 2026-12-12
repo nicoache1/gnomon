@@ -23,6 +23,36 @@ if [ -n "$oidc_set" ] && [ -n "$oidc_missing" ]; then
   exit 1
 fi
 
+# All set: apply the app's shape rules too, so a value it would reject stops
+# the container here instead of booting with sign-in closed.
+trim() { printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'; }
+if [ -n "$oidc_set" ]; then
+  oidc_invalid=""
+  case "$(trim "$OIDC_ISSUER")" in
+    http://?*|https://?*) ;;
+    *) oidc_invalid="$oidc_invalid OIDC_ISSUER" ;;
+  esac
+  # PUBLIC_URL is an origin: scheme and host, at most a trailing slash.
+  origin_url="$(trim "$PUBLIC_URL")"
+  host="${origin_url#http://}"
+  host="${host#https://}"
+  case "$origin_url" in
+    http://?*|https://?*)
+      case "${host%/}" in
+        ""|*/*|*\?*|*#*) oidc_invalid="$oidc_invalid PUBLIC_URL" ;;
+      esac ;;
+    *) oidc_invalid="$oidc_invalid PUBLIC_URL" ;;
+  esac
+  case "$OIDC_ALLOWED_DOMAINS" in
+    *[!,[:space:]]*) ;;
+    *) oidc_invalid="$oidc_invalid OIDC_ALLOWED_DOMAINS" ;;
+  esac
+  if [ -n "$oidc_invalid" ]; then
+    echo "FATAL: OIDC is misconfigured — invalid:$oidc_invalid (see .env.example)" >&2
+    exit 1
+  fi
+fi
+
 # Without OIDC, TEAM_TOKEN is the only thing standing between the internet and
 # uploads. With OIDC the provider proves who uploads, and TEAM_TOKEN is optional.
 if [ -z "$oidc_set" ] && [ -z "${TEAM_TOKEN:-}" ]; then
