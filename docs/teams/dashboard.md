@@ -155,6 +155,31 @@ All five are needed. With only some of them set the container refuses to start a
 
 `OIDC_ALLOWED_DOMAINS` is what keeps out personal accounts: someone who picks their own Gmail account by mistake is refused. The provider must also mark the email as verified. Google, Okta, Keycloak and Auth0 do; on Microsoft Entra, add the `email_verified` optional claim to the app registration, or every sign-in is refused.
 
+### Example: Google Workspace
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), set the OAuth consent screen to **Internal**, so only accounts in your Workspace can sign in.
+2. Create an **OAuth client ID** of type **Web application**, and add `PUBLIC_URL/api/oidc/callback` under **Authorized redirect URIs**. A change there can take a few minutes to apply.
+3. Set:
+
+   ```bash
+   OIDC_ISSUER=https://accounts.google.com
+   OIDC_CLIENT_ID=<the client ID>
+   OIDC_CLIENT_SECRET=<the client secret>
+   OIDC_ALLOWED_DOMAINS=example.com
+   OIDC_PROVIDER_NAME=Google
+   PUBLIC_URL=https://gnomon.example.com
+   ```
+
+One client can hold several redirect URIs, so a client you already use elsewhere works once this one is added.
+
+### Trying it on your machine
+
+Add `http://localhost:3000/api/oidc/callback` to the client's redirect URIs, put the settings above in `dashboard/.env.local` with `PUBLIC_URL=http://localhost:3000` and a `DASHBOARD_KEY`, and run `pnpm dev` from `dashboard/`. Open the dashboard at `http://localhost:3000`, not `127.0.0.1`: the sign-in cookie belongs to the host in `PUBLIC_URL`. Upload as yourself with `uvx gnomon-cli --dashboard-url=http://localhost:3000`.
+
+If a sign-in fails, the server log names the provider's answer: `invalid_client` means the client ID or secret is wrong, `redirect_uri_mismatch` (shown by the provider) means the redirect URI is not registered yet.
+
+### Sessions and outages
+
 A teammate's session lasts 7 days. Removing a domain from `OIDC_ALLOWED_DOMAINS` signs its people out on their next page load, and changing the provider or client signs every teammate out. If the provider is down, its sign-in shows "provider unavailable"; the dashboard key, existing sessions and uploads in progress keep working.
 
 ## Deploying to a Linux VM
