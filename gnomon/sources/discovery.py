@@ -144,26 +144,33 @@ def _codex_rollout_files():
 
     Codex compresses older rollouts to ``*.jsonl.zst`` and moves archived threads
     out of sessions/, so reading only ``sessions/**/*.jsonl`` loses whole months.
-    One rollout is counted once: a plain copy wins over a compressed one, and
-    sessions/ wins over archived_sessions/.
+    One rollout is counted once across its forms: a plain copy wins over a
+    compressed one, and sessions/ wins over archived_sessions/. Files of the same
+    form are all kept, exactly as plain sessions/ files always were.
     """
-    archived_dir = os.path.join(os.path.dirname(os.path.normpath(CODEX_DIR)),
-                                "archived_sessions")
+    roots = [CODEX_DIR]
+    sessions_dir = os.path.normpath(CODEX_DIR)
+    # archived_sessions/ is a sibling of sessions/ in a Codex home. A custom
+    # --codex-dir that is not a sessions/ folder has no archive of its own.
+    if os.path.basename(sessions_dir) == "sessions":
+        roots.append(os.path.join(os.path.dirname(sessions_dir), "archived_sessions"))
     decoder = _compressed.zstd_decoder_available()
-    chosen = {}
+    by_stem = {}
     skipped = set()
-    for rank, root in enumerate((CODEX_DIR, archived_dir)):
+    for rank, root in enumerate(roots):
         for fp in _walk_ext(root, ".jsonl") + _walk_ext(root, ".jsonl.zst"):
             compressed = fp.endswith(_compressed.ZSTD_SUFFIX)
             stem = os.path.basename(fp)[:-len(".jsonl.zst" if compressed else ".jsonl")]
             if compressed and not decoder:
                 skipped.add(stem)
                 continue
-            key = (rank, compressed)
-            if stem not in chosen or key < chosen[stem][0]:
-                chosen[stem] = (key, fp)
-    _compressed.warn_skipped_once(len(skipped - set(chosen)), "Codex")
-    return sorted(fp for _key, fp in chosen.values())
+            by_stem.setdefault(stem, []).append(((rank, compressed), fp))
+    _compressed.warn_skipped_once(len(skipped - set(by_stem)), "Codex")
+    chosen = []
+    for forms in by_stem.values():
+        best = min(form for form, _fp in forms)
+        chosen.extend(fp for form, fp in forms if form == best)
+    return sorted(chosen)
 
 
 def discover_sources(selected):

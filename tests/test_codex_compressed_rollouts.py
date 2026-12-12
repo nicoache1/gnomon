@@ -61,6 +61,17 @@ def _write_rollout(path, rows, compressed):
                    input=data, check=True)
 
 
+def _decoders():
+    """Each decoder available here, as (name, context that forces it)."""
+    found = []
+    if _stdlib_zstd() is not None:
+        found.append(("stdlib", contextlib.nullcontext()))
+    if shutil.which("zstd") is not None:
+        found.append(("zstd-cli", mock.patch.object(_compressed, "_stdlib_zstd",
+                                                    return_value=None)))
+    return found
+
+
 class CodexCompressedRolloutTests(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix="gnomon-codex-zst-")
@@ -69,6 +80,8 @@ class CodexCompressedRolloutTests(unittest.TestCase):
         self.archived = os.path.join(self.home, "archived_sessions")
         _compressed._warned_skipped = False
         self.addCleanup(setattr, _compressed, "_warned_skipped", False)
+        _compressed._failed_paths.clear()
+        self.addCleanup(_compressed._failed_paths.clear)
 
     def _discover(self):
         with mock.patch.object(discovery, "CODEX_DIR", self.sessions):
@@ -106,12 +119,91 @@ class CodexCompressedRolloutTests(unittest.TestCase):
         _write_rollout(packed, ROLLOUT, compressed=True)
 
         plain_events = list(iter_events(plain, "codex"))
-        packed_events = list(iter_events(packed, "codex"))
         self.assertTrue(plain_events)
-        for ev in plain_events + packed_events:
+        for ev in plain_events:
             ev.pop("sessionId", None)
-        self.assertEqual(packed_events, plain_events)
-        self.assertEqual(list(_rows(packed)), ROLLOUT)
+        for name, decoder in _decoders():
+            with self.subTest(decoder=name), decoder:
+                packed_events = list(iter_events(packed, "codex"))
+                for ev in packed_events:
+                    ev.pop("sessionId", None)
+                self.assertEqual(packed_events, plain_events)
+                self.assertEqual(list(_rows(packed)), ROLLOUT)
+
+    @unittest.skipUnless(_can_compress(), "needs Python 3.14+ or the zstd CLI")
+    def test_compressed_rollout_is_read_as_a_stream(self):
+        """Decoding must not hold the whole decompressed rollout in memory."""
+        day = os.path.join(self.sessions, "2026", "10", "10")
+        packed = os.path.join(day, "rollout-b.jsonl.zst")
+        _write_rollout(packed, ROLLOUT, compressed=True)
+
+        for name, decoder in _decoders():
+            with self.subTest(decoder=name), decoder:
+                with _compressed.open_text(packed) as handle:
+                    self.assertNotIsInstance(handle, io.StringIO)
+                    self.assertEqual(json.loads(next(iter(handle))), ROLLOUT[0])
+
+    @unittest.skipUnless(_can_compress(), "needs Python 3.14+ or the zstd CLI")
+    def test_corrupt_compressed_rollout_is_skipped_with_one_warning(self):
+        day = os.path.join(self.sessions, "2026", "10", "10")
+        good = os.path.join(day, "rollout-a.jsonl.zst")
+        _write_rollout(good, ROLLOUT, compressed=True)
+        with open(good, "rb") as fh:
+            frame = fh.read()
+        truncated = os.path.join(day, "rollout-truncated.jsonl.zst")
+        garbage = os.path.join(day, "rollout-garbage.jsonl.zst")
+        with open(truncated, "wb") as fh:
+            fh.write(frame[: len(frame) // 2])
+        with open(garbage, "wb") as fh:
+            fh.write(b"\x28\xb5\x2f\xfd" + b"not a zstd frame" * 8)
+
+        for name, decoder in _decoders():
+            for path in (truncated, garbage):
+                with self.subTest(decoder=name, file=os.path.basename(path)), decoder:
+                    _compressed._failed_paths.clear()
+                    err = io.StringIO()
+                    with contextlib.redirect_stderr(err):
+                        self.assertEqual(list(iter_events(path, "codex")), [])
+                        list(_rows(path))
+                        list(iter_events(path, "codex"))
+                    self.assertEqual(err.getvalue().count("warning:"), 1, err.getvalue())
+                    self.assertIn(os.path.basename(path), err.getvalue())
+
+    def test_open_text_raises_oserror_without_a_decoder(self):
+        packed = os.path.join(self.home, "rollout-b.jsonl.zst")
+        with open(packed, "wb") as fh:
+            fh.write(b"\x28\xb5\x2f\xfd")
+        with mock.patch.object(_compressed, "_stdlib_zstd", return_value=None), \
+                mock.patch.object(_compressed.shutil, "which", return_value=None):
+            with self.assertRaises(OSError):
+                _compressed.open_text(packed)
+            self.assertEqual(list(_rows(packed)), [])
+
+    def test_plain_rollouts_with_the_same_name_in_different_days_are_all_kept(self):
+        first = os.path.join(self.sessions, "2026", "10", "10", "rollout-same.jsonl")
+        second = os.path.join(self.sessions, "2026", "10", "11", "rollout-same.jsonl")
+        for path in (first, second):
+            _write_rollout(path, ROLLOUT, compressed=False)
+
+        self.assertEqual(self._discover(), [first, second])
+
+    def test_custom_codex_dir_does_not_read_an_unrelated_archived_sessions_sibling(self):
+        export = os.path.join(self.home, "codex-export")
+        own = os.path.join(export, "rollout-a.jsonl")
+        _write_rollout(own, ROLLOUT, compressed=False)
+        _write_rollout(os.path.join(self.archived, "rollout-b.jsonl"), ROLLOUT,
+                       compressed=False)
+
+        with mock.patch.object(discovery, "CODEX_DIR", export):
+            found = [fp for src, fp, _fmt in discovery.discover_sources(["codex"])
+                     if src == "codex"]
+        self.assertEqual(found, [own])
+
+    def test_missing_codex_directories_discover_nothing_silently(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(self._discover(), [])
+        self.assertEqual(err.getvalue(), "")
 
     def test_compressed_rollouts_are_skipped_with_a_warning_without_a_decoder(self):
         day = os.path.join(self.sessions, "2026", "10", "10")
