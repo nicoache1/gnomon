@@ -1,5 +1,5 @@
-import { safeNext } from "@/lib/session";
 import { Mark } from "@/components/ds/Mark";
+import { safeNext } from "@/lib/session";
 
 // Where the CLI lands after an upload. It is public and shows no metrics: the
 // profile needs DASHBOARD_KEY, which most uploaders do not hold, so this page
