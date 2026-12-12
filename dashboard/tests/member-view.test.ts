@@ -130,6 +130,16 @@ describe("UploadSteps", () => {
   const render = (signIn: Parameters<typeof UploadSteps>[0]["signIn"]) =>
     renderToStaticMarkup(UploadSteps({ command: "uvx gnomon-cli", signIn }));
 
+  it("opens with the same run step as the header's upload dialog, uv note included", () => {
+    const signIn = { provider: "Google", token: "none" } as const;
+    const page = render(signIn);
+    const dialog = renderToStaticMarkup(UploadMetricsDialog({ command: "uvx gnomon-cli", signIn }));
+    for (const html of [page, dialog]) {
+      expect(html).toContain("Run this in a terminal");
+      expect(html).toContain("docs.astral.sh/uv");
+    }
+  });
+
   it("keeps the team token step with OIDC off", () => {
     const html = render({ provider: null, token: "reveal" });
     expect(html).toContain("Sign in with the team token");
@@ -281,15 +291,25 @@ describe("header links", () => {
   });
 
   it("renders the link and the upload button only when they apply", () => {
-    const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", canUpload: true }));
+    const upload = { command: COMMAND, signIn: { provider: null, token: "none" } } as const;
+    const html = renderToStaticMarkup(AppHeader({ months: [], myMetrics: "/p/1/2026-06", upload }));
     expect(html).toContain('href="/p/1/2026-06"');
     expect(html).toContain("My metrics");
     expect(html).toContain("Upload metrics");
-    // The dialog sits outside the header, so it does not inherit the dark band's colours.
-    expect(html).not.toContain("<dialog");
-    const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, canUpload: false }));
+    const bare = renderToStaticMarkup(AppHeader({ months: [], myMetrics: null, upload: null }));
     expect(bare).not.toContain("My metrics");
     expect(bare).not.toContain("Upload metrics");
+    expect(bare).not.toContain("<dialog");
+  });
+
+  it("renders the button and the dialog it opens together, the dialog outside the dark band", () => {
+    const upload = { command: COMMAND, signIn: { provider: null, token: "none" } } as const;
+    const html = renderToStaticMarkup(AppHeader({ months: [], upload }));
+    const button = html.match(/aria-controls="([^"]+)"/)?.[1];
+    expect(button).toBeTruthy();
+    expect(html).toContain(`<dialog id="${button}"`);
+    // Inside the header the dialog would inherit the band's dark tokens in the light theme.
+    expect(html.indexOf("<dialog")).toBeGreaterThan(html.indexOf("</header>"));
   });
 });
 

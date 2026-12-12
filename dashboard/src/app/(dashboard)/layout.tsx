@@ -5,7 +5,6 @@ import { SESSION_COOKIE, readSession } from "@/lib/session";
 import { headerLinks } from "@/lib/viewer";
 import { AppHeader } from "@/components/AppHeader";
 import { AppFooter } from "@/components/AppFooter";
-import { UploadMetricsDialog } from "@/components/UploadMetrics";
 
 // Shared chrome for the two dashboard screens (Team, Profile). Its own route
 // group, NOT the root layout — /cli-auth sits outside it with its own page.
@@ -22,9 +21,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       className="gn-app"
       style={{ background: "var(--surface-page)", color: "var(--text-primary)", minHeight: "100vh", display: "flex", flexDirection: "column" }}
     >
-      <AppHeader months={months} myMetrics={links.myMetrics} canUpload={links.upload !== null} />
-      {/* Outside the header: the dialog takes the page's colours, not the band's. */}
-      {links.upload && <UploadMetricsDialog command={links.upload.command} signIn={links.upload.signIn} />}
+      <AppHeader months={months} myMetrics={links.myMetrics} upload={links.upload} />
       <main className="gn-main">{children}</main>
       <AppFooter />
     </div>

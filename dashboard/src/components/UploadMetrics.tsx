@@ -1,8 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ds/Button";
-import { CopyCommand } from "@/components/CopyCommand";
-import { SignInStep, signInTitle } from "@/components/UploadSteps";
+import { RUN_STEP_TITLE, RunCommand, SignInStep, signInTitle } from "@/components/UploadSteps";
 import type { UploadSignIn } from "@/lib/viewer";
 
 const DIALOG_ID = "upload-metrics-dialog";
@@ -11,15 +10,19 @@ function dialogElement(): HTMLDialogElement | null {
   return document.getElementById(DIALOG_ID) as HTMLDialogElement | null;
 }
 
-/** The header's "Upload metrics" button; it opens UploadMetricsDialog. */
+/**
+ * The header's "Upload metrics" button; it opens UploadMetricsDialog by id.
+ * AppHeader renders the two together from one prop, so the button never
+ * exists without its dialog.
+ */
 export function UploadMetricsButton() {
   return (
     <Button
       variant="secondary"
       size="sm"
       iconLeft={<UploadIcon />}
-      aria-haspopup="dialog"
-      aria-controls={DIALOG_ID}
+      ariaHasPopup="dialog"
+      ariaControls={DIALOG_ID}
       onClick={() => dialogElement()?.showModal()}
     >
       {/* Icon only on phones, where the header has no room for the label. */}
@@ -31,8 +34,8 @@ export function UploadMetricsButton() {
 /**
  * How to upload a month from here: the command for this server and, when the
  * browser tab it opens asks for one, the team token (revealed on click for a
- * manager, from the manager for a member). Rendered by the dashboard layout
- * outside the header, so it takes the page's colours and not the dark band's.
+ * manager, from the manager for a member). AppHeader renders it after the
+ * header, so it takes the page's colours and not the dark band's.
  */
 export function UploadMetricsDialog({ command, signIn }: { command: string; signIn: UploadSignIn }) {
   return (
@@ -65,16 +68,9 @@ export function UploadMetricsDialog({ command, signIn }: { command: string; sign
             <span className="gn-step-n" aria-hidden="true">
               1
             </span>
-            <span className="gn-dialog-step-title">Run this in a terminal</span>
+            <span className="gn-dialog-step-title">{RUN_STEP_TITLE}</span>
             <div className="gn-dialog-step-body">
-              <CopyCommand command={command} />
-              <span className="gn-dialog-note">
-                Needs{" "}
-                <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">
-                  uv
-                </a>{" "}
-                installed.
-              </span>
+              <RunCommand command={command} />
             </div>
           </li>
           <li>

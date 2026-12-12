@@ -18,8 +18,8 @@ export function UploadSteps({
 }) {
   return (
     <ol className="gn-steps">
-      <Step n={1} title="Run this in a terminal">
-        <CopyCommand command={command} />
+      <Step n={1} title={RUN_STEP_TITLE}>
+        <RunCommand command={command} />
       </Step>
       <Step n={2} title={signInTitle(signIn)}>
         <SignInStep signIn={signIn} />
@@ -30,6 +30,25 @@ export function UploadSteps({
           : "Their month shows up here, scored. Everyone else repeats steps 1 and 2."}
       </Step>
     </ol>
+  );
+}
+
+/** The first step's title, here and in the header's upload dialog. */
+export const RUN_STEP_TITLE = "Run this in a terminal";
+
+/** The upload command to copy, and what it needs installed. */
+export function RunCommand({ command }: { command: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
+      <CopyCommand command={command} />
+      <span className="gn-upload-note">
+        Needs{" "}
+        <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">
+          uv
+        </a>{" "}
+        installed.
+      </span>
+    </div>
   );
 }
 

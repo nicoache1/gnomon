@@ -55,10 +55,16 @@ test.describe("Flow 6 · teammates sign in with the company account", () => {
     await chooseAccount(page, "newcomer@example.com");
 
     await expect(page.getByRole("heading", { name: "Your metrics" })).toBeVisible();
-    await expect(page.getByText("Sign in with Mock IdP", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Sign in with Mock IdP", { exact: true })).toBeVisible();
     await expect(page.getByText(/team token/i)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
     await page.screenshot(shot("06-oidc-member-empty"));
+
+    // The header's upload dialog says the same: the provider, and no token.
+    await page.getByRole("button", { name: "Upload metrics" }).click();
+    const dialog = page.getByRole("dialog", { name: "Upload your metrics" });
+    await expect(dialog.getByText("Sign in with Mock IdP", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/team token/i)).toHaveCount(0);
   });
 });
 

@@ -583,6 +583,14 @@ body {
 @keyframes gn-fade-in {
   from { opacity: 0; }
 }
+/* The duration tokens already drop to 0ms; say it here too, so the dialog
+   never moves for someone who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .gn-dialog[open],
+  .gn-dialog[open]::backdrop {
+    animation: none;
+  }
+}
 .gn-dialog-body {
   display: flex;
   flex-direction: column;
@@ -658,7 +666,8 @@ body {
   color: var(--text-secondary);
   text-wrap: pretty;
 }
-.gn-dialog-note {
+/* What the upload command needs installed, under it in both upload guides. */
+.gn-upload-note {
   font: var(--type-body-sm);
   color: var(--text-tertiary);
 }
